@@ -1,0 +1,1032 @@
+.zx-table {
+  min-inline-size: 0;
+}
+
+.zx-table__column-controls {
+  position: relative;
+  inline-size: max-content;
+  /* `auto` on the inline start, so the controls sit at the trailing edge of the table in either
+     direction. The four-value `margin` shorthand this replaces resolved to the physical left. */
+  margin-block: 0 var(--zx-space-2);
+  margin-inline: auto 0;
+}
+
+.zx-table__reorder-status {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.zx-table__column-controls > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zx-space-2);
+  list-style: none;
+  cursor: pointer;
+}
+
+.zx-table__column-controls > summary::-webkit-details-marker { display: none; }
+
+.zx-table__column-list {
+  position: absolute;
+  z-index: 4;
+  inset-block-start: calc(100% + var(--zx-space-1));
+  inset-inline-end: 0;
+  display: grid;
+  min-inline-size: 190px;
+  border: 1px solid var(--zx-color-overlay-border);
+  border-radius: var(--zx-radius-md);
+  background-color: var(--zx-color-overlay-surface);
+  background-image: var(--zx-overlay-surface-image);
+  background-clip: padding-box;
+  -webkit-backdrop-filter: var(--zx-glass-filter-overlay);
+  backdrop-filter: var(--zx-glass-filter-overlay);
+  box-shadow: var(--zx-glass-overlay-shadow);
+  padding: var(--zx-space-2);
+  max-block-size: min(360px, 70vh);
+  overflow: auto;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .zx-table__column-list {
+    border-color: var(--zx-color-border-strong);
+    background: var(--zx-color-bg-raised);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: var(--zx-overlay-shadow);
+  }
+}
+
+.zx-table__column-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--zx-space-2);
+  min-block-size: calc(var(--zx-control-height) - 2px);
+  border-radius: var(--zx-radius-sm);
+  padding: var(--zx-space-1) var(--zx-space-2);
+}
+
+.zx-table__column-option:hover { background: var(--zx-color-overlay-hover); }
+
+.zx-table__column-option > label,
+.zx-table__column-label {
+  display: flex;
+  align-items: center;
+  gap: var(--zx-space-2);
+  min-inline-size: 0;
+}
+
+.zx-table__column-option > label > span,
+.zx-table__column-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zx-table__column-order {
+  display: inline-flex;
+}
+
+.zx-table__column-move {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+  border: 0;
+  border-radius: var(--zx-radius-sm);
+  background: transparent;
+  color: var(--zx-color-text-muted);
+  cursor: pointer;
+}
+
+.zx-table__column-move:hover:not(:disabled) {
+  background: var(--zx-color-bg-hover);
+  color: var(--zx-color-text);
+}
+
+.zx-table__column-move:focus-visible {
+  outline-color: transparent;
+  box-shadow: var(--zx-focus-ring);
+}
+
+.zx-table__column-move:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+
+.zx-table__column-status {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .zx-table__column-move {
+    transition: color var(--zx-dur-fast) var(--zx-ease),
+      background var(--zx-dur-fast) var(--zx-ease), opacity var(--zx-dur-fast) var(--zx-ease);
+  }
+}
+
+/*
+ * The reorder and selection columns are one control height wide, the control centred in the slot.
+ * Their cells drop the inline padding: a fixed layout holds the column to exactly that width, and
+ * the padding would push the control off its middle. The controls are blocks centred by their
+ * margins: inline, they would sit on the text baseline with the descender room left below them, a
+ * few pixels above the middle of the row.
+ */
+.zx-table__reorder-column,
+.zx-table__selection-column {
+  inline-size: var(--zx-control-height);
+}
+
+.zx-table :is(.zx-table__reorder-header, .zx-table__reorder-cell,
+  .zx-table__selection-header, .zx-table__selection-cell) {
+  inline-size: var(--zx-control-height);
+  padding-inline: 0;
+}
+
+.zx-table__row-handle {
+  display: grid;
+  place-items: center;
+  margin-inline: auto;
+  inline-size: 26px;
+  block-size: 26px;
+  min-block-size: 0;
+  border: 0;
+  border-radius: var(--zx-radius-sm);
+  background: transparent;
+  padding: 0;
+  color: var(--zx-color-text-muted);
+  cursor: grab;
+}
+
+.zx-table__row-handle:hover,
+.zx-table__row-handle[aria-pressed="true"] {
+  background: var(--zx-color-bg-hover);
+  color: var(--zx-color-text);
+}
+
+.zx-table__row-handle:active { cursor: grabbing; }
+.zx-table__body tr[data-dragging] { opacity: .55; }
+.zx-table__body tr[data-drop="before"] { box-shadow: inset 0 2px 0 var(--zx-color-accent); }
+.zx-table__body tr[data-drop="after"] { box-shadow: inset 0 -2px 0 var(--zx-color-accent); }
+
+.zx-table__scroll {
+  position: relative;
+  max-inline-size: 100%;
+  overflow: auto;
+  border: 1px solid var(--zx-color-border);
+  border-radius: var(--zx-radius-md);
+  background: var(--zx-color-bg-surface);
+  /* No reserved gutter: a table that does not scroll would carry a blank strip beside its last
+     column wherever scrollbars take up room. One that scrolls gets its scrollbar when it does. */
+  scrollbar-gutter: auto;
+}
+
+/* Loading state (Table.setLoading): dim rows and show an indeterminate top progress bar. */
+.zx-table[data-loading="true"] .zx-table__body {
+  opacity: 0.5;
+}
+
+.zx-table[data-loading="true"] .zx-table__scroll::after {
+  content: "";
+  position: sticky;
+  inset-block-start: 0;
+  inset-inline: 0;
+  display: block;
+  block-size: 2px;
+  margin-block-end: -2px;
+  background: var(--zx-color-accent);
+  opacity: 0.85;
+  /* Above the sticky header, pinned header cells included. */
+  z-index: 4;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .zx-table[data-loading="true"] .zx-table__scroll::after {
+    background: linear-gradient(90deg,
+      transparent 0%,
+      var(--zx-color-accent) 50%,
+      transparent 100%);
+    background-size: 40% 100%;
+    background-repeat: no-repeat;
+    animation: zx-table-loading 1.1s var(--zx-ease) infinite;
+  }
+}
+
+@keyframes zx-table-loading {
+  from { background-position: -40% 0; }
+  to { background-position: 140% 0; }
+}
+
+.zx-table__table {
+  inline-size: 100%;
+  border-spacing: 0;
+  background: var(--zx-color-bg-surface);
+  color: var(--zx-color-text);
+  /* Figures line up down a column whatever the cell's alignment. Only digits change width. */
+  font-variant-numeric: tabular-nums;
+}
+
+/* Auto layout (intrinsic/px columns): let content set the width and scroll horizontally. */
+.zx-table__table[data-layout="auto"] {
+  min-inline-size: max-content;
+}
+
+/* Fixed layout (fr/proportional columns): fill the container. `max-content` must NOT apply here —
+   with table-layout:fixed and percentage <col> widths it resolves to a runaway width. */
+/* The minimum is what the fixed-width columns take plus the floor of the `fr` ones (see
+   `tableColumnSizing`): below it the scroll region scrolls inline instead of the `fr` columns
+   being handed the few pixels that are left. */
+.zx-table__table[data-layout="fixed"] {
+  table-layout: fixed;
+  min-inline-size: var(--zx-table-min-inline-size, 0);
+}
+
+/*
+ * Rows are separated by the subtle divider, the header from the body by the ordinary one. The
+ * header has no band of its own: it sits on the table's surface in the muted text colour at a
+ * medium weight, so it labels the columns without competing with the values in them — and stays
+ * opaque, which a sticky header has to be.
+ */
+.zx-table th,
+.zx-table td {
+  border-block-end: 1px solid var(--zx-table-border-color, var(--zx-color-border-subtle));
+  padding: var(--zx-space-2) var(--zx-space-3);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.zx-table th {
+  border-block-end-color: var(--zx-table-border-color, var(--zx-color-border));
+  background: var(--zx-table-header-bg, var(--zx-color-bg-surface));
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+  font-weight: var(--zx-weight-medium);
+}
+
+/* The column the rows are ordered by says so in its label as well as its arrow. */
+.zx-table th[aria-sort="ascending"],
+.zx-table th[aria-sort="descending"] {
+  color: var(--zx-color-text);
+}
+
+.zx-table__scroll[data-sticky-header="true"] th {
+  position: sticky;
+  /* Over the pinned body cells, which sit at 1. */
+  z-index: 2;
+  inset-block-start: 0;
+}
+
+/* --- Header groups (TableColumn group) ------------------------------------------------------- */
+
+/*
+ * A second header row above the column labels: one cell per run of columns sharing a `group`, and
+ * a blank one above the columns that have none. The row is one row height whatever it holds, so
+ * the labels beneath can stick right below it; the measured height takes over once there is one.
+ */
+.zx-table__group-row > * {
+  box-sizing: border-box;
+  block-size: var(--zx-row-height);
+  padding-block: var(--zx-space-1);
+  white-space: nowrap;
+}
+
+/* Blank above an ungrouped column: the header's surface with no rule under it, so the column
+   reads as one tall header. Stated here because the blank is a `<td>`, not a header cell. */
+.zx-table .zx-table__group-blank {
+  border-block-end-color: transparent;
+  background: var(--zx-table-header-bg, var(--zx-color-bg-surface));
+}
+
+.zx-table .zx-table__group {
+  color: var(--zx-color-text);
+}
+
+/* Where one group ends and the next begins. */
+.zx-table .zx-table__group + .zx-table__group {
+  border-inline-start: 1px solid var(--zx-table-border-color, var(--zx-color-border));
+}
+
+/* The label stays in view for as long as any of its columns is: it follows the scroll position
+   inside its cell, clear of the columns pinned to the start edge. */
+.zx-table__group-label {
+  position: sticky;
+  inset-inline-start: calc(var(--zx-table-pin-start, 0px) + var(--zx-space-3));
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+/* A pinned group never scrolls, so its label has nothing to follow: sticking clear of the pinned
+   columns would push it to the far end of its own cell. */
+.zx-table__group[data-pin] .zx-table__group-label {
+  position: static;
+}
+
+.zx-table__scroll[data-sticky-header="true"] .zx-table__group-blank {
+  position: sticky;
+  z-index: 2;
+  inset-block-start: 0;
+}
+
+.zx-table__scroll[data-sticky-header="true"] .zx-table__group-row ~ tr > th {
+  inset-block-start: var(--zx-table-group-row-size, var(--zx-row-height));
+}
+
+/* --- Pinned columns (TableColumn pin) --------------------------------------------------------- */
+
+/*
+ * A pinned cell sticks to the inline edge of the scroll region at the summed width of the pinned
+ * columns before it, which the component measures off the header and publishes on the scroll
+ * region (`--zx-table-pin-start-0`…, read here through the cell's own `--zx-table-pin-offset`).
+ * Logical insets, so the start edge is the right one in a right-to-left table.
+ *
+ * Rows are filled on the `<tr>` and cells are see-through, which a cell that other cells scroll
+ * under cannot be. A pinned cell therefore paints the row's fill itself, over an opaque base: the
+ * hover step, then the stripe or selection fill, then the surface — the same layers the row
+ * shows, so it never reads as a different colour from the rest of its row.
+ */
+.zx-table__scroll {
+  scroll-padding-inline: var(--zx-table-pin-start, 0px) var(--zx-table-pin-end, 0px);
+}
+
+.zx-table :is(th, td)[data-pin] {
+  position: sticky;
+  z-index: 1;
+}
+
+.zx-table :is(th, td)[data-pin="start"] {
+  inset-inline-start: var(--zx-table-pin-offset, 0px);
+}
+
+.zx-table :is(th, td)[data-pin="end"] {
+  inset-inline-end: var(--zx-table-pin-offset, 0px);
+}
+
+/* Header cells of pinned columns stay over both the header row and the pinned body cells. */
+.zx-table .zx-table__head :is(th, td)[data-pin] {
+  z-index: 3;
+  background: var(--zx-table-pin-bg, var(--zx-table-header-bg, var(--zx-color-bg-surface)));
+}
+
+.zx-table__body td[data-pin] {
+  background:
+    linear-gradient(var(--zx-table-pin-hover, transparent), var(--zx-table-pin-hover, transparent)),
+    linear-gradient(var(--zx-table-row-fill, transparent), var(--zx-table-row-fill, transparent)),
+    var(--zx-table-pin-bg, var(--zx-table-header-bg, var(--zx-color-bg-surface)));
+}
+
+.zx-table__body tr[data-row]:hover > td[data-pin] {
+  --zx-table-pin-hover: var(--zx-table-row-hover-bg, var(--zx-color-bg-hover));
+}
+
+/* The rule between the pinned columns and the ones that scroll under them. */
+.zx-table :is(th, td)[data-pin="start"][data-pin-edge] {
+  border-inline-end: 1px solid var(--zx-table-border-color, var(--zx-color-border));
+}
+
+.zx-table :is(th, td)[data-pin="end"][data-pin-edge] {
+  border-inline-start: 1px solid var(--zx-table-border-color, var(--zx-color-border));
+}
+
+/* The row draws its focus ring and its drop marker on the `<tr>`, under the cells; a pinned cell
+   is opaque, so it repeats them. */
+.zx-table__body tr[data-row][tabindex]:focus-visible > td[data-pin] {
+  box-shadow: inset var(--zx-focus-ring);
+}
+
+.zx-table__body tr[data-drop="before"] > td[data-pin] { box-shadow: inset 0 2px 0 var(--zx-color-accent); }
+.zx-table__body tr[data-drop="after"] > td[data-pin] { box-shadow: inset 0 -2px 0 var(--zx-color-accent); }
+
+/*
+ * Body rows keep one rhythm: a single-line row is exactly `--zx-row-height`, its divider included,
+ * whatever the cells hold. On a table cell `block-size` is a minimum, so wrapped text or a taller
+ * control still grows its row; the slim block padding leaves a content box large enough for a
+ * checkbox, an avatar or a badge, which the middle alignment centres. Sized as a border box here
+ * rather than by the scope, so the height holds in any host.
+ */
+.zx-table__body > tr:not(.zx-table__empty-row) > :is(td, th) {
+  box-sizing: border-box;
+  block-size: var(--zx-row-height);
+  padding-block: var(--zx-space-1);
+}
+
+.zx-table th[data-align="center"],
+.zx-table td[data-align="center"] {
+  text-align: center;
+}
+
+.zx-table th[data-align="end"],
+.zx-table td[data-align="end"],
+.zx-table th[data-align="right"],
+.zx-table td[data-align="right"] {
+  text-align: end;
+}
+
+/* `left` is the legacy spelling of `start`, exactly as `right` above is the legacy spelling of
+   `end`: the alignment follows the writing direction, so a column pinned to `left` sits on the
+   right of an RTL table. A caller that means the physical edge sets `text-align` itself. */
+.zx-table th[data-align="left"],
+.zx-table td[data-align="left"] {
+  text-align: start;
+}
+
+.zx-table__sort-button {
+  /* At least 24px tall (WCAG 2.5.8 target size) without making the header any taller: the height
+     the label's line lacks is padding, handed back by a negative margin of the same size. */
+  --zx-table-sort-slack: max(0px, (24px - 1lh) / 2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--zx-space-2);
+  /* Wider than the cell by an inset on each side, handed back by the margins, so the hover fill
+     clears the label instead of hugging it while the label stays on the column's text edge. */
+  inline-size: calc(100% + 2 * var(--zx-space-2));
+  min-block-size: 24px;
+  border: 0;
+  border-radius: var(--zx-radius-sm);
+  background: inherit;
+  color: inherit;
+  margin-block: calc(-1 * var(--zx-table-sort-slack));
+  margin-inline: calc(-1 * var(--zx-space-2));
+  padding: var(--zx-table-sort-slack) var(--zx-space-2);
+  /* The header's type, not a control's: base.css sets buttons in the control size and weight, and
+     the browser resets their tracking, so a sortable label would not match its unsortable
+     neighbours. */
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+}
+
+/* A sortable figure column keeps its label over the figures: label at the end edge, the direction
+   arrow before it. */
+.zx-table th:is([data-align="end"], [data-align="right"]) .zx-table__sort-button {
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+}
+
+.zx-table th[data-align="center"] .zx-table__sort-button {
+  justify-content: center;
+}
+
+.zx-table__sort-button:hover {
+  background: var(--zx-table-row-hover-bg, var(--zx-color-bg-hover));
+  color: var(--zx-color-text);
+}
+
+.zx-table__sort-button:focus-visible {
+  box-shadow: var(--zx-focus-ring);
+}
+
+/* The direction arrow: shown on the sorted column only, and turned to point down for a descending
+   sort. */
+.zx-table__sort-icon {
+  display: none;
+  flex: none;
+  color: var(--zx-color-text-muted);
+}
+
+.zx-table th[aria-sort] .zx-table__sort-icon {
+  display: inline-flex;
+}
+
+.zx-table th[aria-sort="descending"] .zx-table__sort-icon {
+  transform: rotate(180deg);
+}
+
+.zx-table__body tr:last-child td {
+  border-block-end: 0;
+}
+
+.zx-table__scroll[data-zebra="true"] .zx-table__body tr:nth-child(even):not([aria-selected="true"]),
+.zx-table__scroll[data-zebra="index"] .zx-table__body tr[data-stripe]:not([aria-selected="true"]) {
+  --zx-table-row-fill: var(--zx-color-bg-page);
+  background: var(--zx-table-row-fill);
+}
+
+/* Checked rows of a multi-selection are picks and keep the accent tint. The selected row of a
+   single-selection table — no checkbox column — is the record you are on, the current row of a
+   master–detail list, and takes the neutral current fill instead. */
+.zx-table__body tr[aria-selected="true"] {
+  --zx-table-row-fill: var(--zx-table-row-selected-bg, var(--zx-color-bg-selected));
+  background: var(--zx-table-row-fill);
+}
+
+.zx-table__body tr[aria-selected="true"]:not(:has(> .zx-table__selection-cell)) {
+  --zx-table-row-fill: var(--zx-table-row-selected-bg, var(--zx-color-bg-current));
+}
+
+.zx-table__body tr[data-row]:hover {
+  background: var(--zx-table-row-hover-bg, var(--zx-color-bg-hover));
+}
+
+/* A row a move is about travels above the rows it crosses — its pinned cells (1) over theirs — and
+   under the sticky header (2), on the table's surface where it has no fill of its own; a striped or
+   selected row keeps its fill, which these rules outrank. */
+.zx-table__body > tr[data-travelling] {
+  position: relative;
+  z-index: 1;
+  background-color: var(--zx-color-bg-surface);
+}
+
+/* State is never lost under the pointer: a selected, current or striped row lays the hover step
+   over its own fill instead of trading it for the hover fill. */
+.zx-table__body tr[data-row][aria-selected="true"]:hover,
+.zx-table__scroll[data-zebra="true"] .zx-table__body tr[data-row]:nth-child(even):not([aria-selected="true"]):hover,
+.zx-table__scroll[data-zebra="index"] .zx-table__body tr[data-stripe]:not([aria-selected="true"]):hover {
+  background: linear-gradient(var(--zx-table-row-hover-bg, var(--zx-color-bg-hover)),
+    var(--zx-table-row-hover-bg, var(--zx-color-bg-hover))), var(--zx-table-row-fill);
+}
+
+/* ------------------------------------------------------------------ plain -- */
+
+/*
+ * `variant: 'plain'` — for a table inside a card or panel that already draws the box: no outer
+ * frame, no header band, no zebra, hairline rows. The cells keep their padding, so the hover and
+ * selection fills never run up against the text.
+ */
+.zx-table[data-variant="plain"] .zx-table__scroll {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.zx-table[data-variant="plain"] .zx-table__table {
+  background: transparent;
+}
+
+.zx-table[data-variant="plain"] th {
+  background: var(--zx-table-header-bg, var(--zx-color-bg-surface));
+  border-block-end-color: var(--zx-table-border-color, var(--zx-color-border-subtle));
+}
+
+.zx-table[data-variant="plain"] .zx-table__scroll[data-sticky-header="false"] th {
+  background: transparent;
+}
+
+/* A pinned header cell has cells scrolling under it whether or not the header sticks. */
+.zx-table[data-variant="plain"] .zx-table__scroll[data-sticky-header="false"] th[data-pin] {
+  background: var(--zx-table-pin-bg, var(--zx-table-header-bg, var(--zx-color-bg-surface)));
+}
+
+/* The stripe's own rule paints this fill, and the hover step lays over it, so nothing more. */
+.zx-table[data-variant="plain"] .zx-table__scroll[data-zebra="true"] .zx-table__body tr:nth-child(even):not([aria-selected="true"]),
+.zx-table[data-variant="plain"] .zx-table__scroll[data-zebra="index"] .zx-table__body tr[data-stripe]:not([aria-selected="true"]) {
+  --zx-table-row-fill: transparent;
+}
+
+.zx-table[data-variant="plain"] .zx-table__body tr:last-child td {
+  border-block-end: 0;
+}
+
+
+/*
+ * The selection checkboxes are drawn rather than native. A native checkbox paints its glyph across
+ * its whole box, so the only way to give it a 24px target (WCAG 2.5.8) would be a 24px glyph. Here
+ * the box stays the --zx-space-4 square it always was and a transparent border around it makes up
+ * the rest of the target — the inset shadow that draws the box's edge sits inside that border.
+ * Forced colours get the native control back, which the system paints in its own colours.
+ */
+.zx-table__checkbox {
+  --zx-table-checkbox-slack: max(0px, (24px - var(--zx-space-4)) / 2);
+  appearance: none;
+  display: grid;
+  place-content: center;
+  box-sizing: content-box;
+  inline-size: var(--zx-space-4);
+  block-size: var(--zx-space-4);
+  min-block-size: auto;
+  margin: 0 auto;
+  border: var(--zx-table-checkbox-slack) solid transparent;
+  border-radius: calc(var(--zx-radius-sm) + var(--zx-table-checkbox-slack));
+  padding: 0;
+  background: var(--zx-color-bg-control) padding-box;
+  box-shadow: inset 0 0 0 1px var(--zx-color-text-subtle);
+  color: var(--zx-color-on-accent);
+  cursor: pointer;
+}
+
+.zx-table__checkbox::before {
+  content: "";
+  inline-size: calc(var(--zx-space-4) * .625);
+  block-size: calc(var(--zx-space-4) * .625);
+  background: currentColor;
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0, 43% 62%);
+  visibility: hidden;
+}
+
+.zx-table__checkbox:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--zx-color-text-muted);
+}
+
+.zx-table__checkbox:is(:checked, :indeterminate) {
+  background-color: var(--zx-color-accent);
+  box-shadow: inset 0 0 0 1px var(--zx-color-accent);
+}
+
+.zx-table__checkbox:is(:checked, :indeterminate)::before {
+  visibility: visible;
+}
+
+.zx-table__checkbox:indeterminate::before {
+  clip-path: inset(40% 5%);
+}
+
+.zx-table__checkbox:focus-visible {
+  outline-color: transparent;
+  outline-offset: calc(-1 * var(--zx-table-checkbox-slack));
+  box-shadow: inset 0 0 0 1px var(--zx-color-accent), var(--zx-focus-ring);
+}
+
+.zx-table__checkbox:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  .zx-table__checkbox {
+    appearance: auto;
+  }
+
+  .zx-table__checkbox::before {
+    content: none;
+  }
+}
+
+.zx-table__empty {
+  padding-block: var(--zx-space-6);
+  color: var(--zx-color-text-muted);
+  text-align: center;
+}
+
+/* --- Hierarchical line items --------------------------------------------------------------- */
+
+.zx-table__tree-cell {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: var(--zx-space-1);
+  padding-inline-start: calc(var(--zx-table-depth, 0) * var(--zx-space-4));
+}
+
+.zx-table__tree-toggle,
+.zx-table__tree-spacer {
+  inline-size: 24px;
+  block-size: 24px;
+  flex: 0 0 24px;
+}
+
+.zx-table__tree-toggle {
+  display: inline-grid;
+  min-block-size: 0;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--zx-radius-sm);
+  background: transparent;
+  color: var(--zx-color-text-muted);
+  cursor: pointer;
+}
+
+.zx-table__tree-toggle:hover {
+  background: var(--zx-color-bg-hover);
+  color: var(--zx-color-text);
+}
+
+.zx-table__tree-toggle:focus-visible {
+  outline-color: transparent;
+  box-shadow: var(--zx-focus-ring);
+}
+
+.zx-table__cell-content {
+  min-inline-size: 0;
+}
+
+/* --- Group and section rows (Table rowKinds) ------------------------------------------------ */
+
+/*
+ * A `span` kind renders one `<th scope="colgroup">` across the whole row, because the cell labels
+ * the columns of the records beneath it rather than holding a value of its own. Using `<th>` for
+ * that reason means inheriting the header's look and its sticky positioning, neither of which
+ * belongs on a body cell — the sticky one would pin every section to the top of the scroller and
+ * pile them up there — so both are taken back off here.
+ *
+ * What is NOT here is a look. No tint, no weight, no rule above it: a billing section is not a
+ * kanban swimlane, a default would be the first thing every consumer overrides, and `rowKinds[kind]
+ * .class` is where the decision belongs.
+ */
+.zx-table .zx-table__body th.zx-table__section-cell {
+  position: static;
+  z-index: auto;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  text-align: start;
+}
+
+.zx-table__body tr:last-child > .zx-table__section-cell {
+  border-block-end: 0;
+}
+
+/*
+ * Stacked, a spanning row is its heading and nothing else. The labelled-line treatment is what the
+ * rest of the card is made of, and applying it here would produce a heading followed by a column of
+ * empty labelled blanks.
+ */
+.zx-table[data-stacked] .zx-table__body > tr[data-span] > * {
+  display: block;
+  inline-size: auto;
+  block-size: auto;
+  padding-inline: 0;
+  text-align: start;
+}
+
+.zx-table[data-stacked] .zx-table__body > tr[data-span] > *::before {
+  content: none;
+}
+
+/* --- Inline editing (Table editMode) -------------------------------------------------------- */
+
+/* Every body cell of an editable table holds an editor's height above its divider — the row
+   height already does, unless a theme sets rows tighter than a control — so opening an editor
+   never changes a row's height. On a table cell `block-size` is a minimum, which is exactly the
+   wanted behaviour: taller content still grows the row. */
+.zx-table[data-edit-mode] .zx-table__body td {
+  block-size: max(var(--zx-row-height), calc(var(--zx-control-height) + 1px));
+}
+
+.zx-table__body td[data-editable="true"] {
+  cursor: cell;
+}
+
+/* Rows and cells carry the grid's roving tabindex, so their ring sits inside the box — an outer
+   ring would be painted over by the neighbouring row or cell, or clipped by the scroll region. The
+   outline stays, transparent, for forced colours to paint. */
+.zx-table__body :is(tr[data-row], td, th)[tabindex]:focus-visible {
+  outline-color: transparent;
+  outline-offset: -2px;
+  box-shadow: inset var(--zx-focus-ring);
+}
+
+/* A row moved to by keyboard scrolls clear of the sticky header rather than behind it. */
+.zx-table__body > tr[data-row] {
+  scroll-margin-block: calc(var(--zx-control-height) + var(--zx-space-2)) var(--zx-space-2);
+}
+
+.zx-table[data-header-groups] .zx-table__body > tr[data-row] {
+  scroll-margin-block-start: calc(var(--zx-control-height) + var(--zx-row-height) + var(--zx-space-2));
+}
+
+.zx-table__body td[data-editing="true"] {
+  position: relative;
+}
+
+/* A pinned cell is positioned already, and has to stay pinned while it is edited. */
+.zx-table .zx-table__body td[data-editing="true"][data-pin] {
+  position: sticky;
+}
+
+/* The cell keeps its rendered content while editing — invisible, but still contributing its
+   intrinsic width, so no column resizes when an editor opens. */
+.zx-table__cell-shadow {
+  visibility: hidden;
+}
+
+/* No z-index: the editor must stay below the sticky header, which sets one. */
+.zx-table__editor {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--zx-space-1);
+  padding-inline: var(--zx-space-1);
+  background: var(--zx-color-bg-surface);
+}
+
+.zx-table__editor > * {
+  inline-size: 100%;
+}
+
+.zx-table__editor[data-editor="checkbox"] {
+  justify-content: center;
+}
+
+.zx-table__editor[data-editor="checkbox"] > * {
+  inline-size: auto;
+}
+
+.zx-table__editor-input {
+  inline-size: 100%;
+  min-block-size: 0;
+  block-size: var(--zx-control-height);
+  padding-inline: var(--zx-space-2);
+}
+
+.zx-table__editor-textarea {
+  block-size: 100%;
+  padding-block: var(--zx-space-1);
+  resize: none;
+}
+
+.zx-table__body td[data-invalid="true"] .zx-table__editor {
+  box-shadow: inset 0 0 0 1px var(--zx-color-danger);
+}
+
+.zx-table__body td[data-invalid="true"] .zx-table__editor-input {
+  border-color: var(--zx-color-danger);
+}
+
+/* Validation live region: always in the DOM so announcements are not missed, collapsed while it
+   holds no message. */
+.zx-table__message {
+  padding: var(--zx-space-2) var(--zx-space-3);
+  color: var(--zx-color-danger);
+  font-size: var(--zx-text-sm);
+}
+
+.zx-table__message:empty {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ stacked -- */
+
+/*
+ * Below the `responsive` width each row becomes a card of label/value pairs, because a dense ERP
+ * table in a 320px pane is not a table any more — it is a horizontal scrollbar with data hidden
+ * behind it. The width is measured on the table's own container rather than the viewport, so this
+ * turns on inside a narrow split pane on a wide screen, which is where it is needed most.
+ *
+ * The layout works by dropping `display: table`, which also drops the implicit ARIA roles — the
+ * component states them explicitly for exactly as long as this mode is on. See `_applyStackedRoles`.
+ */
+.zx-table[data-stacked] .zx-table__table,
+.zx-table[data-stacked] .zx-table__body,
+.zx-table[data-stacked] .zx-table__body > tr {
+  display: block;
+  inline-size: 100%;
+}
+
+/* A card has no columns to keep a width for, and none to pin. */
+.zx-table[data-stacked] .zx-table__table {
+  min-inline-size: 0;
+}
+
+.zx-table[data-stacked] .zx-table__body td[data-pin] {
+  position: static;
+  border-inline: 0;
+  background: none;
+}
+
+.zx-table[data-stacked] .zx-table__scroll {
+  scroll-padding-inline: 0;
+}
+
+/* The header is redundant once every cell carries its own label, and its widths would fight the
+   card layout. Hidden outright rather than visually: the labels replace it in the a11y tree too. */
+.zx-table[data-stacked] .zx-table__head,
+.zx-table[data-stacked] .zx-table__columns {
+  display: none;
+}
+
+.zx-table[data-stacked] .zx-table__body > tr {
+  padding-block: var(--zx-space-3);
+  padding-inline: var(--zx-space-4);
+  border-block-end: 1px solid var(--zx-color-border);
+}
+
+.zx-table[data-stacked] .zx-table__body td {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--zx-space-4);
+  inline-size: auto;
+  block-size: auto;
+  padding-block: var(--zx-space-1);
+  padding-inline: 0;
+  border: 0;
+  text-align: start;
+  white-space: normal;
+}
+
+/*
+ * Matched on the attribute rather than overridden afterwards: the selection checkbox and the empty
+ * row carry no `data-label`, and the two `content: none` rules that used to exclude them were less
+ * specific than this one, so they never applied — leaving an empty generated box in each.
+ */
+.zx-table[data-stacked] .zx-table__body td[data-label]::before {
+  content: attr(data-label);
+  flex: none;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+}
+
+/* A column marked `popin: false` is what identifies the row, so it leads the card instead of
+   becoming another labelled line. */
+.zx-table[data-stacked] .zx-table__body td[data-popin="false"] {
+  display: block;
+  padding-block-end: var(--zx-space-2);
+  font-size: var(--zx-text-lg);
+  font-weight: 600;
+}
+
+.zx-table[data-stacked] .zx-table__body td[data-popin="false"]::before {
+  content: none;
+}
+
+/* A card's checkbox and handle lead their line, where the auto margins would centre them. */
+.zx-table[data-stacked] :is(.zx-table__checkbox, .zx-table__row-handle) {
+  margin-inline: 0;
+}
+
+
+.zx-table[data-stacked] .zx-table__empty-row {
+  display: block;
+}
+
+
+/*
+ * The growing control. Outside the table rather than in a `<tfoot>` spanning every column: it is a
+ * command, not data, and a button inside the grid would answer the row navigation keys as though
+ * it were a cell.
+ */
+.zx-table__more {
+  display: block;
+  inline-size: 100%;
+  margin-block-start: var(--zx-space-2);
+  border: 1px dashed var(--zx-color-border);
+  background: none;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-control-font-size);
+}
+
+.zx-table__more:hover {
+  border-color: var(--zx-color-border-strong);
+  background: var(--zx-color-bg-hover);
+  color: var(--zx-color-text);
+}
+
+/* --- Windowed rendering (Table virtual) ----------------------------------------------------- */
+
+/* A windowed table cannot grow with its rows, so the window height is the most it takes unless
+   `height` says otherwise. Scroll anchoring stays off: the rows it would anchor to are the ones
+   the window replaces, and the spacers already keep everything in place. */
+.zx-table[data-virtual] .zx-table__scroll {
+  max-block-size: 100dvh;
+  overflow-anchor: none;
+}
+
+/* One height for every row: text is cut short rather than wrapped into a taller row. */
+.zx-table[data-virtual]:not([data-stacked]) .zx-table__body > tr[data-row] > :is(td[data-column]:not([data-editing]), .zx-table__section-cell) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* After the row, stacked, and empty rules above, which a spacer must take nothing from. Its height
+   is set inline from the rows it stands in for. */
+.zx-table .zx-table__body > tr.zx-table__spacer {
+  padding: 0;
+  border: 0;
+}
+
+.zx-table .zx-table__body > tr.zx-table__spacer > td {
+  padding: 0;
+  border: 0;
+}
+
+/* What a row is tall in this table, in a box the window can watch. */
+.zx-table__row-probe {
+  position: absolute;
+  inset-block-start: 0;
+  inline-size: 0;
+  block-size: var(--zx-row-height);
+  visibility: hidden;
+}
+
+.zx-table[data-edit-mode] .zx-table__row-probe {
+  block-size: max(var(--zx-row-height), calc(var(--zx-control-height) + 1px));
+}
+
+/* Paper has no scroll position to keep: the drawn rows print without the height of the others. */
+@media print {
+  .zx-table .zx-table__body > tr.zx-table__spacer {
+    display: none;
+  }
+
+  .zx-table[data-virtual] .zx-table__scroll {
+    max-block-size: none;
+  }
+
+  .zx-scope .zx-table__scroll[data-zebra="index"] .zx-table__body tr[data-stripe]:not([aria-selected="true"]) {
+    background: transparent;
+  }
+}

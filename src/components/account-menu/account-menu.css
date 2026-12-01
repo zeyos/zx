@@ -1,0 +1,95 @@
+.zx-account-menu {
+  display: block;
+  min-inline-size: 0;
+}
+
+/*
+ * The trigger is a flat row, not a button. MenuButton makes it a `.zx-btn.zx-menu-button`, and
+ * both of those stylesheets load after this one — `menu-button.css` centres it as an inline-flex
+ * pill and `button.css` gives it a border, a glass fill, a backdrop blur and a shadow. Every rule
+ * here is scoped under the root so it out-specifies them instead of depending on load order, and
+ * takes back each property they set rather than only the ones that were visible at the time.
+ */
+.zx-account-menu .zx-account-menu__trigger {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  justify-content: stretch;
+  gap: var(--zx-space-2);
+  inline-size: 100%;
+  min-block-size: calc(var(--zx-control-height) + var(--zx-space-2));
+  border: 0;
+  border-radius: var(--zx-radius-md);
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  padding: var(--zx-space-1) var(--zx-space-2);
+  color: inherit;
+  font-weight: var(--zx-weight-medium);
+  line-height: 1.3;
+  text-align: start;
+}
+
+.zx-account-menu .zx-account-menu__trigger:is(:hover, [aria-expanded="true"]):not(:disabled) {
+  background: var(--zx-color-bg-hover);
+}
+
+.zx-account-menu .zx-account-menu__trigger:active:not(:disabled) {
+  background: var(--zx-color-bg-current);
+}
+
+.zx-account-menu .zx-account-menu__trigger:focus-visible {
+  box-shadow: var(--zx-focus-ring);
+}
+
+.zx-account-menu__chevron {
+  color: var(--zx-color-text-subtle);
+}
+
+.zx-account-menu__identity {
+  display: grid;
+  min-inline-size: 0;
+  gap: 1px;
+}
+
+.zx-account-menu__name,
+.zx-account-menu__secondary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zx-account-menu__name { font-weight: var(--zx-weight-semibold); }
+.zx-account-menu__secondary { color: var(--zx-color-text-muted); font-size: var(--zx-text-xs); font-weight: 400; }
+.zx-account-menu__chevron { display: inline-flex; }
+
+.zx-account-menu[data-compact="true"] {
+  inline-size: fit-content;
+}
+
+.zx-account-menu[data-compact="true"] .zx-account-menu__trigger {
+  display: inline-grid;
+  grid-template-columns: auto;
+  inline-size: auto;
+  padding: var(--zx-space-1);
+}
+
+.zx-account-menu[data-compact="true"] .zx-account-menu__identity,
+.zx-account-menu[data-compact="true"] .zx-account-menu__chevron {
+  display: none;
+}
+
+.zx-account-menu__panel-identity {
+  display: grid;
+  min-inline-size: 220px;
+  gap: 2px;
+  margin: calc(-1 * var(--zx-space-1)) calc(-1 * var(--zx-space-1)) var(--zx-space-1);
+  border-block-end: 1px solid var(--zx-color-overlay-divider);
+  padding: var(--zx-space-2) var(--zx-space-3);
+}
+
+.zx-account-menu__panel-identity span {
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+}

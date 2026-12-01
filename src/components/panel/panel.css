@@ -1,0 +1,187 @@
+.zx-panel {
+  overflow: hidden;
+  border: 1px solid var(--zx-color-border);
+  border-radius: var(--zx-radius-lg);
+  background: var(--zx-color-bg-surface);
+  box-shadow: var(--zx-surface-shadow);
+}
+
+/* The header is a row, not one big button: the collapse control takes the title area and the
+   action group sits at its trailing edge, since a button cannot contain other buttons. */
+.zx-panel__header {
+  display: flex;
+  align-items: center;
+  gap: var(--zx-space-2);
+  min-block-size: var(--zx-control-height);
+  background: var(--zx-panel-header-bg, var(--zx-color-glass-chrome));
+  box-shadow: var(--zx-glass-chrome-shadow);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .zx-panel__header {
+    background: var(--zx-panel-header-bg, var(--zx-color-bg-raised));
+    box-shadow: none;
+  }
+}
+
+.zx-panel__toggle {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--zx-space-2);
+  min-inline-size: 0;
+  border: 0;
+  background: none;
+  padding: var(--zx-space-3) var(--zx-space-4);
+  color: var(--zx-color-text);
+  font: inherit;
+  font-weight: var(--zx-weight-semibold);
+  text-align: start;
+}
+
+button.zx-panel__toggle {
+  cursor: pointer;
+}
+
+button.zx-panel__toggle:hover {
+  background: var(--zx-color-bg-hover);
+}
+
+/* Inset, because the panel clips its own overflow and would cut an outside ring. */
+button.zx-panel__toggle:focus-visible {
+  outline-color: transparent;
+  outline-offset: -2px;
+  box-shadow: inset var(--zx-focus-ring);
+}
+
+.zx-panel__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zx-panel__buttons,
+.zx-panel__footer-buttons {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--zx-space-2);
+}
+
+.zx-panel__buttons {
+  padding-inline-end: var(--zx-space-3);
+}
+
+/* An empty action group must not add its gap or padding to the row. */
+.zx-panel__buttons:empty,
+.zx-panel__footer-buttons:empty {
+  display: none;
+}
+
+.zx-panel__chevron {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  color: var(--zx-color-text-muted);
+}
+
+.zx-panel[data-state="open"] .zx-panel__chevron {
+  transform: rotate(90deg);
+}
+
+.zx-panel__body,
+.zx-panel__footer {
+  border-block-start: 1px solid var(--zx-color-border);
+}
+
+/*
+ * Disclosure: the body is a one-row grid around the content, so its height runs between the
+ * content's and nothing — `1fr` open, `0fr` closed — and the content's block padding and the body's
+ * rule go to zero alongside, because a grid row shrinks no further than its item's padding.
+ *
+ * A closed body stays laid out, at no height and `visibility: hidden`, which takes it out of the
+ * accessibility tree and the Tab order exactly as `display: none` did. Opening then has a height to
+ * grow from without `@starting-style`, so a panel that starts open paints open rather than
+ * unfolding on load. `visibility` stays visible for as long as the close runs.
+ */
+.zx-panel__body {
+  display: grid;
+  grid-template-rows: 1fr;
+  overflow: clip;
+}
+
+.zx-panel__body[hidden] {
+  grid-template-rows: 0fr;
+  border-block-start-width: 0;
+  visibility: hidden;
+}
+
+.zx-panel__content {
+  min-block-size: 0;
+  padding: var(--zx-space-4);
+}
+
+.zx-panel__body[hidden] > .zx-panel__content {
+  padding-block: 0;
+  opacity: 0;
+}
+
+.zx-panel__footer {
+  display: flex;
+  align-items: center;
+  gap: var(--zx-space-3);
+  padding: var(--zx-space-4);
+  background: var(--zx-color-bg-raised);
+}
+
+.zx-panel__footer[hidden] {
+  display: none;
+}
+
+/* Content takes the free space so the buttons stay pinned to the trailing edge, with or
+   without footer text beside them. */
+.zx-panel__footer-content {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.zx-panel__footer-content:empty {
+  display: none;
+}
+
+.zx-panel__footer-buttons {
+  margin-inline-start: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .zx-panel__chevron {
+    transition: transform var(--zx-dur-fast) var(--zx-ease);
+  }
+
+  /* Each direction's timing sits on the state it ends in: opening grows on the slow step with the
+     enter curve and fades in on the short one; closing runs one step shorter, on the ease. */
+  .zx-panel__body {
+    transition:
+      grid-template-rows var(--zx-dur-slow) var(--zx-ease-enter),
+      border-block-start-width var(--zx-dur-slow) var(--zx-ease-enter);
+  }
+
+  .zx-panel__body > .zx-panel__content {
+    transition:
+      padding-block var(--zx-dur-slow) var(--zx-ease-enter),
+      opacity var(--zx-dur-fast) var(--zx-ease);
+  }
+
+  .zx-panel__body[hidden] {
+    transition:
+      grid-template-rows var(--zx-dur-base) var(--zx-ease),
+      border-block-start-width var(--zx-dur-base) var(--zx-ease),
+      visibility var(--zx-dur-base);
+  }
+
+  .zx-panel__body[hidden] > .zx-panel__content {
+    transition:
+      padding-block var(--zx-dur-base) var(--zx-ease),
+      opacity var(--zx-dur-base) var(--zx-ease);
+  }
+}

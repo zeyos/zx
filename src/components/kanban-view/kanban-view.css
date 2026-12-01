@@ -1,0 +1,903 @@
+.zx-kanban-view {
+  --zx-kanban-column-width: 18.5rem;
+  --zx-kanban-thumbnail-size: 2rem;
+  --zx-kanban-card-padding-block: var(--zx-space-2);
+  --zx-kanban-card-padding-inline: var(--zx-space-3);
+  --zx-kanban-card-gap: var(--zx-space-2);
+  inline-size: 100%;
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+
+.zx-kanban-view__toolbar {
+  margin-block-end: var(--zx-space-1);
+}
+
+.zx-kanban-view__toolbar:empty {
+  display: none;
+}
+
+.zx-kanban-view__board {
+  min-inline-size: 0;
+  overflow: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-gutter: stable;
+}
+
+.zx-kanban-view__lane + .zx-kanban-view__lane {
+  margin-block-start: var(--zx-space-3);
+  border-block-start: 1px solid var(--zx-color-border);
+  padding-block-start: var(--zx-space-2);
+}
+
+.zx-kanban-view__lane-heading,
+.zx-kanban-view__column-heading {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--zx-color-text);
+  font-size: var(--zx-text-sm);
+  font-weight: var(--zx-control-font-weight);
+  line-height: 1.25;
+}
+
+.zx-kanban-view__lane-heading {
+  min-block-size: 2rem;
+  gap: var(--zx-space-1);
+  margin-block-end: var(--zx-space-1);
+}
+
+.zx-kanban-view__column-heading {
+  min-block-size: 2rem;
+  gap: var(--zx-space-1);
+  margin-block-end: var(--zx-space-2);
+}
+
+.zx-kanban-view__columns {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(18rem, var(--zx-kanban-column-width));
+  align-items: start;
+  gap: var(--zx-space-4);
+  min-inline-size: max-content;
+}
+
+.zx-kanban-view__columns[hidden],
+.zx-kanban-view__cards[hidden] {
+  display: none;
+}
+
+.zx-kanban-view__column {
+  display: grid;
+  grid-template-rows: auto minmax(4rem, auto);
+  min-inline-size: 0;
+}
+
+.zx-kanban-view__column[data-collapsed="true"] {
+  grid-template-rows: auto;
+}
+
+.zx-kanban-view__column-label {
+  order: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zx-kanban-view__collapse,
+.zx-kanban-view__move-handle {
+  position: relative;
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: var(--zx-radius-sm);
+  background: transparent;
+  /* Both are icon-only squares with an explicit size. base.css styles native buttons through
+     zero-specificity `:where()`, which loses the cascade but still floors the box through
+     *different* properties — `padding-inline` and `min-block-size`. Without resetting those, these
+     buttons are neither square nor able to shrink when the keyboard handle clips itself away. */
+  padding: 0;
+  min-block-size: 0;
+  color: var(--zx-color-text-muted);
+  cursor: pointer;
+}
+
+.zx-kanban-view__collapse {
+  order: 3;
+  inline-size: calc(var(--zx-control-height) - var(--zx-space-1));
+  block-size: calc(var(--zx-control-height) - var(--zx-space-1));
+  margin-inline-start: auto;
+}
+
+.zx-kanban-view__move-handle {
+  inline-size: calc(var(--zx-control-height) - var(--zx-space-1));
+  block-size: calc(var(--zx-control-height) - var(--zx-space-1));
+  cursor: grab;
+  touch-action: none;
+}
+
+.zx-kanban-view__move-handle[aria-pressed="true"] {
+  background: var(--zx-color-bg-current);
+  color: var(--zx-color-text);
+  cursor: grabbing;
+}
+
+.zx-kanban-view__collapse:hover,
+.zx-kanban-view__move-handle:hover {
+  background: var(--zx-color-bg-hover);
+  color: var(--zx-color-text);
+}
+
+.zx-kanban-view__collapse:focus-visible,
+.zx-kanban-view__move-handle:focus-visible,
+.zx-kanban-view .zx-record-card:focus-visible {
+  outline-color: transparent;
+  box-shadow: var(--zx-focus-ring);
+}
+
+.zx-kanban-view__count {
+  order: 2;
+  flex: 0 0 auto;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.zx-kanban-view__column[data-wip="limit"] .zx-kanban-view__count {
+  color: var(--zx-color-warning);
+  font-weight: 600;
+}
+
+.zx-kanban-view__column[data-wip="exceeded"] .zx-kanban-view__count {
+  color: var(--zx-color-danger);
+  font-weight: 600;
+}
+
+/* A lane limit reads the same way a column limit does, on the lane's own heading only. */
+.zx-kanban-view__lane[data-wip="limit"] > .zx-kanban-view__lane-heading .zx-kanban-view__count {
+  color: var(--zx-color-warning);
+  font-weight: 600;
+}
+
+.zx-kanban-view__lane[data-wip="exceeded"] > .zx-kanban-view__lane-heading .zx-kanban-view__count {
+  color: var(--zx-color-danger);
+  font-weight: 600;
+}
+
+.zx-kanban-view__cards {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--zx-space-2);
+  min-block-size: 4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zx-kanban-view__cards > .zx-record-card {
+  inline-size: 100%;
+  min-inline-size: 0;
+  overflow: visible;
+  border-radius: var(--zx-radius-md);
+}
+
+.zx-kanban-view :where(.zx-record-card[data-variant="outlined"]) {
+  box-shadow: var(--zx-surface-shadow);
+}
+
+/* The shared card anatomy stays intact; Kanban constrains media to a compact thumbnail. */
+.zx-kanban-view .zx-record-card:has(> .zx-record-card__preview) {
+  grid-template-columns: var(--zx-kanban-thumbnail-size) minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--zx-space-2);
+  padding-block: var(--zx-kanban-card-padding-block);
+  padding-inline: var(--zx-kanban-card-padding-inline);
+}
+
+.zx-kanban-view .zx-record-card > .zx-record-card__preview {
+  inline-size: var(--zx-kanban-thumbnail-size);
+  block-size: var(--zx-kanban-thumbnail-size);
+  aspect-ratio: 1;
+  align-self: start;
+  border: 0;
+  border-radius: var(--zx-radius-sm);
+}
+
+.zx-kanban-view .zx-record-card:has(> .zx-record-card__preview) > .zx-record-card__body {
+  padding: 0;
+}
+
+.zx-kanban-view .zx-record-card:not(:has(> .zx-record-card__preview)) > .zx-record-card__body {
+  padding-block: var(--zx-kanban-card-padding-block);
+  padding-inline: var(--zx-kanban-card-padding-inline);
+}
+
+.zx-kanban-view .zx-record-card__body {
+  gap: var(--zx-kanban-card-gap);
+}
+
+.zx-kanban-view .zx-record-card__header {
+  gap: var(--zx-space-2);
+}
+
+.zx-kanban-view .zx-record-card__selection {
+  min-block-size: calc(var(--zx-control-height) - var(--zx-space-1));
+}
+
+.zx-kanban-view .zx-record-card__heading {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--zx-text-md);
+  font-weight: 600;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.zx-kanban-view .zx-record-card__subtitle {
+  margin-block-start: var(--zx-space-1);
+  overflow: hidden;
+  font-size: var(--zx-text-xs);
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zx-kanban-view .zx-record-card__actions {
+  gap: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.zx-kanban-view .zx-record-card:hover .zx-record-card__actions,
+.zx-kanban-view .zx-record-card:focus-within .zx-record-card__actions,
+.zx-kanban-view .zx-record-card[data-selected="true"] .zx-record-card__actions,
+.zx-kanban-view .zx-record-card[data-grabbed="true"] .zx-record-card__actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.zx-kanban-view .zx-record-card__action {
+  inline-size: calc(var(--zx-control-height) - var(--zx-space-1));
+  min-block-size: calc(var(--zx-control-height) - var(--zx-space-1));
+  padding: 0;
+}
+
+.zx-kanban-view .zx-record-card__action-label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.zx-kanban-view .zx-record-card__metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--zx-space-2);
+}
+
+.zx-kanban-view .zx-record-card__field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zx-space-1);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 0;
+  border: 0;
+  padding: 0;
+}
+
+.zx-kanban-view .zx-record-card__label,
+.zx-kanban-view .zx-record-card__value {
+  overflow: hidden;
+  font-size: var(--zx-text-xs);
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zx-kanban-view .zx-record-card__label {
+  flex: none;
+  color: var(--zx-color-text-muted);
+  font-weight: 500;
+}
+
+.zx-kanban-view .zx-record-card__value {
+  min-inline-size: 0;
+}
+
+/* Slot fields form a quiet first tier without changing the shared record-card semantics. */
+.zx-kanban-view .zx-record-card__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--zx-space-2);
+  min-block-size: 1.25rem;
+  min-inline-size: 0;
+}
+
+.zx-kanban-view .zx-record-card__eyebrow-group,
+.zx-kanban-view .zx-record-card__title-prefix {
+  display: flex;
+  align-items: center;
+  gap: var(--zx-space-1);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.zx-kanban-view .zx-record-card__eyebrow-group[data-card-slot="eyebrow-end"] {
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}
+
+.zx-kanban-view .zx-record-card__eyebrow-group .zx-record-card__label,
+.zx-kanban-view .zx-record-card__title-prefix .zx-record-card__label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.zx-kanban-view .zx-record-card__eyebrow-group[data-card-slot="eyebrow-start"] .zx-record-card__field {
+  border-radius: var(--zx-radius-sm);
+  background: var(--zx-color-bg-muted);
+  padding: calc(var(--zx-space-1) / 2) var(--zx-space-2);
+}
+
+.zx-kanban-view .zx-record-card__eyebrow-group .zx-record-card__value {
+  color: var(--zx-color-text-muted);
+}
+
+.zx-kanban-view .zx-record-card__eyebrow-group .zx-record-card__value > :only-child {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zx-space-1);
+  min-inline-size: 0;
+}
+
+.zx-kanban-view .zx-record-card__title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--zx-space-2);
+  min-inline-size: 0;
+}
+
+.zx-kanban-view .zx-record-card__title-row .zx-record-card__heading {
+  min-inline-size: 0;
+}
+
+.zx-kanban-view .zx-record-card__title-prefix {
+  flex: none;
+  padding-block-start: calc(var(--zx-space-1) + 1px);
+}
+
+.zx-kanban-view .zx-record-card__title-prefix .zx-record-card__value {
+  display: grid;
+  place-items: center;
+  color: var(--zx-color-accent);
+  line-height: 1;
+}
+
+.zx-kanban-view .zx-record-card__title-prefix .zx-icon {
+  inline-size: .5rem;
+  block-size: .5rem;
+}
+
+.zx-kanban-view .zx-record-card__title-prefix .zx-badge {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+
+.zx-kanban-view__cards[data-drop="append"],
+.zx-kanban-view__cards[data-keyboard-target="append"] {
+  box-shadow: inset 0 -3px 0 var(--zx-color-accent);
+}
+
+.zx-kanban-view .zx-record-card[data-drop="before"],
+.zx-kanban-view .zx-record-card[data-keyboard-target="before"] {
+  box-shadow: 0 -3px 0 var(--zx-color-accent);
+}
+
+.zx-kanban-view .zx-record-card[data-drop="after"] {
+  box-shadow: 0 3px 0 var(--zx-color-accent);
+}
+
+.zx-kanban-view .zx-record-card[data-dragging="true"] {
+  opacity: .5;
+}
+
+.zx-kanban-view .zx-record-card[data-grabbed="true"] {
+  outline: 2px solid var(--zx-color-accent);
+  outline-offset: 2px;
+  /* A card picked up from the keyboard is the item being dragged, so it lifts like one. */
+  box-shadow: var(--zx-drag-shadow);
+}
+
+.zx-kanban-view .zx-record-card[data-grabbed="true"]:focus-visible {
+  box-shadow: var(--zx-focus-ring), var(--zx-drag-shadow);
+}
+
+.zx-kanban-view__empty {
+  display: grid;
+  place-items: center;
+  min-block-size: 6rem;
+  color: var(--zx-color-text-muted);
+  text-align: center;
+}
+
+.zx-kanban-view__live {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.zx-kanban-view[data-loading="true"] .zx-kanban-view__board {
+  pointer-events: none;
+}
+
+@container (max-width: 420px) {
+  .zx-kanban-view .zx-record-card__label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .zx-kanban-view .zx-record-card__actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (pointer: coarse) {
+  .zx-kanban-view__collapse,
+  .zx-kanban-view__move-handle,
+  .zx-kanban-view .zx-record-card__action,
+  .zx-kanban-view .zx-record-card__selection {
+    inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .zx-kanban-view__collapse,
+  .zx-kanban-view__move-handle,
+  .zx-kanban-view .zx-record-card,
+  .zx-kanban-view .zx-record-card__actions {
+    transition: color var(--zx-dur-fast) var(--zx-ease),
+      background var(--zx-dur-fast) var(--zx-ease),
+      box-shadow var(--zx-dur-fast) var(--zx-ease),
+      opacity var(--zx-dur-fast) var(--zx-ease);
+  }
+}
+
+/* ── Toolbar controls ─────────────────────────────────────────────────────────────────────── */
+
+.zx-kanban-view__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--zx-space-2);
+}
+
+.zx-kanban-view__search {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zx-space-1);
+  min-inline-size: 0;
+}
+
+.zx-kanban-view__search > .zx-icon {
+  position: absolute;
+  inset-inline-start: var(--zx-control-pad-x);
+  color: var(--zx-color-text-muted);
+  pointer-events: none;
+}
+
+.zx-kanban-view__search-input {
+  min-inline-size: 12rem;
+  max-inline-size: 100%;
+  padding-inline-start: calc(var(--zx-control-pad-x) * 2 + 13px);
+}
+
+.zx-kanban-view__search-input::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+
+.zx-kanban-view__history {
+  display: inline-flex;
+  gap: var(--zx-space-1);
+  margin-inline-start: auto;
+}
+
+/* ── Column scroll regions ────────────────────────────────────────────────────────────────── */
+
+/* A fixed column height turns each card list into its own scroll region, so a long column stops
+   stretching the board and the headers stay reachable. */
+.zx-kanban-view[data-column-scroll="true"] .zx-kanban-view__cards {
+  max-block-size: var(--zx-kanban-column-height);
+  overflow-y: auto;
+  overscroll-behavior-block: contain;
+  scrollbar-gutter: stable;
+}
+
+/* ── Add control ──────────────────────────────────────────────────────────────────────────── */
+
+.zx-kanban-view__add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--zx-space-1);
+  margin-block-start: var(--zx-space-2);
+  border: 1px dashed var(--zx-color-border);
+  border-radius: var(--zx-radius-md);
+  background: transparent;
+  padding-block: var(--zx-space-1);
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+  cursor: pointer;
+}
+
+.zx-kanban-view__add:hover {
+  border-color: var(--zx-color-border-strong);
+  background: var(--zx-color-bg-hover);
+  color: var(--zx-color-text);
+}
+
+.zx-kanban-view__add:focus-visible {
+  outline-color: transparent;
+  box-shadow: var(--zx-focus-ring);
+}
+
+.zx-kanban-view__add[hidden] {
+  display: none;
+}
+
+/* ── Empty column placeholder ─────────────────────────────────────────────────────────────── */
+
+/* An empty column reads as somewhere a card can go, not as a rendering gap. */
+.zx-kanban-view__column-empty {
+  display: grid;
+  place-items: center;
+  min-block-size: 4rem;
+  border: 1px dashed var(--zx-color-border);
+  border-radius: var(--zx-radius-md);
+  padding: var(--zx-space-2);
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+  text-align: center;
+}
+
+/* ── Card rules ───────────────────────────────────────────────────────────────────────────── */
+
+/* The first matching rule paints an inline start marker. Rule badges and the card's accessible
+   description carry the same meaning, so the colour is never the only signal. */
+.zx-kanban-view .zx-record-card[data-rule-tone] {
+  position: relative;
+  overflow: hidden;
+}
+
+.zx-kanban-view .zx-record-card[data-rule-tone]::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 3px;
+  background: var(--zx-color-border-strong);
+  content: "";
+}
+
+.zx-kanban-view .zx-record-card[data-rule-tone="accent"]::before {
+  background: var(--zx-color-accent);
+}
+
+.zx-kanban-view .zx-record-card[data-rule-tone="success"]::before {
+  background: var(--zx-color-success);
+}
+
+.zx-kanban-view .zx-record-card[data-rule-tone="warning"]::before {
+  background: var(--zx-color-warning);
+}
+
+.zx-kanban-view .zx-record-card[data-rule-tone="danger"]::before {
+  background: var(--zx-color-danger);
+}
+
+.zx-kanban-view .zx-record-card[data-rule-tone="info"]::before {
+  background: var(--zx-color-info);
+}
+
+.zx-kanban-view__rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--zx-space-1);
+  margin: 0;
+}
+
+/* ── Pointer dragging ─────────────────────────────────────────────────────────────────────── */
+
+.zx-kanban-view__board[data-dragging="true"] {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.zx-kanban-view__board[data-dragging="true"] .zx-record-card {
+  cursor: grabbing;
+}
+
+/* The preview tracks the pointer in the viewport and must never be hit-tested: the drop target is
+   resolved from the element under the pointer. */
+.zx-kanban-view__drag-preview {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 2;
+  max-inline-size: var(--zx-kanban-column-width);
+  border: 1px solid var(--zx-color-border);
+  border-radius: var(--zx-radius-md);
+  background: var(--zx-color-bg-raised);
+  /* The item in flight: lifted above every resting card by the shared drag shadow. */
+  box-shadow: var(--zx-drag-shadow);
+  padding: var(--zx-space-1) var(--zx-space-2);
+  color: var(--zx-color-text);
+  font-size: var(--zx-text-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  translate: var(--zx-space-3) var(--zx-space-3);
+}
+
+@media (pointer: coarse) {
+  .zx-kanban-view__add {
+    min-block-size: 2.75rem;
+  }
+}
+
+/* ── Card head: what the record is, and how urgent it is ──────────────────────────────────── */
+
+.zx-kanban-view__card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--zx-space-2);
+  min-block-size: 1.25rem;
+  min-inline-size: 0;
+}
+
+.zx-kanban-view__card-lead,
+.zx-kanban-view__card-flags {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zx-space-1);
+  min-inline-size: 0;
+}
+
+.zx-kanban-view__card-flags {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.zx-kanban-view__entity {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  color: var(--zx-color-text-muted);
+}
+
+.zx-kanban-view__identifier {
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Card footer: completion, then the people responsible ─────────────────────────────────── */
+
+.zx-kanban-view__card-footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zx-space-2);
+  min-inline-size: 0;
+}
+
+.zx-kanban-view__progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--zx-space-2);
+  margin-block-end: calc(var(--zx-space-1) / 2);
+}
+
+.zx-kanban-view__progress-label,
+.zx-kanban-view__progress-value {
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.zx-kanban-view__progress-label {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.zx-kanban-view__progress-value {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.zx-kanban-view__progress-track {
+  block-size: 4px;
+  overflow: hidden;
+  border-radius: var(--zx-radius-full);
+  background: var(--zx-color-bg-muted);
+}
+
+.zx-kanban-view__progress-fill {
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--zx-color-accent);
+}
+
+/* ── Assignees ────────────────────────────────────────────────────────────────────────────── */
+
+/* Faces overlap into a stack; each one lifts its own left edge clear of the previous. */
+.zx-kanban-view__avatars {
+  display: inline-flex;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+/*
+ * A face is a small Avatar: the initials on the tint of the tone the component derives from the
+ * name with Avatar's own hash (`data-tone`), so a person has the same colour on the board as
+ * everywhere else. A 2px ring in the surface colour is what separates overlapping faces.
+ */
+.zx-kanban-view__avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  overflow: hidden;
+  border-radius: var(--zx-radius-full);
+  box-shadow: 0 0 0 2px var(--zx-color-bg-surface);
+  background: var(--zx-kanban-avatar-bg, var(--zx-color-bg-muted));
+  color: var(--zx-kanban-avatar-fg, var(--zx-color-text-muted));
+}
+
+.zx-kanban-view__avatar[data-tone="blue"] { --zx-kanban-avatar-bg: var(--zx-color-tone-blue-bg); --zx-kanban-avatar-fg: var(--zx-color-tone-blue-fg); }
+.zx-kanban-view__avatar[data-tone="teal"] { --zx-kanban-avatar-bg: var(--zx-color-tone-teal-bg); --zx-kanban-avatar-fg: var(--zx-color-tone-teal-fg); }
+.zx-kanban-view__avatar[data-tone="green"] { --zx-kanban-avatar-bg: var(--zx-color-tone-green-bg); --zx-kanban-avatar-fg: var(--zx-color-tone-green-fg); }
+.zx-kanban-view__avatar[data-tone="amber"] { --zx-kanban-avatar-bg: var(--zx-color-tone-amber-bg); --zx-kanban-avatar-fg: var(--zx-color-tone-amber-fg); }
+.zx-kanban-view__avatar[data-tone="orange"] { --zx-kanban-avatar-bg: var(--zx-color-tone-orange-bg); --zx-kanban-avatar-fg: var(--zx-color-tone-orange-fg); }
+.zx-kanban-view__avatar[data-tone="red"] { --zx-kanban-avatar-bg: var(--zx-color-tone-red-bg); --zx-kanban-avatar-fg: var(--zx-color-tone-red-fg); }
+.zx-kanban-view__avatar[data-tone="pink"] { --zx-kanban-avatar-bg: var(--zx-color-tone-pink-bg); --zx-kanban-avatar-fg: var(--zx-color-tone-pink-fg); }
+.zx-kanban-view__avatar[data-tone="violet"] { --zx-kanban-avatar-bg: var(--zx-color-tone-violet-bg); --zx-kanban-avatar-fg: var(--zx-color-tone-violet-fg); }
+.zx-kanban-view__avatar[data-tone="slate"] { --zx-kanban-avatar-bg: var(--zx-color-tone-slate-bg); --zx-kanban-avatar-fg: var(--zx-color-tone-slate-fg); }
+
+/* Faces overlap by no more than a small step, so each stays a face rather than a sliver. */
+.zx-kanban-view__avatar + .zx-kanban-view__avatar {
+  margin-inline-start: calc(-1 * var(--zx-space-1));
+}
+
+/* The overflow count overlaps the face before it, so its fill is opaque: the text tint mixed into
+   the surface, never a translucent fill the face would show through. */
+.zx-kanban-view__avatar[data-overflow="true"] {
+  background: color-mix(in srgb, var(--zx-color-text) 8%, var(--zx-color-bg-surface));
+  color: var(--zx-color-text-muted);
+}
+
+/* An agent is its own silhouette: no disc, no ring, and no overlap, so no face cuts into another. */
+.zx-kanban-view__avatar[data-agent] {
+  overflow: visible;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+}
+
+.zx-kanban-view__avatar[data-agent],
+.zx-kanban-view__avatar[data-agent] + .zx-kanban-view__avatar {
+  margin-inline-start: 1px;
+}
+
+.zx-kanban-view__avatars > .zx-kanban-view__avatar[data-agent]:first-child {
+  margin-inline-start: 0;
+}
+
+.zx-kanban-view__avatar[data-agent] > .zx-agent-avatar {
+  --zx-agent-avatar-size: 1.5rem;
+}
+
+.zx-kanban-view__avatar-image {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+/* Avatar's initials at the small size: 0.4 of the face, never under 10px, semibold. */
+.zx-kanban-view__avatar-initials {
+  font-size: max(10px, calc(1.5rem * .4));
+  font-weight: var(--zx-weight-semibold);
+  letter-spacing: 0;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+/* The overflow chip is a count, not a person: it keeps the text size it can be read at. */
+.zx-kanban-view__avatar[data-overflow="true"] .zx-kanban-view__avatar-initials {
+  font-size: var(--zx-text-xs);
+}
+
+/* ── Move handle ──────────────────────────────────────────────────────────────────────────── */
+
+/* The card is the pointer drag source, so the handle is keyboard furniture: announced and in tab
+   order, but out of sight and out of the layout until it takes focus or holds a grabbed card. */
+.zx-kanban-view__move-handle[data-reveal="keyboard"] {
+  position: absolute;
+  /* base.css gives every native button a control-height floor; without resetting it the "hidden"
+     handle is still a full-height strip. */
+  inline-size: 1px;
+  block-size: 1px;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.zx-kanban-view__move-handle[data-reveal="keyboard"]:focus,
+.zx-kanban-view__move-handle[data-reveal="keyboard"][aria-pressed="true"] {
+  position: static;
+  inline-size: calc(var(--zx-control-height) - var(--zx-space-1));
+  block-size: calc(var(--zx-control-height) - var(--zx-space-1));
+  min-block-size: 0;
+  overflow: visible;
+  clip-path: none;
+}
+
+@media (pointer: coarse) {
+  .zx-kanban-view__move-handle[data-reveal="keyboard"]:focus,
+  .zx-kanban-view__move-handle[data-reveal="keyboard"][aria-pressed="true"] {
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+  }
+}
+
+/* Text that names what a terse card value measures — "Priority" before "High" — carried as real
+   content because `aria-label` is prohibited on the generic role a span reports. */
+.zx-kanban-view__hint {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.zx-kanban-view__flag {
+  display: inline-flex;
+  align-items: center;
+}
+.zx-kanban-view .zx-record-card[data-selection-trigger="card"] { cursor: pointer; }

@@ -1,0 +1,374 @@
+.zx-launcher {
+  inline-size: min(760px, calc(100vw - (2 * var(--zx-space-4))));
+  max-block-size: min(720px, calc(100vh - (2 * var(--zx-space-6))));
+  border: 1px solid var(--zx-color-overlay-border);
+  /* Concentric with the rows inside it: their corner plus the inset around them. */
+  border-radius: var(--zx-radius-panel);
+  background-color: var(--zx-color-overlay-panel);
+  background-image: var(--zx-overlay-panel-image);
+  background-clip: padding-box;
+  -webkit-backdrop-filter: var(--zx-glass-filter-panel);
+  backdrop-filter: var(--zx-glass-filter-panel);
+  box-shadow: var(--zx-glass-panel-shadow);
+  color: var(--zx-color-text);
+  padding: 0;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .zx-launcher {
+    border-color: var(--zx-color-border);
+    background: var(--zx-color-bg-raised);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: var(--zx-overlay-shadow);
+  }
+}
+
+.zx-launcher::backdrop {
+  background: var(--zx-color-overlay-backdrop);
+}
+
+/*
+ * Entrance and exit. A launcher is summoned by a shortcut and typed into at once, so it enters on
+ * the base step rather than the slow one a dialog takes: the fade on the short step, a slight scale
+ * with the enter curve, no travel. It leaves on the short step, on the standard ease, where a
+ * `<dialog>` can animate out of the top layer (`overlay`); elsewhere it closes at once.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .zx-launcher[open] {
+    transition: opacity var(--zx-dur-fast) var(--zx-ease), scale var(--zx-dur-base) var(--zx-ease-enter);
+  }
+
+  .zx-launcher[open]::backdrop {
+    transition: opacity var(--zx-dur-base) var(--zx-ease);
+  }
+
+  @starting-style {
+    .zx-launcher[open] {
+      opacity: 0;
+      scale: .98;
+    }
+
+    .zx-launcher[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  @supports (overlay: auto) {
+    .zx-launcher:not([open]) {
+      opacity: 0;
+      scale: .98;
+      pointer-events: none;
+      transition:
+        opacity var(--zx-dur-fast) var(--zx-ease),
+        scale var(--zx-dur-fast) var(--zx-ease),
+        display var(--zx-dur-fast) allow-discrete,
+        overlay var(--zx-dur-fast) allow-discrete;
+    }
+
+    .zx-launcher:not([open])::backdrop {
+      opacity: 0;
+      transition:
+        opacity var(--zx-dur-fast) var(--zx-ease),
+        display var(--zx-dur-fast) allow-discrete,
+        overlay var(--zx-dur-fast) allow-discrete;
+    }
+  }
+}
+
+.zx-launcher__surface {
+  display: grid;
+  /* One column no wider than the dialog: a long page chip or a wide row shrinks inside it rather
+     than pushing the close button off a phone screen. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  max-block-size: inherit;
+}
+
+.zx-launcher__search {
+  display: flex;
+  align-items: center;
+  gap: var(--zx-space-3);
+  border-block-end: 1px solid var(--zx-color-overlay-divider);
+  padding: var(--zx-space-3) var(--zx-space-4);
+}
+
+.zx-launcher__search > .zx-icon {
+  flex: none;
+}
+
+/* The page you are on, before the query: where you are, so neutral rather than accent. Its × is
+   one step back. */
+.zx-launcher__scope {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--zx-space-1);
+  min-inline-size: 0;
+  max-inline-size: 50%;
+  border-radius: var(--zx-radius-sm);
+  background: var(--zx-color-bg-current);
+  padding-inline: var(--zx-space-2) 2px;
+  color: var(--zx-color-text);
+  font-size: var(--zx-text-sm);
+  font-weight: var(--zx-weight-medium);
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.zx-launcher__scope[hidden] { display: none; }
+
+.zx-launcher__scope-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A 24px target (WCAG 2.5.8); the chip's own padding stays slim beside it. */
+.zx-launcher__scope .zx-launcher__scope-back {
+  inline-size: 24px;
+  block-size: 24px;
+}
+
+.zx-launcher__input {
+  /* The query yields its room first; the chip keeps its label until it reaches its cap. */
+  flex: 1 1 0;
+  min-inline-size: 0;
+  border: 0;
+  outline-color: transparent;
+  background: transparent;
+  color: inherit;
+  font-size: var(--zx-text-lg);
+}
+
+.zx-launcher__input:focus-visible {
+  box-shadow: inset var(--zx-focus-ring);
+}
+
+.zx-launcher__input::-webkit-search-cancel-button { display: none; }
+
+/* The ⌘K reminder beside the query. Its keycaps are `kbd()`'s. */
+.zx-launcher__shortcut {
+  flex: none;
+}
+
+.zx-launcher__status {
+  margin: 0;
+  padding: var(--zx-space-5);
+  color: var(--zx-color-text-muted);
+  text-align: center;
+}
+
+.zx-launcher__status[hidden] { display: none; }
+
+.zx-launcher__results {
+  min-block-size: 0;
+  overflow: auto;
+  padding: var(--zx-space-1);
+}
+
+/* A caption above its rows, never taller than one of them; inset like the rows so the label and
+   the labels under it start on one line. */
+.zx-launcher__group-label {
+  padding: var(--zx-space-2) var(--zx-space-3) var(--zx-space-1);
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+  font-weight: var(--zx-weight-semibold);
+}
+
+.zx-launcher__group[data-layout="grid"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: var(--zx-space-2);
+  padding: 0 var(--zx-space-1) var(--zx-space-2);
+}
+
+.zx-launcher__group[data-layout="grid"] .zx-launcher__group-label {
+  grid-column: 1 / -1;
+  padding-inline: var(--zx-space-2);
+}
+
+.zx-launcher__option {
+  display: flex;
+  align-items: center;
+  gap: var(--zx-space-3);
+  inline-size: 100%;
+  min-block-size: var(--zx-control-height);
+  border: 0;
+  border-radius: var(--zx-radius-sm);
+  background: transparent;
+  padding: var(--zx-space-1) var(--zx-space-3);
+  color: inherit;
+  text-align: start;
+  text-decoration: none;
+}
+
+.zx-launcher__option[aria-selected="true"],
+.zx-launcher__option:hover {
+  background: var(--zx-color-overlay-hover);
+}
+
+/* The application you are in is where you are, not a pick: the neutral current fill and a
+   heavier label. The highlighted row stays the lighter hover step. */
+.zx-launcher__option[aria-current="page"] {
+  background: var(--zx-color-bg-current);
+  color: var(--zx-color-text);
+}
+
+/* The row you are in, under the cursor or the pointer, is both: the current fill one step
+   stronger than either, still neutral. */
+.zx-launcher__option[aria-current="page"][aria-selected="true"],
+.zx-launcher__option[aria-current="page"]:hover {
+  background: color-mix(in srgb, var(--zx-color-text) 14%, transparent);
+}
+
+.zx-launcher__option[aria-current="page"] .zx-launcher__label {
+  font-weight: var(--zx-weight-semibold);
+}
+
+.zx-launcher__option[data-kind="application"] {
+  display: grid;
+  grid-template-rows: auto minmax(0, auto);
+  justify-items: center;
+  align-content: center;
+  min-block-size: 92px;
+  border-radius: var(--zx-radius-md);
+  padding: var(--zx-space-3) var(--zx-space-2);
+  text-align: center;
+}
+
+.zx-launcher__option[data-kind="application"][aria-current="page"] {
+  background: var(--zx-color-bg-current);
+}
+
+.zx-launcher__option[data-kind="application"][aria-current="page"][aria-selected="true"],
+.zx-launcher__option[data-kind="application"][aria-current="page"]:hover {
+  background: color-mix(in srgb, var(--zx-color-text) 14%, transparent);
+}
+
+@media (forced-colors: active) {
+  .zx-launcher__option[aria-current="page"][aria-selected="true"],
+  .zx-launcher__option[aria-current="page"]:hover,
+  .zx-launcher__option[data-kind="application"][aria-current="page"][aria-selected="true"],
+  .zx-launcher__option[data-kind="application"][aria-current="page"]:hover {
+    background: var(--zx-color-overlay-hover);
+  }
+}
+
+.zx-launcher__option[data-kind="application"] .zx-launcher__icon {
+  min-block-size: 36px;
+  align-items: center;
+}
+
+.zx-launcher__option[data-kind="application"] .zx-launcher__copy {
+  inline-size: 100%;
+}
+
+.zx-launcher__option[data-kind="application"] :is(
+  .zx-launcher__description, .zx-launcher__badge, .zx-launcher__hint, .zx-launcher__keys, .zx-launcher__chevron
+) {
+  display: none;
+}
+
+.zx-launcher__option[data-kind="application"] .zx-launcher__label {
+  font-size: var(--zx-text-sm);
+}
+
+.zx-launcher__option[aria-disabled="true"] {
+  color: var(--zx-color-text-muted);
+  cursor: not-allowed;
+  opacity: .65;
+}
+
+.zx-launcher__icon { display: inline-flex; flex: none; }
+
+/* An agent item draws its face: a little larger than a glyph in a row, a tile's size in a grid. */
+.zx-launcher__icon > .zx-agent-avatar { --zx-agent-avatar-size: var(--zx-space-5); }
+.zx-launcher__option[data-kind="application"] .zx-launcher__icon > .zx-agent-avatar { --zx-agent-avatar-size: var(--zx-space-7); }
+
+/* An agent's activity word: part of the option's name, not of what is shown. */
+.zx-launcher__word {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.zx-launcher__copy { display: grid; min-inline-size: 0; gap: 2px; }
+.zx-launcher__label { overflow: hidden; font-weight: var(--zx-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+.zx-launcher__description { overflow: hidden; color: var(--zx-color-text-muted); font-size: var(--zx-text-sm); text-overflow: ellipsis; white-space: nowrap; }
+.zx-launcher__badge {
+  margin-inline-start: auto;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A row's copy takes the room; what trails it (badge, hint, key caps, the page chevron) sits at
+   the end in that order. */
+.zx-launcher__option:not([data-kind="application"]) .zx-launcher__copy { flex: 1 1 auto; }
+
+.zx-launcher__hint {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 40%;
+  overflow: hidden;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zx-launcher__keys {
+  display: inline-flex;
+  flex: none;
+}
+
+.zx-launcher__chevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--zx-color-text-subtle);
+}
+
+/* Spoken, not drawn: where a page change landed. */
+.zx-launcher__announce {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.zx-launcher__hints {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: var(--zx-space-4);
+  padding: var(--zx-space-2) var(--zx-space-4);
+  border-block-start: 1px solid var(--zx-color-overlay-divider);
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+}
+
+.zx-launcher__hints span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zx-space-1);
+}
+
+.zx-launcher__hints span[hidden] { display: none; }
+
+@media (max-width: 520px) {
+  .zx-launcher__group[data-layout="grid"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .zx-launcher__shortcut {
+    display: none;
+  }
+
+  .zx-launcher__hints {
+    justify-content: center;
+  }
+}

@@ -1,0 +1,80 @@
+.zx-checklist {
+  display: grid;
+  gap: var(--zx-space-2);
+  min-inline-size: 0;
+  color: var(--zx-color-text);
+  font-size: var(--zx-control-font-size);
+}
+
+.zx-checklist__label {
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+  font-weight: var(--zx-weight-medium);
+}
+
+.zx-checklist__search {
+  inline-size: 100%;
+}
+
+.zx-checklist__search[hidden] {
+  display: none;
+}
+
+.zx-checklist__list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--zx-color-border);
+  border-radius: var(--zx-radius-md);
+  background: var(--zx-color-bg-surface);
+  padding: var(--zx-space-1);
+}
+
+.zx-checklist__item {
+  display: flex;
+  align-items: center;
+  gap: var(--zx-space-2);
+  /* The same row as a listbox option. */
+  min-block-size: calc(var(--zx-control-height) - 2px);
+  border-radius: var(--zx-radius-sm);
+  cursor: pointer;
+  padding: var(--zx-space-1) var(--zx-space-2);
+  line-height: 1.35;
+}
+
+.zx-checklist:not([aria-disabled="true"]) .zx-checklist__item:hover {
+  background: var(--zx-color-bg-hover);
+}
+
+.zx-checklist__item:has(input:checked) {
+  background: var(--zx-color-bg-selected);
+}
+
+/* The base control height is for text fields; a checkbox that inherited it would make every row
+   a field tall. */
+.zx-checklist__item input {
+  flex: none;
+  min-block-size: 0;
+  accent-color: var(--zx-color-accent);
+}
+
+.zx-checklist__item:has(input:focus-visible) {
+  box-shadow: var(--zx-focus-ring);
+}
+
+.zx-checklist__empty {
+  color: var(--zx-color-text-muted);
+  padding: var(--zx-space-3);
+  text-align: center;
+}
+
+.zx-checklist[data-state="loading"] .zx-checklist__list {
+  color: var(--zx-color-text-muted);
+}
+
+.zx-checklist[aria-disabled="true"] {
+  opacity: var(--zx-control-disabled-opacity);
+}
+
+.zx-checklist[aria-disabled="true"] .zx-checklist__item {
+  cursor: default;
+}

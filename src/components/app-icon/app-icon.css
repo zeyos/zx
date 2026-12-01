@@ -1,0 +1,226 @@
+.zx-app-icon {
+  --zx-app-icon-size: 36px;
+  --zx-app-icon-glyph-size: 52%;
+  --zx-app-icon-color: var(--zx-color-accent);
+  --zx-app-icon-core: color-mix(in srgb, var(--zx-app-icon-color) var(--zx-app-icon-core-strength), var(--zx-color-app-icon-shade));
+  --zx-app-icon-rim: color-mix(in srgb, var(--zx-app-icon-color) var(--zx-app-icon-rim-strength), var(--zx-app-icon-rim-base));
+  --zx-app-icon-bloom: color-mix(in srgb, var(--zx-app-icon-color) var(--zx-app-icon-bloom-strength), transparent);
+  --zx-app-icon-specular: color-mix(in srgb, var(--zx-color-glass-highlight-strong) var(--zx-app-icon-specular-strength), transparent);
+  --zx-app-icon-halo: 0 0 var(--zx-app-icon-halo-size) color-mix(in srgb, var(--zx-app-icon-color) var(--zx-app-icon-halo-strength), transparent);
+  --zx-app-icon-selected-ring: color-mix(in srgb, var(--zx-app-icon-color) 54%, transparent);
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--zx-app-icon-size);
+  block-size: var(--zx-app-icon-size);
+  overflow: visible;
+  border-radius: max(var(--zx-radius-sm), calc(var(--zx-app-icon-size) * .12));
+  color: var(--zx-app-icon-glyph, var(--zx-color-app-icon-glyph));
+  font-size: var(--zx-app-icon-size);
+  vertical-align: middle;
+}
+
+.zx-app-icon[data-shape="circle"] {
+  border-radius: var(--zx-radius-full);
+}
+
+/* A tone is identity from the theme's categorical palette. An inline `color` overrides it. */
+.zx-app-icon[data-tone="blue"] { --zx-app-icon-color: var(--zx-color-tone-blue-solid); }
+.zx-app-icon[data-tone="teal"] { --zx-app-icon-color: var(--zx-color-tone-teal-solid); }
+.zx-app-icon[data-tone="green"] { --zx-app-icon-color: var(--zx-color-tone-green-solid); }
+.zx-app-icon[data-tone="amber"] { --zx-app-icon-color: var(--zx-color-tone-amber-solid); }
+.zx-app-icon[data-tone="orange"] { --zx-app-icon-color: var(--zx-color-tone-orange-solid); }
+.zx-app-icon[data-tone="red"] { --zx-app-icon-color: var(--zx-color-tone-red-solid); }
+.zx-app-icon[data-tone="pink"] { --zx-app-icon-color: var(--zx-color-tone-pink-solid); }
+.zx-app-icon[data-tone="violet"] { --zx-app-icon-color: var(--zx-color-tone-violet-solid); }
+.zx-app-icon[data-tone="slate"] { --zx-app-icon-color: var(--zx-color-tone-slate-solid); }
+
+.zx-app-icon__surface {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  display: grid;
+  overflow: hidden;
+  place-items: center;
+  border: 1px solid var(--zx-app-icon-rim);
+  border-radius: inherit;
+  background: var(--zx-app-icon-core);
+  box-shadow: var(--zx-app-icon-shadow);
+}
+
+.zx-app-icon[data-glass="subtle"] .zx-app-icon__surface,
+.zx-app-icon[data-glass="strong"] .zx-app-icon__surface {
+  background:
+    radial-gradient(112% 92% at 50% 122%, var(--zx-app-icon-bloom), transparent 64%),
+    var(--zx-app-icon-core);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.zx-app-icon[data-glass="strong"] .zx-app-icon__surface {
+  box-shadow: var(--zx-app-icon-shadow-hover), var(--zx-app-icon-halo);
+}
+
+.zx-app-icon[data-glass="none"] .zx-app-icon__surface {
+  border-color: color-mix(in srgb, var(--zx-app-icon-color) 62%, var(--zx-color-border));
+  background: color-mix(in srgb, var(--zx-app-icon-color) 72%, var(--zx-color-app-icon-shade));
+  box-shadow: none;
+}
+
+.zx-app-icon[data-glass="none"] .zx-app-icon__shine { display: none; }
+.zx-app-icon[data-glass="none"] .zx-app-icon__surface::after { display: none; }
+
+.zx-app-icon[data-selected] .zx-app-icon__surface {
+  outline-color: transparent;
+  box-shadow: 0 0 0 1px var(--zx-color-bg-page),
+    0 0 0 3px var(--zx-app-icon-selected-ring),
+    var(--zx-app-icon-shadow-hover),
+    var(--zx-app-icon-halo);
+}
+
+.zx-app-icon__shine {
+  position: absolute;
+  z-index: 1;
+  inset: 2px 18% auto;
+  block-size: 1px;
+  border-radius: var(--zx-radius-full);
+  background: linear-gradient(90deg, transparent, var(--zx-app-icon-specular), transparent);
+  opacity: .72;
+  pointer-events: none;
+}
+
+.zx-app-icon[data-glass="strong"] .zx-app-icon__shine { opacity: .9; }
+
+.zx-app-icon__surface::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--zx-color-glass-highlight) 56%, transparent);
+  opacity: .56;
+  pointer-events: none;
+}
+
+.zx-app-icon__glyph {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  display: grid;
+  place-items: center;
+  inline-size: var(--zx-app-icon-glyph-size);
+  block-size: var(--zx-app-icon-glyph-size);
+  margin: 0;
+  padding: 0;
+  font-size: var(--zx-app-icon-glyph-size);
+  line-height: 1;
+  filter: none;
+  transform: translate(-50%, -50%);
+}
+
+.zx-app-icon__glyph > .zx-icon,
+.zx-app-icon__glyph > svg,
+.zx-app-icon__glyph > i {
+  display: grid;
+  place-items: center;
+  inline-size: 1em;
+  block-size: 1em;
+  margin: 0;
+  color: inherit;
+  font-size: 1em;
+  line-height: 1;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.zx-app-icon__glyph > i::before {
+  display: block;
+  line-height: 1;
+}
+
+.zx-app-icon__glyph svg [fill]:not([fill="none"]) {
+  fill: currentColor;
+}
+
+.zx-app-icon__glyph svg [stroke]:not([stroke="none"]) {
+  stroke: currentColor;
+}
+
+.zx-app-icon__badge {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: -3px;
+  inset-inline-end: -3px;
+  display: grid;
+  place-items: center;
+  min-inline-size: 14px;
+  block-size: 14px;
+  padding-inline: 3px;
+  border: 1px solid var(--zx-color-bg-raised);
+  border-radius: var(--zx-radius-full);
+  background: var(--zx-color-danger);
+  color: var(--zx-color-text-invert);
+  font-size: 9px;
+  font-weight: var(--zx-weight-semibold);
+  line-height: 1;
+}
+
+.zx-app-icon:is(a, button, [role="button"]):not(:disabled):not([aria-disabled="true"]):hover .zx-app-icon__surface,
+:is(a, button, [role="button"]):not(:disabled):not([aria-disabled="true"]):hover .zx-app-icon__surface {
+  border-color: color-mix(in srgb, var(--zx-app-icon-color) 76%, var(--zx-color-glass-highlight-strong));
+  box-shadow: var(--zx-app-icon-shadow-hover), var(--zx-app-icon-halo);
+  filter: brightness(1.06) saturate(1.04);
+}
+
+.zx-app-icon:is(a, button, [role="button"]):not(:disabled):not([aria-disabled="true"]):focus-visible .zx-app-icon__surface,
+:is(a, button, [role="button"]):not(:disabled):not([aria-disabled="true"]):focus-visible .zx-app-icon__surface {
+  outline-color: transparent;
+  box-shadow: var(--zx-focus-ring), var(--zx-app-icon-shadow-hover), var(--zx-app-icon-halo);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .zx-app-icon__surface {
+    transition: border-color var(--zx-dur-fast) var(--zx-ease),
+      box-shadow var(--zx-dur-fast) var(--zx-ease),
+      filter var(--zx-dur-fast) var(--zx-ease);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .zx-app-icon[data-glass="strong"] .zx-app-icon__surface {
+    background: var(--zx-app-icon-core);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .zx-app-icon[data-glass="subtle"] .zx-app-icon__surface {
+    background: var(--zx-app-icon-core);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .zx-app-icon__surface {
+    border-color: ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+    box-shadow: none;
+    filter: none;
+    transform: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .zx-app-icon__surface::after,
+  .zx-app-icon__shine { display: none; }
+
+  .zx-app-icon__badge {
+    border-color: Canvas;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

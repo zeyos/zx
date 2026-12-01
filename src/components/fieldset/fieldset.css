@@ -1,0 +1,46 @@
+.zx-fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--zx-space-5);
+  border: 1px solid var(--zx-color-border);
+  border-radius: var(--zx-radius-lg);
+  background: var(--zx-color-bg-surface);
+  container-type: inline-size;
+  /* A size container takes no width from its own contents, so in a shrink-to-fit host — a flex
+     row, an inline-block, a grid `auto` track — it would collapse to nothing and spill. Only the
+     host can size it, so it always fills the host. That covers every host with a width of its
+     own; a host that shrink-wraps *its* contents still collapses, because 100% then resolves
+     against a containing block this element's own containment zeroed. Dropping containment is the
+     only fix for that — see multi-value-editor.css. */
+  inline-size: 100%;
+}
+
+/* A caption for the group, in sentence case and the same quiet voice as the field labels inside
+   it — the fields are the content. */
+.zx-fieldset__legend {
+  padding-inline: var(--zx-space-2);
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+  font-weight: var(--zx-weight-medium);
+}
+
+.zx-fieldset__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--zx-space-4) var(--zx-space-5);
+}
+
+.zx-fieldset[data-columns="2"] .zx-fieldset__grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.zx-fieldset[data-columns="3"] .zx-fieldset__grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@container (max-width: 38rem) {
+  .zx-fieldset[data-columns="2"] .zx-fieldset__grid,
+  .zx-fieldset[data-columns="3"] .zx-fieldset__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

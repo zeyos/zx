@@ -1,0 +1,103 @@
+.zx-modal {
+  max-inline-size: calc(100vw - (2 * var(--zx-space-4)));
+  max-block-size: calc(100vh - (2 * var(--zx-space-4)));
+  overflow: auto;
+  border: 1px solid var(--zx-color-overlay-border);
+  border-radius: var(--zx-radius-lg);
+  background-color: var(--zx-color-overlay-panel);
+  background-image: var(--zx-overlay-panel-image);
+  background-clip: padding-box;
+  -webkit-backdrop-filter: var(--zx-glass-filter-panel);
+  backdrop-filter: var(--zx-glass-filter-panel);
+  box-shadow: var(--zx-glass-panel-shadow);
+  color: var(--zx-color-text);
+  padding: 0;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .zx-modal {
+    border-color: var(--zx-color-border);
+    background: var(--zx-color-bg-raised);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: var(--zx-overlay-shadow);
+  }
+}
+
+.zx-modal::backdrop {
+  background: var(--zx-color-overlay-backdrop);
+}
+
+.zx-modal__content {
+  padding: var(--zx-space-5);
+}
+
+/*
+ * The panel takes focus itself only as a fallback, when it holds nothing focusable at all. It is a
+ * surface rather than a control and carries `data-zx-focus="container"`, so it draws no focus ring
+ * and keeps its own elevation while focused: the open dialog is what shows where focus is.
+ */
+
+/*
+ * `:modal` rather than `[open]`: only a dialog opened with `showModal()` blocks the page, and a
+ * non-modal one (Sheet's `modal: false`) must leave the page scrollable behind it.
+ */
+body:has(.zx-modal:modal) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/*
+ * Entrance and exit. A dialog rises a little and settles: the fade on the short step, the move and
+ * the scale on the slow step with the enter curve, the backdrop on the base step. It leaves one
+ * step shorter, on the standard ease, taking no pointer input on its way out. A `<dialog>` can only
+ * animate out of the top layer with `overlay`, so the exit waits for it — elsewhere it closes at
+ * once. Sheet slides instead and has its own motion (`sheet.css`).
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .zx-modal:not(.zx-sheet)[open] {
+    transition:
+      opacity var(--zx-dur-fast) var(--zx-ease),
+      translate var(--zx-dur-slow) var(--zx-ease-enter),
+      scale var(--zx-dur-slow) var(--zx-ease-enter);
+  }
+
+  .zx-modal:not(.zx-sheet)[open]::backdrop {
+    transition: opacity var(--zx-dur-base) var(--zx-ease);
+  }
+
+  @starting-style {
+    .zx-modal:not(.zx-sheet)[open] {
+      opacity: 0;
+      translate: 0 var(--zx-space-2);
+      scale: .98;
+    }
+
+    .zx-modal:not(.zx-sheet)[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  @supports (overlay: auto) {
+    .zx-modal:not(.zx-sheet):not([open]) {
+      opacity: 0;
+      translate: 0 var(--zx-space-2);
+      scale: .98;
+      pointer-events: none;
+      transition:
+        opacity var(--zx-dur-base) var(--zx-ease),
+        translate var(--zx-dur-base) var(--zx-ease),
+        scale var(--zx-dur-base) var(--zx-ease),
+        display var(--zx-dur-base) allow-discrete,
+        overlay var(--zx-dur-base) allow-discrete;
+    }
+
+    .zx-modal:not(.zx-sheet):not([open])::backdrop {
+      opacity: 0;
+      transition:
+        opacity var(--zx-dur-base) var(--zx-ease),
+        display var(--zx-dur-base) allow-discrete,
+        overlay var(--zx-dur-base) allow-discrete;
+    }
+  }
+}

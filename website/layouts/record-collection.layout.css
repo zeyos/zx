@@ -1,0 +1,390 @@
+/*
+ * Record collection: the overview of one record type, on the kit's overview composition
+ * (overview.css styles the toolbar, the filter strip, the drawers, the body, and the pager). What
+ * is here is this screen's own: its cells — the amount over its probability bar, the company mark,
+ * tags — the list's column grid, the gallery's covers, the board's stage tints, the bulk bar, and
+ * the room the main pane makes for an open drawer. Every selector sits under `.collection`.
+ * Semantic tokens only.
+ */
+
+/* ------------------------------------------------------------------ frame -- */
+
+/* Wide, the main pane makes room for an open drawer instead of sliding under it, so the list
+   beside the filters shows every column while it updates. Narrower, the drawer covers it. */
+@container shell (min-width: 1180px) {
+  .collection[data-overview-drawer] .collection__main {
+    margin-inline-end: min(var(--overview-drawer-size, 400px), 100vw);
+  }
+}
+
+/* ------------------------------------------------------------------ cells -- */
+
+/* The amount over a thin bar of its probability. The bar shows in the table only. */
+.collection .collection__value {
+  display: inline-grid;
+  justify-items: end;
+  gap: 3px;
+}
+
+.collection .collection__amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.collection .collection__odds {
+  display: none;
+}
+
+.collection .overview__body[data-shape="table"] .collection__odds {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: var(--zx-space-8);
+  block-size: 3px;
+  overflow: hidden;
+  border-radius: var(--zx-radius-full);
+  background: var(--zx-color-bg-muted);
+}
+
+.collection .collection__odds-fill {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--zx-color-accent);
+}
+
+.collection .overview__body[data-shape="table"] .zx-table:not([data-stacked]) td:has(.collection__value) {
+  padding-block: var(--zx-space-1);
+}
+
+/* Dates line up by their digits. */
+.collection .collection__date {
+  font-variant-numeric: tabular-nums;
+}
+
+.collection .collection__name {
+  font-weight: var(--zx-weight-medium);
+}
+
+.collection .collection__company {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zx-space-2);
+  min-inline-size: 0;
+}
+
+.collection .collection__company-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A company's mark: its initials on its categorical tone. */
+.collection .collection__mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--zx-space-5);
+  block-size: var(--zx-space-5);
+  border-radius: var(--zx-radius-sm);
+  font-size: calc(var(--zx-text-xs) * 5 / 6);
+  font-weight: var(--zx-weight-semibold);
+}
+
+.collection .collection__tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--zx-space-1);
+}
+
+.collection .collection__owner {
+  white-space: nowrap;
+}
+
+/* The tones a company tile, a mark, and a gallery cover draw in: categorical, from the tone roles. */
+.collection [data-tone="blue"] { --collection-tone: var(--zx-color-tone-blue-bg); --collection-ink: var(--zx-color-tone-blue-fg); }
+.collection [data-tone="teal"] { --collection-tone: var(--zx-color-tone-teal-bg); --collection-ink: var(--zx-color-tone-teal-fg); }
+.collection [data-tone="green"] { --collection-tone: var(--zx-color-tone-green-bg); --collection-ink: var(--zx-color-tone-green-fg); }
+.collection [data-tone="amber"] { --collection-tone: var(--zx-color-tone-amber-bg); --collection-ink: var(--zx-color-tone-amber-fg); }
+.collection [data-tone="orange"] { --collection-tone: var(--zx-color-tone-orange-bg); --collection-ink: var(--zx-color-tone-orange-fg); }
+.collection [data-tone="red"] { --collection-tone: var(--zx-color-tone-red-bg); --collection-ink: var(--zx-color-tone-red-fg); }
+.collection [data-tone="pink"] { --collection-tone: var(--zx-color-tone-pink-bg); --collection-ink: var(--zx-color-tone-pink-fg); }
+.collection [data-tone="violet"] { --collection-tone: var(--zx-color-tone-violet-bg); --collection-ink: var(--zx-color-tone-violet-fg); }
+.collection [data-tone="slate"] { --collection-tone: var(--zx-color-tone-slate-bg); --collection-ink: var(--zx-color-tone-slate-fg); }
+
+.collection .collection__mark,
+.collection .collection__tile {
+  background: var(--collection-tone);
+  color: var(--collection-ink);
+}
+
+/* ---------------------------------------------------------------- list -- */
+
+/* The list: one two-line row per record on a fixed grid — the selection, the company tile, the
+   title over the company, then stage, value, owner, and close date in columns that line up from
+   row to row. The card's own wrappers step aside (display: contents) so every part is a cell. */
+.collection .overview__body[data-shape="list"] .zx-card-view__list {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--zx-color-border-subtle);
+  border-radius: var(--zx-radius-lg);
+}
+
+.collection .overview__body[data-shape="list"] .zx-card-view__group + .zx-card-view__group {
+  margin-block-start: var(--zx-space-5);
+}
+
+.collection .overview__body[data-shape="list"] .zx-record-card {
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--zx-space-1) var(--zx-space-3);
+  padding: var(--zx-space-2) var(--zx-space-4);
+  border: 0;
+  border-radius: 0;
+}
+
+.collection .overview__body[data-shape="list"] .zx-record-card + .zx-record-card {
+  border-block-start: 1px solid var(--zx-color-border-subtle);
+}
+
+.collection .overview__body[data-shape="list"] .zx-record-card:hover {
+  background: var(--zx-color-bg-hover);
+}
+
+.collection .overview__body[data-shape="list"] .zx-record-card[data-selected="true"] {
+  background: var(--zx-color-bg-selected);
+  box-shadow: inset 2px 0 0 var(--zx-color-accent);
+}
+
+.collection .overview__body[data-shape="list"] .zx-record-card:focus-visible {
+  box-shadow: inset var(--zx-focus-ring);
+}
+
+.collection .overview__body[data-shape="list"] :is(.zx-record-card__body, .zx-record-card__header) {
+  display: contents;
+}
+
+.collection .overview__body[data-shape="list"] .zx-record-card__selection {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+.collection .overview__body[data-shape="list"] .zx-record-card__preview {
+  grid-row: 1;
+  grid-column: 2;
+  inline-size: var(--zx-space-7);
+  block-size: var(--zx-space-7);
+  margin: 0;
+  border-radius: var(--zx-radius-md);
+}
+
+.collection .overview__body[data-shape="list"] .zx-record-card__titles {
+  grid-row: 1;
+  grid-column: 3;
+  min-inline-size: 0;
+}
+
+.collection .overview__body[data-shape="list"] .zx-record-card__heading {
+  overflow: hidden;
+  font-size: var(--zx-text-md);
+  font-weight: var(--zx-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.collection .overview__body[data-shape="list"] .zx-record-card__subtitle {
+  overflow: hidden;
+  margin: 0;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Narrow, the values run under the title as one wrapping line. */
+.collection .overview__body[data-shape="list"] .zx-record-card__metadata {
+  display: flex;
+  flex-wrap: wrap;
+  grid-row: 2;
+  grid-column: 3;
+  gap: var(--zx-space-1) var(--zx-space-3);
+}
+
+.collection .overview__body[data-shape="list"] .zx-record-card__field {
+  display: block;
+  padding: 0;
+  background: none;
+}
+
+/* A row's values speak for themselves; their labels stay for screen readers. */
+.collection .overview__body[data-shape="list"] .zx-record-card__label {
+  position: absolute;
+  overflow: hidden;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.collection .overview__body[data-shape="list"] .zx-record-card__value {
+  overflow: hidden;
+  overflow-wrap: normal;
+  font-size: var(--zx-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.collection .overview__body[data-shape="list"] :is([data-field-id="value"], [data-field-id="close"]) .zx-record-card__value {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Wide, every value takes its column. A field shown from the Fields menu beyond the four runs on
+   in a line of its own under the title. */
+@container overview (min-width: 46rem) {
+  .collection .overview__body[data-shape="list"] .zx-record-card {
+    grid-template-columns: auto auto minmax(0, 1fr) 8.5rem 7rem 11rem 7.5rem;
+    column-gap: var(--zx-space-4);
+  }
+
+  .collection .overview__body[data-shape="list"] .zx-record-card__metadata {
+    display: contents;
+  }
+
+  .collection .overview__body[data-shape="list"] .zx-record-card__field {
+    grid-row: 1;
+  }
+
+  .collection .overview__body[data-shape="list"] [data-field-id="stage"] { grid-column: 4; }
+  .collection .overview__body[data-shape="list"] [data-field-id="value"] { grid-column: 5; text-align: end; }
+  .collection .overview__body[data-shape="list"] [data-field-id="owner"] { grid-column: 6; }
+  .collection .overview__body[data-shape="list"] [data-field-id="close"] { grid-column: 7; text-align: end; }
+
+  .collection .overview__body[data-shape="list"] .zx-record-card__field:not([data-field-id="stage"], [data-field-id="value"], [data-field-id="owner"], [data-field-id="close"]) {
+    grid-row: 2;
+    grid-column: 3;
+  }
+}
+
+/* --------------------------------------------------------------- gallery -- */
+
+/* The gallery: a 16:10 cover across the top of every card, the titles and two values under it. */
+.collection .overview__body[data-shape="gallery"] .zx-record-card:has(> .zx-record-card__preview) {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+
+.collection .overview__body[data-shape="gallery"] .zx-record-card__preview {
+  inline-size: auto;
+  block-size: auto;
+  margin: 0;
+  border-block-end: 1px solid var(--zx-color-border-subtle);
+  border-radius: 0;
+  aspect-ratio: 16 / 10;
+}
+
+.collection .overview__body[data-shape="gallery"] .zx-record-card:has(> .zx-record-card__preview) .zx-record-card__body {
+  padding-inline-start: var(--zx-card-view-card-padding);
+}
+
+.collection .overview__body[data-shape="gallery"] .zx-record-card:is(:hover, :focus-within) {
+  box-shadow: var(--zx-overlay-shadow);
+}
+
+.collection .overview__body[data-shape="gallery"] .zx-record-card:focus-visible {
+  box-shadow: var(--zx-focus-ring), var(--zx-overlay-shadow);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .collection .overview__body[data-shape="gallery"] .zx-record-card {
+    transition:
+      transform var(--zx-dur-fast) var(--zx-ease),
+      box-shadow var(--zx-dur-fast) var(--zx-ease),
+      border-color var(--zx-dur-fast) var(--zx-ease);
+  }
+
+  .collection .overview__body[data-shape="gallery"] .zx-record-card:is(:hover, :focus-within) {
+    transform: translateY(-2px);
+  }
+}
+
+/* The cover: a wash from the company's tone into the surface, its initials small in the top
+   corner, and the amount as a raised pill in the bottom one. */
+.collection .collection__cover {
+  position: relative;
+  display: block;
+  background: linear-gradient(150deg, var(--collection-tone) 0%, var(--zx-color-bg-surface) 115%);
+  color: var(--collection-ink);
+}
+
+.collection .collection__cover-mark {
+  position: absolute;
+  inset-block-start: var(--zx-space-3);
+  inset-inline-start: var(--zx-space-3);
+  font-size: var(--zx-text-sm);
+  font-weight: var(--zx-weight-semibold);
+  letter-spacing: var(--zx-tracking-tight);
+  opacity: 0.8;
+}
+
+.collection .collection__cover-pill {
+  position: absolute;
+  inset-block-end: var(--zx-space-3);
+  inset-inline-end: var(--zx-space-3);
+  padding: var(--zx-space-1) var(--zx-space-2);
+  border: 1px solid var(--zx-color-border-subtle);
+  border-radius: var(--zx-radius-full);
+  background: var(--zx-color-bg-raised);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--zx-color-text) 12%, transparent);
+  color: var(--zx-color-text);
+  font-size: var(--zx-text-xs);
+  font-weight: var(--zx-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+/* A list row's company tile: avatar-sized, the initials centred. */
+.collection .collection__tile {
+  display: grid;
+  place-items: center;
+  font-size: var(--zx-text-xs);
+  font-weight: var(--zx-weight-semibold);
+}
+
+/* ----------------------------------------------------------------- board -- */
+
+/* Each stage's column carries a faint wash of its tone; Won settles on the success tint. */
+.collection .overview__body .zx-kanban-view__column {
+  --collection-stage: var(--zx-color-tone-slate-bg);
+
+  padding: var(--zx-space-2);
+  border-radius: var(--zx-radius-lg);
+  background: color-mix(in srgb, var(--collection-stage) 40%, transparent);
+}
+
+.collection .overview__body .zx-kanban-view__column[data-column="proposal"] { --collection-stage: var(--zx-color-tone-blue-bg); }
+.collection .overview__body .zx-kanban-view__column[data-column="negotiation"] { --collection-stage: var(--zx-color-tone-amber-bg); }
+.collection .overview__body .zx-kanban-view__column[data-column="won"] { --collection-stage: var(--zx-color-success-bg); }
+.collection .overview__body .zx-kanban-view__column[data-column="lost"] { --collection-stage: var(--zx-color-tone-red-bg); }
+
+/* The module menu's counts read as one right-aligned column of tabular figures. */
+.collection .shell__nav .zx-app-sidebar__item-badge {
+  min-inline-size: 3ch;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* --------------------------------------------------------------- bulk bar -- */
+
+/* The bulk bar floats above the pager row, however tall a narrow column wraps it. */
+.collection .collection__bulk {
+  inset-block-end: calc(var(--overview-footer-size, 0px) + var(--zx-space-5));
+}
+
+/* ------------------------------------------------------------- responsive -- */
+
+/* A narrow collection: the bulk bar spans the pane and wraps. */
+@container overview (max-width: 36rem) {
+  .collection .collection__bulk {
+    inset-inline: var(--zx-space-3);
+    flex-wrap: wrap;
+    translate: none;
+  }
+}

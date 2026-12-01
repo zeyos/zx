@@ -1,0 +1,71 @@
+.zx-timebox {
+  display: inline-block;
+  color: var(--zx-color-text);
+  font-size: var(--zx-control-font-size);
+}
+
+.zx-timebox__content {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zx-space-1);
+}
+
+.zx-timebox__segment {
+  inline-size: calc(var(--zx-control-height) + var(--zx-space-2));
+  padding-inline: var(--zx-space-1);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.zx-timebox__segment[data-segment="hours"] {
+  inline-size: calc(var(--zx-control-height) + var(--zx-space-4));
+}
+
+.zx-timebox__segment:focus-visible,
+.zx-timebox__sign:focus-visible {
+  box-shadow: var(--zx-focus-ring);
+}
+
+.zx-timebox__separator {
+  color: var(--zx-color-text-muted);
+  font-weight: var(--zx-weight-medium);
+}
+
+.zx-timebox__sign {
+  min-inline-size: var(--zx-control-height);
+  padding: 0;
+  border-color: var(--zx-color-border-control);
+  font-weight: var(--zx-weight-semibold);
+}
+
+.zx-timebox__sign[data-state="positive"] {
+  border-color: var(--zx-color-success);
+  background: var(--zx-color-success-bg);
+  color: var(--zx-color-success);
+}
+
+.zx-timebox__sign[data-state="negative"] {
+  border-color: var(--zx-color-danger);
+  background: var(--zx-color-danger-bg);
+  color: var(--zx-color-danger);
+}
+
+/*
+ * Quiet fields. The hour and minute segments are native inputs, which the base quiet-fields rule
+ * already quiets. The sign button follows them: no border and no fill until hover or focus, its
+ * glyph keeping the colour that says which way the duration runs.
+ */
+[data-zx-fields="quiet"] .zx-timebox__sign,
+[data-zx-fields="quiet"] .zx-timebox__sign[data-state] {
+  border-color: transparent;
+  background: transparent;
+}
+
+[data-zx-fields="quiet"] .zx-timebox:not([aria-disabled="true"]) .zx-timebox__sign:hover {
+  background: var(--zx-color-bg-hover);
+}
+
+[data-zx-fields="quiet"] .zx-timebox__sign:focus-visible {
+  border-color: var(--zx-color-border-control);
+  background: var(--zx-color-bg-control);
+}

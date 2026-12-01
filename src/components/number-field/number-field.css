@@ -1,0 +1,147 @@
+.zx-number-field {
+  display: inline-flex;
+  align-items: stretch;
+  min-block-size: var(--zx-control-height);
+  border: 1px solid var(--zx-color-border-control);
+  border-radius: var(--zx-control-radius);
+  background: var(--zx-color-bg-control);
+  color: var(--zx-color-text);
+  font-size: var(--zx-control-font-size);
+}
+
+.zx-number-field:focus-within {
+  box-shadow: var(--zx-focus-ring);
+}
+
+.zx-number-field[data-disabled] {
+  opacity: 0.55;
+}
+
+.zx-number-field__input {
+  min-inline-size: 5em;
+  min-block-size: 0;
+  flex: 1 1 auto;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding-inline: var(--zx-space-2);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.zx-number-field__input:focus-visible {
+  box-shadow: none;
+}
+
+.zx-number-field__unit {
+  display: grid;
+  place-items: center;
+  padding-inline-end: var(--zx-space-2);
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+}
+
+.zx-number-field__step {
+  display: inline-grid;
+  place-items: center;
+  min-block-size: 0;
+  inline-size: calc(var(--zx-control-height) - 6px);
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--zx-color-text-muted);
+  cursor: pointer;
+}
+
+.zx-number-field__step:hover:not(:disabled) {
+  background: var(--zx-color-bg-hover);
+  color: var(--zx-color-text);
+}
+
+.zx-number-field__step:disabled {
+  cursor: not-allowed;
+}
+
+.zx-number-field__step[data-step="down"] {
+  border-start-start-radius: var(--zx-control-radius);
+  border-end-start-radius: var(--zx-control-radius);
+  border-inline-end: 1px solid var(--zx-color-border-control);
+}
+
+.zx-number-field__step[data-step="up"] {
+  border-start-end-radius: var(--zx-control-radius);
+  border-end-end-radius: var(--zx-control-radius);
+  border-inline-start: 1px solid var(--zx-color-border-control);
+}
+
+/* In a Field the control fills its column, as a text input does, and gives way in a narrow one. */
+.zx-field__control > .zx-number-field {
+  display: flex;
+  inline-size: 100%;
+}
+
+.zx-field__control > .zx-number-field .zx-number-field__input {
+  min-inline-size: 0;
+}
+
+/*
+ * Quiet fields. Inside `[data-zx-fields="quiet"]` the number reads as text: no border, no fill,
+ * and the value at the start, where the text of the quiet fields around it starts. The steppers
+ * move after it, both at the trailing end, and stay hidden until hover or focus — kept in the
+ * layout, so nothing moves when they return. Focus brings back the border, the control fill and
+ * the focus ring. Disabled and read-only fields never light up.
+ */
+[data-zx-fields="quiet"] .zx-number-field {
+  border-color: transparent;
+  background: transparent;
+}
+
+[data-zx-fields="quiet"] .zx-number-field__input {
+  padding-inline-start: var(--zx-control-pad-x);
+  text-align: start;
+}
+
+[data-zx-fields="quiet"] .zx-number-field__step {
+  border-color: transparent;
+  opacity: 0;
+}
+
+[data-zx-fields="quiet"] .zx-number-field__step[data-step="down"] {
+  order: 1;
+  border-inline-end: 0;
+  border-inline-start: 1px solid transparent;
+  border-radius: 0;
+}
+
+[data-zx-fields="quiet"] .zx-number-field__step[data-step="up"] {
+  order: 2;
+}
+
+[data-zx-fields="quiet"] .zx-number-field:not([data-disabled], [data-readonly]):hover {
+  background: var(--zx-color-bg-hover);
+}
+
+[data-zx-fields="quiet"] .zx-number-field:not([data-disabled], [data-readonly]):is(:hover, :focus-within) .zx-number-field__step {
+  opacity: 1;
+}
+
+[data-zx-fields="quiet"] .zx-number-field:not([data-disabled], [data-readonly]):focus-within {
+  border-color: var(--zx-color-border-control);
+  background: var(--zx-color-bg-control);
+}
+
+[data-zx-fields="quiet"] .zx-number-field:not([data-disabled], [data-readonly]):focus-within .zx-number-field__step {
+  border-color: var(--zx-color-border-control);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-zx-fields="quiet"] .zx-number-field {
+    transition: background-color var(--zx-dur-fast) var(--zx-ease), border-color var(--zx-dur-fast) var(--zx-ease);
+  }
+
+  [data-zx-fields="quiet"] .zx-number-field__step {
+    transition: opacity var(--zx-dur-fast) var(--zx-ease), border-color var(--zx-dur-fast) var(--zx-ease);
+  }
+}

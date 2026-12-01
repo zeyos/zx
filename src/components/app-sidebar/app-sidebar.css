@@ -1,0 +1,910 @@
+/*
+ * AppSidebar — the surface an application is judged by before it is read.
+ *
+ * Everything here hangs off one spacing scale declared on the root. Item height, icon gutter,
+ * row gap, group gap and indentation are derived from the tier-2 control and spacing tokens
+ * rather than picked per rule, so a theme that changes `--zx-space-unit` or
+ * `--zx-control-height` changes the rhythm of the whole nav instead of one row of it.
+ *
+ * Three deliberate choices worth stating:
+ *
+ * - **Labels wrap, they never truncate.** German runs 20-35% longer than English and a nav is
+ *   where that shows first: "Belege & Rechnungen" is two lines in a 16.5rem sidebar. An ellipsis
+ *   there hides the word that distinguishes one destination from another, so the row grows
+ *   instead and the fixed icon column keeps the second line aligned under the first.
+ * - **The active state never rests on colour alone.** It is a neutral fill and a heavier label —
+ *   where you are, not something you picked, so it takes the `--zx-color-bg-current` role rather
+ *   than the accent. The weight survives greyscale and a reduced-transparency page, and forced
+ *   colours swap the fill for the system's own selected pair. Nothing is docked to the edge.
+ * - **A child never starts further in than its parent's label.** A text-only child lines up with
+ *   the words above it; a child with its own icon steps in only far enough for that icon to clear
+ *   the guide line. A parent list without icons indents its children by a short text step.
+ */
+
+.zx-app-sidebar {
+  /* The scale. A row is exactly one control tall, the icon column is as wide as the 24px module
+     chips at the default unit, and every gap and inset is a step of the spacing scale. */
+  --zx-app-sidebar-gutter: var(--zx-space-2);
+  --zx-app-sidebar-icon: var(--zx-space-6);
+  --zx-app-sidebar-item-gap: var(--zx-space-2);
+  --zx-app-sidebar-item-height: var(--zx-control-height);
+  --zx-app-sidebar-pad-x: var(--zx-space-2);
+  --zx-app-sidebar-row-gap: 2px;
+  --zx-app-sidebar-group-gap: var(--zx-space-3);
+  /* The indent under a parent list that has no icon column to hand down. */
+  --zx-app-sidebar-indent: var(--zx-space-3);
+  /* The indent of a child list that brings icons of its own: enough for them to clear the guide,
+     not a whole icon column, so a deep branch never walks across the sidebar. */
+  --zx-app-sidebar-icon-indent: var(--zx-space-4);
+  --zx-app-sidebar-radius: var(--zx-radius-md);
+  /* Three steps of one overlay: hover, the current row, and press. The hover and current roles
+     mix the *text* colour into whatever sits behind, which moves the fill away from the page in
+     whichever direction the theme runs, so a sidebar on the grey chrome tone and one on a white
+     surface both read correctly. Hover stays below the current fill, so pointing at a row never
+     looks like being on it; press goes one step past it. */
+  --zx-app-sidebar-hover: var(--zx-color-bg-hover);
+  --zx-app-sidebar-current: var(--zx-color-bg-current);
+  --zx-app-sidebar-press: color-mix(in srgb, var(--zx-color-text) 12%, transparent);
+  display: flex;
+  min-block-size: 0;
+  border: 1px solid var(--zx-color-glass-border);
+  background: var(--zx-color-glass-chrome);
+  box-shadow: var(--zx-glass-chrome-shadow);
+  color: var(--zx-color-text);
+}
+
+.zx-app-sidebar[data-orientation="horizontal"] {
+  inline-size: 100%;
+}
+
+.zx-app-sidebar[data-orientation="horizontal"] > .zx-app-sidebar__rail {
+  inline-size: 100%;
+}
+
+.zx-app-sidebar__rail.zx-app-rail {
+  border: 0;
+}
+
+.zx-app-sidebar__expanded {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  inline-size: min(280px, 100vw);
+  min-block-size: 0;
+}
+
+.zx-app-sidebar__expanded[hidden],
+.zx-app-sidebar__rail[hidden] { display: none; }
+
+/* The header carries no rule. It is a brand slot above a nav, not a boundary between two kinds
+   of content, and a hairline there reads as leftover scaffolding. The footer keeps its rule:
+   an identity control below navigation is a different region and the line is doing work. */
+.zx-app-sidebar__header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--zx-space-2);
+  min-block-size: calc(var(--zx-control-height) + var(--zx-space-4));
+  padding: var(--zx-space-2) var(--zx-space-3);
+}
+
+.zx-app-sidebar__header-content { min-inline-size: 0; }
+
+/* `collapsible: false` hides the minimise button; the icon-button display rule must not show it. */
+.zx-app-sidebar .zx-app-sidebar__collapse[hidden] { display: none; }
+
+/* The block padding is not decoration: the focus ring is a 3px outer glow, and a nav that padded
+   its scroll box by less would clip the ring off the first and last row. */
+.zx-app-sidebar__nav {
+  min-block-size: 0;
+  overflow: auto;
+  padding: var(--zx-space-2) var(--zx-app-sidebar-gutter) var(--zx-space-3);
+}
+
+.zx-app-sidebar__list,
+.zx-app-sidebar__sublist {
+  display: grid;
+  gap: var(--zx-app-sidebar-row-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A list whose items carry no icons should not pay for an empty gutter; one that has even a
+   single icon keeps the column on every row so the labels stay in one line down the list. Each
+   list answers for its own rows only — a branch of plain labels under iconned parents drops the
+   column without taking it from the parents. */
+.zx-app-sidebar__list:not(:has(> .zx-app-sidebar__row > :is(.zx-app-sidebar__item, .zx-app-sidebar__line) .zx-app-sidebar__item-icon,
+  > .zx-app-sidebar__section > .zx-app-sidebar__section-list > .zx-app-sidebar__row > :is(.zx-app-sidebar__item, .zx-app-sidebar__line) .zx-app-sidebar__item-icon)),
+.zx-app-sidebar__section-list:not(:has(> .zx-app-sidebar__row > :is(.zx-app-sidebar__item, .zx-app-sidebar__line) .zx-app-sidebar__item-icon)),
+.zx-app-sidebar__sublist:not(:has(> .zx-app-sidebar__row > :is(.zx-app-sidebar__item, .zx-app-sidebar__line) .zx-app-sidebar__item-icon)) {
+  --zx-app-sidebar-icon: 0px;
+  --zx-app-sidebar-item-gap: 0px;
+}
+
+/* Where a branch's children start, measured from the row padding, and where the guide that scopes
+   them runs. Both are resolved on the parent row — where the parent's own icon column is still
+   the one in force — and inherited from there, so a child list that drops its column cannot pull
+   the indent or the guide back with it. A row's step is its icon column, or the text indent when
+   it has none; level 3 adds its own step to the one level 2 already sits at. */
+.zx-app-sidebar__row[data-level="1"] {
+  --zx-app-sidebar-step-1: max(var(--zx-app-sidebar-indent), var(--zx-app-sidebar-icon) + var(--zx-app-sidebar-item-gap));
+  --zx-app-sidebar-guide: calc(var(--zx-app-sidebar-pad-x) + max(var(--zx-app-sidebar-indent), var(--zx-app-sidebar-icon)) / 2);
+}
+
+.zx-app-sidebar__row[data-level="2"] {
+  --zx-app-sidebar-step-2: calc(var(--zx-app-sidebar-step-1) + max(var(--zx-app-sidebar-indent), var(--zx-app-sidebar-icon) + var(--zx-app-sidebar-item-gap)));
+  --zx-app-sidebar-guide: calc(var(--zx-app-sidebar-pad-x) + var(--zx-app-sidebar-step-1) + max(var(--zx-app-sidebar-indent), var(--zx-app-sidebar-icon)) / 2);
+}
+
+/* Children with icons of their own step in by the shorter icon indent instead: their icons sit
+   just past the guide rather than under the parent's label. Text-only children keep lining up
+   with the words above them. */
+.zx-app-sidebar__row[data-level="1"]:has(> .zx-app-sidebar__sublist > .zx-app-sidebar__row > :is(.zx-app-sidebar__item, .zx-app-sidebar__line) .zx-app-sidebar__item-icon) {
+  --zx-app-sidebar-step-1: max(var(--zx-app-sidebar-indent), var(--zx-app-sidebar-icon-indent));
+}
+
+.zx-app-sidebar__row[data-level="2"]:has(> .zx-app-sidebar__sublist > .zx-app-sidebar__row > :is(.zx-app-sidebar__item, .zx-app-sidebar__line) .zx-app-sidebar__item-icon) {
+  --zx-app-sidebar-step-2: calc(var(--zx-app-sidebar-step-1) + max(var(--zx-app-sidebar-indent), var(--zx-app-sidebar-icon-indent)));
+}
+
+.zx-app-sidebar__sublist { position: relative; margin-block-start: var(--zx-app-sidebar-row-gap); }
+.zx-app-sidebar__sublist[hidden] { display: none; }
+
+/* The one rule in the component that carries meaning: a guide dropped from the centre of the
+   parent's icon that scopes the open branch to the row that opened it. */
+.zx-app-sidebar__sublist::before {
+  content: "";
+  position: absolute;
+  inset-block: 2px;
+  inset-inline-start: var(--zx-app-sidebar-guide);
+  inline-size: 1px;
+  border-radius: var(--zx-radius-full);
+  background: var(--zx-color-border);
+}
+
+/* Groups are separated by space, not by rules: a top-level branch opens a group, and the row
+   after that group closes it. The first row never gets the gap. */
+.zx-app-sidebar__list > .zx-app-sidebar__row:has(> .zx-app-sidebar__sublist),
+.zx-app-sidebar__list > .zx-app-sidebar__row:has(> .zx-app-sidebar__sublist) + .zx-app-sidebar__row {
+  margin-block-start: var(--zx-app-sidebar-group-gap);
+}
+
+.zx-app-sidebar__list > .zx-app-sidebar__row:first-child { margin-block-start: 0; }
+
+/*
+ * Sections. A heading over rows that stay at its own level: not a branch. Sections are separated
+ * by the group gap, like the groups a branch opens, and the heading is the same quiet
+ * sentence-case caption a flyout uses for its title. A collapsible section's heading is a button
+ * that folds its rows away; any other is text, and never focused.
+ */
+.zx-app-sidebar__section { list-style: none; }
+
+.zx-app-sidebar__section + .zx-app-sidebar__section,
+.zx-app-sidebar__section + .zx-app-sidebar__row,
+.zx-app-sidebar__row + .zx-app-sidebar__section {
+  margin-block-start: var(--zx-app-sidebar-group-gap);
+}
+
+.zx-app-sidebar__section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--zx-space-2);
+  min-block-size: calc(var(--zx-control-height) - var(--zx-space-1));
+  padding-inline: var(--zx-app-sidebar-pad-x) var(--zx-space-1);
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+  font-weight: var(--zx-weight-semibold);
+  line-height: 1.3;
+}
+
+.zx-app-sidebar__section-label { min-inline-size: 0; overflow-wrap: break-word; }
+
+/* A collapsible section's heading: the label and its chevron in one button that takes the
+   heading's own inset, so its fill lines up with the rows under it and the label stays where a
+   plain heading puts it. The search button and the actions keep their place beside it. */
+.zx-app-sidebar__section-header:has(> .zx-app-sidebar__section-toggle) {
+  gap: var(--zx-space-1);
+  padding-inline-start: 0;
+}
+
+.zx-app-sidebar__section-toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--zx-space-1);
+  min-inline-size: 0;
+  min-block-size: calc(var(--zx-control-height) - var(--zx-space-1));
+  border: 0;
+  border-radius: var(--zx-app-sidebar-radius);
+  background: transparent;
+  padding-block: 0;
+  padding-inline: var(--zx-app-sidebar-pad-x) var(--zx-space-2);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.zx-app-sidebar__section-disclosure { display: inline-flex; flex: none; }
+
+.zx-app-sidebar__section-toggle:hover { background: var(--zx-app-sidebar-hover); }
+.zx-app-sidebar__section-toggle:is(:hover, :focus-visible) { color: var(--zx-color-text); }
+.zx-app-sidebar__section-toggle:active { background: var(--zx-app-sidebar-press); }
+
+/* A closed section over the active route brings its label up, as a closed folder does: the way
+   back to the current page shows without opening it. */
+.zx-app-sidebar__section-toggle[data-active-descendant="true"][aria-expanded="false"] {
+  color: var(--zx-color-text);
+}
+
+@media (pointer: coarse) {
+  .zx-app-sidebar__section-toggle { min-block-size: 40px; }
+}
+
+/* Forced colours draw every button's text alike, so the closed section over the active route
+   says so with a line instead. */
+@media (forced-colors: active) {
+  .zx-app-sidebar__section-toggle[data-active-descendant="true"][aria-expanded="false"] .zx-app-sidebar__section-label {
+    text-decoration: underline;
+  }
+}
+
+.zx-app-sidebar__section-list[hidden] { display: none; }
+/* A heading's own buttons — the navigation search — take a row action's size. */
+.zx-app-sidebar__section-actions {
+  --zx-app-sidebar-action-size: calc(var(--zx-control-height) - var(--zx-space-1) - 2px);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--zx-space-1);
+}
+
+.zx-app-sidebar__section-list {
+  display: grid;
+  gap: var(--zx-app-sidebar-row-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zx-app-sidebar__item {
+  position: relative;
+  display: grid;
+  /* The icon track is composed here and not in a variable on the root: a custom property
+     substitutes its `var()`s where it is declared, so a track precomputed on the component would
+     ignore the list-level override below and keep an empty 36px gutter on an icon-less sidebar. */
+  grid-template-columns: calc(var(--zx-app-sidebar-icon) + var(--zx-app-sidebar-item-gap)) minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 0;
+  inline-size: 100%;
+  min-block-size: var(--zx-app-sidebar-item-height);
+  border: 0;
+  border-radius: var(--zx-app-sidebar-radius);
+  background: transparent;
+  /* The icon column fills the row exactly; a row without one keeps a space-1 margin round its
+     label. Either way a single-line row is one control tall, and a wrapped one grows. */
+  padding-block: min(var(--zx-space-1), (var(--zx-app-sidebar-item-height) - var(--zx-app-sidebar-icon)) / 2);
+  padding-inline: var(--zx-app-sidebar-pad-x);
+  /* Navigation rests one ink step under the content, so the eye lands on the page beside it; the
+     row comes up to the full text colour when pointed at, focused, or current. */
+  color: var(--zx-color-text-chrome);
+  font-size: var(--zx-text-md);
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: start;
+  text-decoration: none;
+}
+
+/* A nav is a touch target before it is a dense list. The drawn row is one control tall, and a
+   coarse pointer puts the hit area back to 40px whatever the theme's control height says. */
+@media (pointer: coarse) {
+  .zx-app-sidebar__item { min-block-size: 40px; }
+}
+
+.zx-app-sidebar__row[data-level="2"] > .zx-app-sidebar__line > .zx-app-sidebar__item,
+.zx-app-sidebar__row[data-level="2"] > .zx-app-sidebar__item { padding-inline-start: calc(var(--zx-app-sidebar-pad-x) + var(--zx-app-sidebar-step-1)); }
+.zx-app-sidebar__row[data-level="3"] > .zx-app-sidebar__line > .zx-app-sidebar__item,
+.zx-app-sidebar__row[data-level="3"] > .zx-app-sidebar__item { padding-inline-start: calc(var(--zx-app-sidebar-pad-x) + var(--zx-app-sidebar-step-2)); }
+
+/* The icon is drawn in the label's ink, so the row reads as one thing at rest and comes up as one. */
+.zx-app-sidebar__item-icon {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--zx-app-sidebar-icon);
+  color: inherit;
+}
+
+/* An agent item draws its AgentAvatar at the size of the icon column. */
+.zx-app-sidebar__item-icon > .zx-agent-avatar { --zx-agent-avatar-size: var(--zx-app-sidebar-icon); }
+
+/* No nowrap and no ellipsis: the row grows instead. `hyphens` is what makes that bearable for a
+   German compound — where the document declares a language the browser breaks "Rechnungsausgang"
+   at a syllable, and `overflow-wrap` is only the last resort behind it for a word that fits
+   nowhere at all. */
+.zx-app-sidebar__item-label {
+  grid-column: 2;
+  min-inline-size: 0;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+
+.zx-app-sidebar__item-badge {
+  grid-column: 3;
+  margin-inline-start: var(--zx-space-2);
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.zx-app-sidebar__item-disclosure {
+  grid-column: 4;
+  display: inline-flex;
+  margin-inline-start: var(--zx-space-1);
+  color: var(--zx-color-text-muted);
+}
+
+.zx-app-sidebar__item:hover { background: var(--zx-app-sidebar-hover); }
+.zx-app-sidebar__item:is(:hover, :focus-visible) { color: var(--zx-color-text); }
+.zx-app-sidebar__item:is(:hover, :focus-visible) .zx-app-sidebar__item-disclosure { color: var(--zx-color-text); }
+.zx-app-sidebar__item:active { background: var(--zx-app-sidebar-press); }
+
+/* A branch that is closed over the active route carries the heavier label, so the way back to
+   the current page is visible without opening it; a branch that is open says so with its chevron
+   and shows the active row itself. */
+.zx-app-sidebar__item[data-active-descendant="true"][aria-expanded="false"] {
+  color: var(--zx-color-text);
+  font-weight: var(--zx-weight-semibold);
+}
+
+/* The current page: a neutral fill, the full text colour, a heavier label. Focus is a ring on top
+   of it, never a replacement for it, so a keyboard user arrowing past the active route can still
+   tell which row is current — the shared `--zx-focus-ring` reads on a neutral fill as it does on
+   none. */
+.zx-app-sidebar__item[aria-current="page"] {
+  background: var(--zx-app-sidebar-current);
+  color: var(--zx-color-text);
+  font-weight: var(--zx-weight-semibold);
+}
+
+.zx-app-sidebar__item[aria-current="page"]:active {
+  background: var(--zx-app-sidebar-press);
+}
+
+.zx-app-sidebar__item[aria-current="page"] .zx-app-sidebar__item-disclosure {
+  color: var(--zx-color-text);
+}
+
+/* Unavailable, and still readable. A blanket `opacity` on the row took the label under 3:1, which
+   is the one thing a destination a user cannot reach still has to do: say where it would go. The
+   icon carries the dimming instead, and the label keeps the muted text role. */
+.zx-app-sidebar__item[aria-disabled="true"] {
+  color: var(--zx-color-text-muted);
+  cursor: not-allowed;
+}
+
+.zx-app-sidebar__item[aria-disabled="true"] .zx-app-sidebar__item-icon { opacity: .55; }
+
+.zx-app-sidebar__item[aria-disabled="true"]:hover,
+.zx-app-sidebar__item[aria-disabled="true"]:active { background: transparent; }
+
+/*
+ * Row actions. A destination with actions puts its control and the action strip on one line, the
+ * reveal host (`data-zx-reveal-host` in base.css): the strip rests out of sight over the end of the
+ * control and shows while the line is pointed at, holds focus or has its menu open. The control
+ * keeps room for the strip, so the label, the count and the chevron never run underneath it.
+ */
+.zx-app-sidebar__line {
+  --zx-app-sidebar-action-size: calc(var(--zx-control-height) - var(--zx-space-1) - 2px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.zx-app-sidebar__line > .zx-app-sidebar__item {
+  grid-area: 1 / 1;
+  padding-inline-end: calc(var(--zx-app-sidebar-pad-x) + var(--zx-space-1)
+    + var(--zx-app-sidebar-actions, 1) * (var(--zx-app-sidebar-action-size) + 2px));
+}
+
+.zx-app-sidebar__actions {
+  position: relative;
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  justify-self: end;
+  gap: 2px;
+  margin-inline-end: var(--zx-space-1);
+}
+
+/* The current page is where the reader is: its actions stay in view, as a selected tree row's do. */
+.zx-app-sidebar__line:has(> [aria-current="page"]) > .zx-app-sidebar__actions {
+  opacity: 1;
+}
+
+/* Pointing at the strip is still pointing at the row. */
+.zx-app-sidebar__line:has(> .zx-app-sidebar__actions:hover) > .zx-app-sidebar__item:not([aria-current="page"], [aria-disabled="true"]) {
+  background: var(--zx-app-sidebar-hover);
+  color: var(--zx-color-text);
+}
+
+.zx-app-sidebar .zx-app-sidebar__action {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--zx-app-sidebar-action-size);
+  block-size: var(--zx-app-sidebar-action-size);
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--zx-radius-sm);
+  background: none;
+  color: var(--zx-color-text-muted);
+}
+
+.zx-app-sidebar .zx-app-sidebar__action:is(:hover, [aria-expanded="true"]):not(:disabled) {
+  background: var(--zx-app-sidebar-hover);
+  color: var(--zx-color-text);
+}
+
+.zx-app-sidebar .zx-app-sidebar__action:focus-visible {
+  outline-color: transparent;
+  box-shadow: inset var(--zx-focus-ring);
+}
+
+.zx-app-sidebar .zx-app-sidebar__action .zx-btn__label:empty {
+  display: none;
+}
+
+.zx-app-sidebar__footer {
+  border-block-start: 1px solid var(--zx-color-border);
+  padding: var(--zx-space-2) var(--zx-space-3);
+}
+.zx-app-sidebar__footer[hidden] { display: none; }
+
+.zx-app-sidebar__rail-header { display: grid; gap: var(--zx-space-1); justify-items: center; }
+
+/*
+ * The modules layout: the module strip beside a panel of one module's menu. Both share the
+ * sidebar's chrome surface; the subtle rule between them is the one line tone cannot draw, since
+ * they are the same tone.
+ */
+.zx-app-sidebar__modules {
+  display: flex;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.zx-app-sidebar[data-side="right"] .zx-app-sidebar__modules { flex-direction: row-reverse; }
+
+.zx-app-sidebar__strip.zx-module-bar { background: transparent; }
+.zx-app-sidebar__modules > .zx-app-sidebar__strip { border-inline-end: 1px solid var(--zx-color-border-subtle); }
+.zx-app-sidebar[data-side="right"] .zx-app-sidebar__modules > .zx-app-sidebar__strip {
+  border-inline-end: 0;
+  border-inline-start: 1px solid var(--zx-color-border-subtle);
+}
+
+.zx-app-sidebar[data-layout="modules"][data-orientation="horizontal"] > .zx-app-sidebar__strip { inline-size: 100%; }
+
+/* The foot of the strip: the one expand/collapse control, then what the application put there.
+   With names beside the tiles it lines up with their tiles rather than sitting centred. */
+.zx-app-sidebar__strip-foot {
+  display: grid;
+  justify-items: center;
+  gap: var(--zx-space-2);
+}
+
+.zx-app-sidebar__strip[data-labels="beside"] .zx-app-sidebar__strip-foot {
+  justify-items: stretch;
+  /* The toggle's centre on the tiles' centre: list inset + row inset, less the footer's own pad. */
+  padding-inline-start: calc(var(--zx-space-1) + var(--zx-space-2) - var(--zx-module-bar-pad)
+    + (var(--zx-module-bar-tile) - var(--zx-control-height)) / 2);
+}
+
+/* With names printed the strip's head spans the column, like the rows under it. */
+.zx-app-sidebar__strip[data-labels="beside"] .zx-app-sidebar__rail-header { justify-items: stretch; }
+
+.zx-app-sidebar__presentation {
+  display: inline-grid;
+  justify-self: center;
+  gap: 2px;
+  /* Concentric with the options inside it: their corner plus the 2px between them. */
+  border-radius: calc(var(--zx-radius-sm) + 2px);
+  background: var(--zx-color-bg-hover);
+  padding: 2px;
+}
+
+/* Named strip: the three options in a row at the start of the foot; icon strip: a column. */
+.zx-app-sidebar__strip[data-labels="beside"] .zx-app-sidebar__presentation {
+  grid-auto-flow: column;
+  justify-self: start;
+}
+
+.zx-app-sidebar__presentation-option {
+  display: grid;
+  place-items: center;
+  inline-size: var(--zx-space-6);
+  block-size: var(--zx-space-6);
+  border: 0;
+  border-radius: var(--zx-radius-sm);
+  background: transparent;
+  padding: 0;
+  color: var(--zx-color-text-muted);
+  cursor: pointer;
+}
+
+.zx-app-sidebar__presentation-option:hover { color: var(--zx-color-text); }
+
+/* The chosen presentation is where you are: the surface lifted out of the track, full text colour. */
+.zx-app-sidebar__presentation-option[aria-checked="true"] {
+  background: var(--zx-color-bg-surface);
+  box-shadow: 0 0 0 1px var(--zx-color-border-subtle);
+  color: var(--zx-color-text);
+}
+
+.zx-app-sidebar__presentation-option:focus-visible {
+  outline-color: transparent;
+  box-shadow: var(--zx-focus-ring);
+}
+
+/*
+ * The pictogram: a window with its navigation drawn in it — a module strip, wide when it is named,
+ * and a side menu when it shows. Drawn from boxes in the text colour, so it needs no icon set and
+ * follows the theme, forced colours included.
+ */
+.zx-app-sidebar__presentation-glyph {
+  display: flex;
+  gap: 1px;
+  box-sizing: border-box;
+  inline-size: 16px;
+  block-size: 12px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  padding: 1px;
+}
+
+.zx-app-sidebar__presentation-strip,
+.zx-app-sidebar__presentation-panel {
+  border-radius: 1px;
+  background: currentColor;
+}
+
+.zx-app-sidebar__presentation-strip { flex: 0 0 2px; }
+.zx-app-sidebar__presentation-panel { flex: 0 0 4px; opacity: .5; }
+.zx-app-sidebar__presentation-glyph[data-presentation="expanded"] > .zx-app-sidebar__presentation-strip { flex-basis: 4px; }
+.zx-app-sidebar__presentation-glyph[data-presentation="collapsed"] > .zx-app-sidebar__presentation-panel { display: none; }
+
+@media (forced-colors: active) {
+  .zx-app-sidebar__presentation-option[aria-checked="true"] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}
+
+.zx-app-sidebar__panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  inline-size: min(14rem, 100vw - var(--zx-control-height) * 3);
+  min-block-size: 0;
+}
+
+.zx-app-sidebar__panel-title {
+  color: var(--zx-color-text);
+  font-size: var(--zx-text-md);
+  font-weight: var(--zx-weight-semibold);
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+
+/* One scroller for the module's lead content, its menu, and its own content, so a long menu and
+   a long list under it read as one column. The nav loses its own scroll box inside it. */
+.zx-app-sidebar__panel-body {
+  display: grid;
+  /* Rows take their content's height and the body scrolls; a row the grid could shrink would
+     draw the menu under the content beneath it. */
+  grid-auto-rows: max-content;
+  align-content: start;
+  min-block-size: 0;
+  overflow: auto;
+}
+
+.zx-app-sidebar__panel-body > .zx-app-sidebar__nav { overflow: visible; min-block-size: auto; }
+.zx-app-sidebar__panel-body > [hidden] { display: none; }
+
+.zx-app-sidebar__panel-lead {
+  display: grid;
+  gap: var(--zx-space-2);
+  padding: var(--zx-space-1) var(--zx-space-3) 0;
+}
+
+.zx-app-sidebar__panel-content {
+  min-inline-size: 0;
+  padding: 0 var(--zx-app-sidebar-gutter) var(--zx-space-3);
+}
+
+/*
+ * The minimized rail. Only the presentation changes; the same vocabulary applies — the neutral
+ * current fill, the full text colour for a branch over the active route, a badge that survives
+ * the loss of the label.
+ */
+.zx-app-sidebar__rail .zx-app-rail__item {
+  color: var(--zx-color-text-chrome);
+}
+
+.zx-app-sidebar__rail .zx-app-rail__item:focus-visible {
+  color: var(--zx-color-text);
+}
+
+.zx-app-sidebar__rail .zx-app-rail__item:not([aria-current="page"]):hover,
+.zx-app-sidebar__rail .zx-app-rail__item:not([aria-current="page"])[aria-expanded="true"] {
+  background: var(--zx-app-sidebar-hover);
+  color: var(--zx-color-text);
+}
+
+.zx-app-sidebar__rail .zx-app-rail__item:active {
+  background: var(--zx-app-sidebar-press);
+}
+
+.zx-app-sidebar__rail .zx-app-rail__item[aria-current="page"] {
+  background: var(--zx-app-sidebar-current);
+  color: var(--zx-color-text);
+}
+
+/* A rail item whose flyout holds the active route says so the way a closed branch does in the
+   tree: in the full text colour, without a fill of its own. */
+.zx-app-sidebar__rail .zx-app-rail__item[data-active-descendant="true"]:not([aria-current="page"]) {
+  color: var(--zx-color-text);
+}
+
+/*
+ * The count a minimized rail would otherwise lose. `data-zx-badge` is set by the component from
+ * the item's own badge: a number that fits stays a number, and one that does not becomes a dot,
+ * because a three-digit pill on a 30px target stops being a badge and starts being a label. The
+ * figure itself moves into the control's accessible name either way, so nothing is dropped —
+ * only redrawn.
+ */
+.zx-app-sidebar__rail .zx-app-rail__item-badge {
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  min-inline-size: var(--zx-space-4);
+  block-size: var(--zx-space-4);
+  border-radius: var(--zx-radius-full);
+  background: var(--zx-color-accent);
+  box-shadow: 0 0 0 2px var(--zx-color-bg-surface);
+  padding-inline: var(--zx-space-1);
+  color: var(--zx-color-on-accent);
+  font-size: var(--zx-text-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--zx-weight-semibold);
+  line-height: var(--zx-space-4);
+  text-align: center;
+}
+
+.zx-app-sidebar__rail .zx-app-rail__item-badge[data-zx-badge="dot"] {
+  min-inline-size: 0;
+  inline-size: var(--zx-space-2);
+  block-size: var(--zx-space-2);
+  padding: 0;
+  font-size: 0;
+  line-height: 0;
+}
+
+/*
+ * Motion. Everything here is decoration on a state change that is already expressed statically,
+ * so all of it is opt-in.
+ *
+ * The expanded tree is re-rendered wholesale on every branch toggle, which is why the disclosure
+ * animation is driven by `data-branch-motion` — an attribute the component sets on exactly the
+ * sublist it just opened, so the branches that were already open do not replay it.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .zx-app-sidebar__item,
+  .zx-app-sidebar__section-toggle,
+  .zx-app-sidebar__rail .zx-app-rail__item {
+    transition: background-color var(--zx-dur-fast) var(--zx-ease),
+      color var(--zx-dur-fast) var(--zx-ease),
+      box-shadow var(--zx-dur-fast) var(--zx-ease),
+      scale var(--zx-dur-fast) var(--zx-ease);
+  }
+
+  /* A full-width row presses more gently than a compact control: at `--zx-press-scale` it would
+     wobble. */
+  .zx-app-sidebar__item:active,
+  .zx-app-sidebar__section-toggle:active,
+  .zx-app-sidebar__rail .zx-app-rail__item:active { scale: .985; }
+
+  .zx-app-sidebar__expanded,
+  .zx-app-sidebar__rail,
+  .zx-app-sidebar__panel { animation: zx-app-sidebar-mode var(--zx-dur-base) var(--zx-ease); }
+
+  .zx-app-sidebar__sublist[data-branch-motion="expand"],
+  .zx-app-sidebar__section-list[data-branch-motion="expand"] { animation: zx-app-sidebar-branch var(--zx-dur-base) var(--zx-ease); }
+
+  /* The panel's content cross-fades when it switches module; the width never animates. */
+  .zx-app-sidebar__panel-body[data-module-motion="enter"] { animation: zx-app-sidebar-mode var(--zx-dur-base) var(--zx-ease); }
+}
+
+@keyframes zx-app-sidebar-mode {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes zx-app-sidebar-branch {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Forced colours drop author backgrounds, so the current fill would disappear. The system's own
+   selected-item pair carries the state there instead. */
+@media (forced-colors: active) {
+  .zx-app-sidebar__item[aria-current="page"],
+  .zx-app-sidebar__rail .zx-app-rail__item[aria-current="page"],
+  .zx-app-sidebar__rail .zx-app-rail__item-badge {
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .zx-app-sidebar {
+    border-color: var(--zx-color-border);
+    background: var(--zx-color-bg-surface);
+    box-shadow: none;
+  }
+}
+
+/* ---------------------------------------------------------------- navigation search --
+ * `openSearch()`: the menu as a tree in a dialog, a search field above it and a status line and
+ * key hints below. The dialog keeps one height, so filtering never makes it jump.
+ */
+.zx-app-sidebar__browser-dialog {
+  block-size: min(calc(var(--zx-row-height) * 18), calc(100dvh - (2 * var(--zx-space-4))));
+}
+
+.zx-app-sidebar__browser-dialog .zx-dialog__header {
+  padding-block: var(--zx-space-3);
+  padding-inline: var(--zx-space-5) var(--zx-space-3);
+}
+
+.zx-app-sidebar__browser-dialog .zx-dialog__title {
+  font-size: var(--zx-text-lg);
+}
+
+.zx-app-sidebar__browser-dialog .zx-dialog__body {
+  display: grid;
+  padding: 0;
+  overflow: hidden;
+}
+
+.zx-app-sidebar__browser {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-block-size: 0;
+}
+
+.zx-app-sidebar__browser-search {
+  display: flex;
+  align-items: center;
+  gap: var(--zx-space-1);
+  padding-block: var(--zx-space-2);
+  padding-inline: var(--zx-space-5) var(--zx-space-4);
+  border-block-end: 1px solid var(--zx-color-overlay-divider);
+  color: var(--zx-color-text-muted);
+}
+
+.zx-app-sidebar__browser-search > .zx-icon { flex: none; }
+
+.zx-app-sidebar__browser-input {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  min-block-size: var(--zx-control-height);
+  padding-block: 0;
+  padding-inline: var(--zx-space-2);
+  border: 0;
+  border-radius: var(--zx-radius-sm);
+  outline-color: transparent;
+  background: transparent;
+  color: var(--zx-color-text);
+  font-size: var(--zx-text-lg);
+}
+
+.zx-app-sidebar__browser-input:focus-visible {
+  box-shadow: inset var(--zx-focus-ring);
+}
+
+.zx-app-sidebar__browser-input::-webkit-search-cancel-button { display: none; }
+
+.zx-app-sidebar__browser-body {
+  min-block-size: 0;
+  overflow: auto;
+  padding: var(--zx-space-2);
+  overscroll-behavior: contain;
+}
+
+.zx-app-sidebar__browser-body .zx-tree__label {
+  display: flex;
+  align-items: center;
+  gap: var(--zx-space-2);
+  min-inline-size: 0;
+}
+
+.zx-app-sidebar__browser-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--zx-color-text-muted);
+}
+
+.zx-app-sidebar__browser-body .zx-tree__row[aria-selected="true"] .zx-app-sidebar__browser-icon {
+  color: var(--zx-color-text);
+}
+
+.zx-app-sidebar__browser-text {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* What the query matched: a highlighter stroke, the text keeping its own colour. */
+.zx-app-sidebar__browser-match {
+  border-radius: var(--zx-radius-sm);
+  background: var(--zx-color-tone-amber-bg);
+  color: inherit;
+  font-weight: var(--zx-weight-semibold);
+}
+
+.zx-app-sidebar__browser-word {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.zx-app-sidebar__browser-empty {
+  margin: 0;
+  padding: var(--zx-space-6) var(--zx-space-5);
+  color: var(--zx-color-text-muted);
+  text-align: center;
+}
+
+.zx-app-sidebar__browser-empty[hidden] { display: none; }
+
+.zx-app-sidebar__browser-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--zx-space-2) var(--zx-space-4);
+  padding: var(--zx-space-2) var(--zx-space-5);
+  border-block-start: 1px solid var(--zx-color-overlay-divider);
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+}
+
+.zx-app-sidebar__browser-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--zx-space-4);
+  margin-inline-start: auto;
+}
+
+.zx-app-sidebar__browser-hints > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zx-space-1);
+}
+
+/* Key hints mean nothing to a finger, and a phone has no room for them. */
+@media (pointer: coarse), (max-width: 520px) {
+  .zx-app-sidebar__browser-hints { display: none; }
+}
+
+@media (forced-colors: active) {
+  .zx-app-sidebar__browser-match {
+    background: Mark;
+    color: MarkText;
+  }
+}

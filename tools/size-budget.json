@@ -1,0 +1,14 @@
+{
+  "zx.css": 67000,
+  "zx.min.css": 61500,
+  "zx.core.css": 10000,
+  "zx.core.min.css": 10000,
+  "zx.layered.css": 67000,
+  "zx.layered.min.css": 61500,
+  "zx.esm.js": 645000,
+  "zx.esm.min.js": 394500,
+  "zx.global.js": 656000,
+  "zx.global.min.js": 394500,
+  "zx-zeyos.esm.js": 260000,
+  "zx-zeyos.esm.min.js": 162000
+}

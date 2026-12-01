@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en" data-zx-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="How Zx is licensed: free for noncommercial use, and an Enterprise licence for commercial use, which you can request here.">
+    <title>Licensing — Xenon Design System</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../styles/zx.css">
+    <link rel="stylesheet" href="site.css">
+    <link rel="stylesheet" href="licensing.css">
+    <script src="site.js"></script>
+  </head>
+  <body class="zx-scope site-page site-page--app">
+    <header class="site-header">
+      <div class="site-header__inner">
+        <a class="site-brand" href="index.html" aria-label="Zx home">
+          <img class="brand-logo--light" src="assets/zx-logo.svg" alt="Zx">
+          <img class="brand-logo--dark" src="assets/zx-logo-dark.svg" alt="Zx">
+        </a>
+        <a class="site-version" href="https://github.com/zeyos/zx/releases/latest"
+          rel="noopener" title="Release notes">v<span data-site-version>5.6.0</span></a>
+        <nav class="site-nav" aria-label="Primary">
+          <a href="docs.html" data-nav="docs">Documentation</a>
+          <a href="layouts.html" data-nav="showcase">Showcase</a>
+          <a href="theme.html" data-nav="theme">Theming</a>
+        </nav>
+        <div class="site-actions">
+          <a class="site-icon-btn" data-site-icon="github" href="https://github.com/zeyos/zx" rel="noopener"
+            title="Repository" aria-label="Zx on GitHub"></a>
+          <button class="site-icon-btn" type="button" data-theme-toggle
+            aria-label="Switch theme"></button>
+        </div>
+      </div>
+    </header>
+
+    <main class="licensing">
+      <header class="licensing__header">
+        <h1>Licensing</h1>
+        <p>
+          Zx is free for noncommercial use. Using it commercially requires an Enterprise licence,
+          which you can request on this page.
+        </p>
+      </header>
+
+      <div class="licensing__body">
+        <div class="licensing__terms">
+          <section aria-labelledby="licensing-noncommercial">
+            <h2 id="licensing-noncommercial">Noncommercial use</h2>
+            <p>
+              From version 5.12.0, Zx is licensed under the
+              <a href="https://polyformproject.org/licenses/noncommercial/1.0.0" rel="noopener">PolyForm
+              Noncommercial License 1.0.0</a>. You need no request and no key for:
+            </p>
+            <ul>
+              <li>personal study, hobby projects, research, and experiments with no commercial
+                application in view;</li>
+              <li>use by a charitable organization, an educational institution, a public research,
+                public safety, health, or environmental protection organization, or a government
+                institution.</li>
+            </ul>
+          </section>
+
+          <section aria-labelledby="licensing-commercial">
+            <h2 id="licensing-commercial">Commercial use</h2>
+            <p>
+              Any other use is commercial and needs an Enterprise licence: a product or a service,
+              a client project, or an application a company runs for its own business. Send the
+              request beside this text and we reply by email with the terms.
+            </p>
+          </section>
+
+          <section aria-labelledby="licensing-earlier">
+            <h2 id="licensing-earlier">Earlier versions</h2>
+            <p>
+              Versions up to and including 5.11.0 were released under the MIT License and stay
+              available under it. The new terms apply to 5.12.0 and later.
+            </p>
+          </section>
+
+          <p class="licensing__note">
+            This page is a summary. The <code>LICENSE</code> file shipped with each version is what
+            applies to it.
+          </p>
+        </div>
+
+        <section class="licensing__request" aria-labelledby="licensing-request">
+          <h2 id="licensing-request">Request an Enterprise licence</h2>
+          <!-- A Netlify form: the deploy detects it by `data-netlify` and stores what is posted to
+               this page under the form's name. The hidden `form-name` field names it for a post
+               sent by script, and `bot-field` is the honeypot a person never sees or fills. -->
+          <form class="licensing__form" name="enterprise-licence" method="POST" action="licensing.html"
+            data-netlify="true" netlify-honeypot="bot-field" data-licence-form>
+            <input type="hidden" name="form-name" value="enterprise-licence">
+            <p class="licensing__trap">
+              <label>Leave this field empty <input name="bot-field" tabindex="-1" autocomplete="off"></label>
+            </p>
+            <label class="licensing__field">
+              <span>Name</span>
+              <input type="text" name="name" autocomplete="name" required>
+            </label>
+            <label class="licensing__field">
+              <span>Work email</span>
+              <input type="email" name="email" autocomplete="email" required>
+            </label>
+            <label class="licensing__field">
+              <span>Company</span>
+              <input type="text" name="company" autocomplete="organization" required>
+            </label>
+            <label class="licensing__field">
+              <span>Developers working with Zx</span>
+              <select name="developers">
+                <option value="1-5">1 to 5</option>
+                <option value="6-20">6 to 20</option>
+                <option value="21-100">21 to 100</option>
+                <option value="100+">More than 100</option>
+              </select>
+            </label>
+            <label class="licensing__field">
+              <span>What are you building? <em>Optional</em></span>
+              <textarea name="project" rows="4"></textarea>
+            </label>
+            <p class="licensing__privacy">
+              We use these details only to answer your request. See the
+              <a href="https://www.zeyos.com/privacy/" rel="noopener">Privacy Policy</a>.
+            </p>
+            <div class="licensing__actions">
+              <button class="zx-btn" type="submit" data-kind="primary" data-size="md">
+                <span class="zx-btn__label">Send request</span>
+              </button>
+              <p class="licensing__status" role="status" aria-live="polite" data-licence-status></p>
+            </div>
+          </form>
+          <div class="licensing__sent" data-licence-sent hidden>
+            <h3 tabindex="-1" data-zx-focus="container">Request sent</h3>
+            <p>Thank you. We reply to the email address you gave with the Enterprise terms.</p>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script type="module" src="licensing.js"></script>
+
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <div class="site-footer__brand">
+          <p class="site-footer__copyright">
+            Copyright © 2012–2026 ZeyOS GmbH &amp; Co. KG<br>
+            <span>All rights reserved.</span>
+          </p>
+        </div>
+        <nav class="site-footer__legal" aria-label="Legal">
+          <a href="licensing.html">Licensing</a>
+          <a href="https://www.zeyos.com/impressum/" rel="noopener">Imprint</a>
+          <a href="https://www.zeyos.com/privacy/" rel="noopener">Privacy Policy</a>
+          <a href="llms.txt">LLMs.txt</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

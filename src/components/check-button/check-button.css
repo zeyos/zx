@@ -1,0 +1,93 @@
+.zx-check-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--zx-space-2);
+  min-block-size: var(--zx-control-height);
+  border: 1px solid var(--zx-color-border-control);
+  border-radius: var(--zx-control-radius);
+  background: var(--zx-color-bg-control);
+  color: var(--zx-color-text);
+  padding-inline: var(--zx-control-pad-x);
+  font: inherit;
+  font-size: var(--zx-control-font-size);
+  font-weight: var(--zx-control-font-weight);
+  cursor: pointer;
+}
+
+/* The hover fill is laid over the button's own fill rather than swapped in for it: in dark both
+   the control fill and the hover step are a few percent of white, and a swap would show nothing. */
+.zx-check-button:hover:not(:disabled) {
+  background: linear-gradient(var(--zx-color-bg-hover), var(--zx-color-bg-hover)), var(--zx-color-bg-control);
+}
+
+/* Pressed is a state the button is in, so the button itself goes neutral — the current fill, a
+   stronger border, the full text colour — and only the check glyph, which is the mark, keeps the
+   accent, as a checkbox would. The current fill is laid over the control fill too, so pressed
+   stays a step above hover in dark; pointed at, it keeps that fill and takes the hover on top. */
+.zx-check-button[aria-pressed="true"] {
+  border-color: var(--zx-color-border-strong);
+  background: linear-gradient(var(--zx-color-bg-current), var(--zx-color-bg-current)), var(--zx-color-bg-control);
+  color: var(--zx-color-text);
+}
+
+.zx-check-button[aria-pressed="true"]:hover:not(:disabled) {
+  background: linear-gradient(var(--zx-color-bg-hover), var(--zx-color-bg-hover)),
+    linear-gradient(var(--zx-color-bg-current), var(--zx-color-bg-current)), var(--zx-color-bg-control);
+}
+
+/* A held button shrinks a little — `--zx-press-scale`, 1 under reduced motion — and eases back. */
+.zx-check-button:active:not(:disabled, [aria-disabled="true"]) {
+  scale: var(--zx-press-scale);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .zx-check-button {
+    transition: scale var(--zx-dur-fast) var(--zx-ease);
+  }
+}
+
+.zx-check-button__on {
+  color: var(--zx-color-accent);
+}
+
+.zx-check-button:focus-visible {
+  box-shadow: var(--zx-focus-ring);
+}
+
+.zx-check-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Both glyphs occupy the same grid cell, so swapping them never shifts the label. */
+.zx-check-button__icon {
+  display: inline-grid;
+  flex: none;
+  grid-template-areas: "state";
+  place-items: center;
+}
+
+.zx-check-button__off,
+.zx-check-button__on {
+  display: inline-grid;
+  grid-area: state;
+  place-items: center;
+}
+
+.zx-check-button__off {
+  color: var(--zx-color-text-muted);
+}
+
+.zx-check-button__on,
+.zx-check-button[aria-pressed="true"] .zx-check-button__off {
+  visibility: hidden;
+}
+
+.zx-check-button[aria-pressed="true"] .zx-check-button__on {
+  visibility: visible;
+}
+
+.zx-check-button__icon .zx-icon {
+  display: block;
+}

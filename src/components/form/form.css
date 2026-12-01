@@ -1,0 +1,40 @@
+.zx-form,
+.zx-form__body {
+  display: grid;
+  gap: var(--zx-space-5);
+  min-inline-size: 0;
+}
+
+/* Fieldsets are size containers, and a contained descendant contributes nothing to its ancestors'
+   intrinsic width either — so a form in a shrink-to-fit host would shrink-wrap to its action
+   buttons and leave the fields spilling out of a sliver. The form fills its host instead. */
+.zx-form {
+  inline-size: 100%;
+}
+
+.zx-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--zx-space-2);
+  padding-block-start: var(--zx-space-2);
+}
+
+.zx-form__actions[hidden] {
+  display: none;
+}
+
+.zx-form__actions .zx-btn {
+  min-inline-size: 6rem;
+}
+
+.zx-form__actions .zx-btn[type="submit"] {
+  border-color: var(--zx-color-accent-solid);
+  background: var(--zx-color-accent-solid);
+  color: var(--zx-color-on-accent-solid);
+}
+
+.zx-form__actions .zx-btn[type="submit"]:hover {
+  border-color: var(--zx-color-accent-solid-hover);
+  background: var(--zx-color-accent-solid-hover);
+}

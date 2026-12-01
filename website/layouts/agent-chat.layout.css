@@ -1,0 +1,169 @@
+/*
+ * Agent chat. Every selector is scoped under .agent-chat. The thread, its traces, the approval,
+ * the sources, the composer, and the run's state are kit components that draw themselves; this
+ * sheet places them: the columns, the reading width, and the spacing around them.
+ */
+
+.agent-chat {
+  --agent-chat-column: 44rem;
+}
+
+.agent-chat .panel-block[hidden] {
+  display: none;
+}
+
+/* -------------------------------------------------------- conversations -- */
+
+/* The agent the conversations are with, above them in the navigation panel. */
+.agent-chat .agent-chat__agent {
+  display: flex;
+  align-items: center;
+  gap: var(--zx-space-2);
+  margin: var(--zx-space-3) 0 0;
+  padding-inline: var(--zx-space-2);
+  font-size: var(--zx-text-sm);
+  font-weight: var(--zx-weight-semibold);
+  line-height: 1.3;
+}
+
+.agent-chat .agent-chat__group .list-group {
+  margin: 0;
+}
+
+.agent-chat .agent-chat__convs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-chat .agent-chat__conv {
+  gap: var(--zx-space-1);
+}
+
+.agent-chat .agent-chat__conv .list-row__title {
+  font-size: var(--zx-text-sm);
+}
+
+/* Under the title: the state of the conversation's run, and when it last moved. */
+.agent-chat .agent-chat__conv-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--zx-space-2);
+  min-inline-size: 0;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+}
+
+.agent-chat .agent-chat__conv-state {
+  display: flex;
+  overflow: hidden;
+  min-inline-size: 0;
+}
+
+.agent-chat .agent-chat__conv-time {
+  flex: none;
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------------ header -- */
+
+/* The run's state rides in the header only where the run column is not showing. */
+.agent-chat .agent-chat__pill {
+  display: none;
+  align-items: center;
+}
+
+.agent-chat[data-aside-collapsed] .agent-chat__pill:not([hidden]) {
+  display: inline-flex;
+}
+
+/* ------------------------------------------------------------------ thread -- */
+
+/* One column of reading width, centred in the pane. */
+.agent-chat .agent-chat__column {
+  inline-size: min(100%, var(--agent-chat-column));
+  margin-inline: auto;
+  padding: var(--zx-space-6) var(--zx-space-5);
+}
+
+/* --------------------------------------------------------------- composer -- */
+
+.agent-chat .agent-chat__dock {
+  flex: none;
+  padding: 0 var(--zx-space-5) var(--zx-space-3);
+}
+
+/* The composer keeps to the thread's reading width. */
+.agent-chat .agent-chat__composer {
+  inline-size: min(100%, calc(var(--agent-chat-column) - 2 * var(--zx-space-5)));
+  margin-inline: auto;
+}
+
+/* --------------------------------------------------------------------- run -- */
+
+/* Each block of the run is exactly as wide as the column, whatever its content's widest line. */
+.agent-chat .agent-chat__run > .panel-block {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* What the agent may touch: the system, then what it may do there. */
+.agent-chat .agent-chat__scopes {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-chat .agent-chat__scope {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--zx-space-2);
+  padding-block: 3px;
+  font-size: var(--zx-text-sm);
+  line-height: 1.4;
+}
+
+.agent-chat .agent-chat__scope > .zx-icon {
+  grid-row: span 2;
+  align-self: start;
+  margin-block-start: 2px;
+  color: var(--zx-color-text-subtle);
+}
+
+.agent-chat .agent-chat__scope-access {
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+}
+
+.agent-chat .agent-chat__scope[data-access="none"] .agent-chat__scope-label {
+  color: var(--zx-color-text-muted);
+}
+
+/* ------------------------------------------------------------------ narrow -- */
+
+/* Below 1180px the run is a drawer, so its state rides in the header. */
+@container shell (max-width: 1180px) {
+  .agent-chat .agent-chat__pill:not([hidden]) {
+    display: inline-flex;
+  }
+}
+
+@container shell (max-width: 640px) {
+  .agent-chat .agent-chat__column {
+    padding: var(--zx-space-5) var(--zx-space-4);
+  }
+
+  .agent-chat .agent-chat__dock {
+    padding-inline: var(--zx-space-3);
+  }
+}
+
+/* A short window — a phone held sideways — keeps its height for the thread. */
+@media (max-height: 480px) {
+  .agent-chat .agent-chat__dock {
+    padding-block-end: var(--zx-space-2);
+  }
+}

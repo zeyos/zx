@@ -1,0 +1,331 @@
+/* AI chat layout. Every selector is scoped under .chat. The conversation, its answers, steps and
+   sources, and the composer are the agent kit's components and draw themselves; this sheet places
+   them and styles only what the layout draws. */
+
+.chat {
+  --chat-column: 46rem;
+}
+
+/* ------------------------------------------------------------- navigation -- */
+
+/* Date groups are plain labels on the column's own tone: no band, no count. */
+.chat .chat__group-title {
+  margin: 0;
+  padding-block-start: var(--zx-space-4);
+  background: var(--zx-color-bg-chrome);
+}
+
+.chat .chat__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat .chat__entry {
+  position: relative;
+}
+
+/* A row's menu button sits where its time is, on the title line, and only on hover; the time
+   keeps its room, so the title never reflows. */
+.chat .chat__row-menu {
+  position: absolute;
+  inset-block-start: calc(var(--zx-space-2) - 3px);
+  inset-inline-end: var(--zx-space-3);
+  inline-size: var(--zx-space-6);
+  block-size: var(--zx-space-6);
+  opacity: 0;
+}
+
+.chat .chat__entry:hover .chat__row-menu {
+  opacity: 1;
+}
+
+.chat .chat__entry:hover .list-row__meta {
+  visibility: hidden;
+}
+
+.chat .chat__writing {
+  color: var(--zx-color-text);
+}
+
+/* A branch carries the branch glyph before its title. */
+.chat .chat__branch-glyph {
+  display: inline-flex;
+  margin-inline-end: var(--zx-space-1);
+  color: var(--zx-color-text-subtle);
+  vertical-align: -1px;
+}
+
+/* ------------------------------------------------------------------- main -- */
+
+/* No rule under the conversation's header: the fade at the top of the thread is the edge between
+   the header and the conversation. */
+.chat .chat__main > .shell__header {
+  border-block-end-color: transparent;
+}
+
+.chat .chat__title-block {
+  display: flex;
+  align-items: center;
+  gap: var(--zx-space-1);
+  min-inline-size: 0;
+}
+
+/* Rename is there when the title is pointed at or reached with the keyboard. */
+.chat .chat__title-block .zx-icon-btn {
+  opacity: 0;
+}
+
+.chat .chat__title-block:is(:hover, :focus-within) .zx-icon-btn {
+  opacity: 1;
+}
+
+.chat .chat__title-input {
+  flex: 0 1 24rem;
+  min-inline-size: 0;
+  font-weight: var(--zx-weight-semibold);
+}
+
+/* While the inspector is open, the button that opens it shows the neutral "current" fill. */
+.chat .chat__aside-toggle[aria-expanded="true"] {
+  background: var(--zx-color-bg-current);
+  color: var(--zx-color-text);
+}
+
+.chat .chat__main .shell__header-actions {
+  gap: var(--zx-space-1);
+}
+
+.chat .chat__stage {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+/* Text scrolling under the header, or down towards the composer, fades out instead of being cut
+   off. */
+.chat .chat__thread {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, currentColor var(--zx-space-5),
+    currentColor calc(100% - var(--zx-space-5)), transparent);
+  mask-image: linear-gradient(to bottom, transparent, currentColor var(--zx-space-5),
+    currentColor calc(100% - var(--zx-space-5)), transparent);
+}
+
+/* The conversation, or a new chat's welcome, in one centred column. */
+.chat .chat__column {
+  inline-size: min(100%, var(--chat-column));
+  margin-inline: auto;
+  padding: var(--zx-space-6) var(--zx-space-5) var(--zx-space-7);
+}
+
+/* A new chat. */
+.chat .chat__welcome {
+  display: grid;
+  justify-items: center;
+  gap: var(--zx-space-3);
+  padding-block: var(--zx-space-8) var(--zx-space-4);
+  text-align: center;
+}
+
+.chat .chat__welcome-title {
+  margin: var(--zx-space-2) 0 0;
+  font-size: var(--zx-text-2xl);
+  font-weight: 650;
+  letter-spacing: var(--zx-tracking-title);
+}
+
+.chat .chat__starters {
+  margin-block-start: var(--zx-space-5);
+}
+
+/* The composer sits under the conversation, as wide as its text. */
+.chat .chat__dock {
+  flex: 0 0 auto;
+  padding: 0 var(--zx-space-5) var(--zx-space-3);
+}
+
+.chat .chat__composer {
+  inline-size: min(100%, calc(var(--chat-column) - 2 * var(--zx-space-5)));
+  margin-inline: auto;
+}
+
+/* The composer's pickers: a glyph, what they choose, and a chevron, quiet as the composer draws
+   them. The text gives way before anything else in the bar does. */
+.chat .chat__picker {
+  gap: var(--zx-space-1);
+  max-inline-size: 12rem;
+  padding-inline: var(--zx-space-2);
+}
+
+.chat .chat__picker-text {
+  overflow: hidden;
+  min-inline-size: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat .chat__picker > .zx-icon {
+  flex: none;
+}
+
+/* In a narrow bar the pickers keep their glyph and chevron; the words are no longer drawn, and
+   stay their names. */
+@container zx-composer-bar (inline-size < 30rem) {
+  .chat .chat__picker-text {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* ------------------------------------------------------------------ aside -- */
+
+/* The inspector holds one view at a time: the assistant settings, or an artifact. */
+.chat .chat__view {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+/* An artifact is work, not chrome: it sits on the canvas, wider than the settings, so a line of
+   code fits. */
+.chat .chat__aside[data-view="artifact"] {
+  --shell-aside-width: clamp(20rem, 32cqi, 32rem);
+  --shell-backdrop: var(--zx-color-bg-surface);
+
+  background: var(--shell-backdrop);
+}
+
+.chat .chat__artifact-glyph {
+  display: inline-flex;
+}
+
+.chat .chat__versions {
+  flex-wrap: nowrap;
+  min-inline-size: 0;
+}
+
+.chat .chat__version-note {
+  overflow: hidden;
+  min-inline-size: 0;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat .chat__artifact-canvas {
+  padding: var(--zx-space-4) var(--zx-space-5);
+}
+
+.chat .chat__system {
+  inline-size: 100%;
+  padding-block: var(--zx-space-2);
+  font-size: var(--zx-text-sm);
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.chat .chat__aside .zx-slider__mark:first-child {
+  transform: none;
+}
+
+.chat .chat__aside .zx-slider__mark:last-child {
+  transform: translateX(-100%);
+}
+
+.chat .chat__help {
+  margin: 0;
+  font-size: var(--zx-text-xs);
+}
+
+.chat .chat__field {
+  display: grid;
+  gap: var(--zx-space-1);
+}
+
+.chat .chat__field-label {
+  font-size: var(--zx-text-sm);
+  font-weight: var(--zx-weight-medium);
+}
+
+.chat .chat__tool {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--zx-space-3);
+}
+
+.chat .chat__tool-icon {
+  display: inline-flex;
+  color: var(--zx-color-text-subtle);
+}
+
+.chat .chat__tool-copy {
+  display: grid;
+}
+
+.chat .chat__tool-name {
+  font-size: var(--zx-text-sm);
+  font-weight: var(--zx-weight-medium);
+}
+
+.chat .chat__tool-text {
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+}
+
+.chat .chat__block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--zx-space-2);
+}
+
+/* ----------------------------------------------------------------- narrow -- */
+
+/* The inspector opens as the shell's drawer below 1180px (see `setInspector()`), the history with
+   the navigation below 860px. As a drawer an artifact takes the room it needs. On a phone the
+   header keeps the title, the model, and its buttons: the answer's status keeps its spinner or tick
+   and leaves its words to screen readers. */
+@container shell (max-width: 1180px) {
+  .chat .chat__aside[data-view="artifact"] {
+    --shell-aside-width: 34rem;
+  }
+}
+
+@container shell (max-width: 640px) {
+  .chat .chat__artifact-canvas {
+    padding: var(--zx-space-3) var(--zx-space-4);
+  }
+
+  .chat .chat__main > .shell__header .zx-inline-loading__description {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .chat .chat__column {
+    padding-inline: var(--zx-space-4);
+  }
+
+  .chat .chat__dock {
+    padding-inline: var(--zx-space-3);
+  }
+}
+
+/* ----------------------------------------------------------------- motion -- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .chat .chat__row-menu,
+  .chat .chat__title-block .zx-icon-btn {
+    transition: opacity var(--zx-dur-fast) var(--zx-ease);
+  }
+}

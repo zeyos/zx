@@ -1,0 +1,99 @@
+.zx-activity-list {
+  display: grid;
+  gap: var(--zx-space-4);
+  min-inline-size: 0;
+  color: var(--zx-color-text);
+}
+
+.zx-activity-list__group {
+  display: grid;
+  gap: var(--zx-space-2);
+  min-inline-size: 0;
+}
+
+.zx-activity-list__group-heading {
+  margin: 0;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+  font-weight: var(--zx-weight-semibold);
+}
+
+.zx-activity-list__items {
+  display: grid;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zx-activity-list__items > .zx-activity-item:not(:last-child) {
+  border-block-end: 1px solid var(--zx-color-border-subtle);
+}
+
+.zx-activity-list__empty,
+.zx-activity-list__loading {
+  border: 1px dashed var(--zx-color-border);
+  border-radius: var(--zx-radius-lg);
+  background: var(--zx-color-bg-muted);
+  padding: var(--zx-space-5);
+  color: var(--zx-color-text-muted);
+  text-align: center;
+}
+
+.zx-activity-list__loading {
+  display: grid;
+  gap: var(--zx-space-4);
+}
+
+.zx-activity-list__skeletons {
+  display: grid;
+  gap: var(--zx-space-3);
+  text-align: start;
+}
+
+.zx-activity-list__skeleton {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--zx-space-3);
+  align-items: start;
+}
+
+.zx-activity-list__skeleton > .zx-skeleton-text {
+  padding-block-start: var(--zx-space-1);
+}
+
+/* ------------------------------------------------------------------ compact -- */
+
+/*
+ * `variant: 'compact'` — one line per entry at any width, for a summary card narrower than 30rem:
+ * who and what read as one sentence that wraps as text, the time keeps the trailing end of the
+ * first line instead of stacking under it, and metadata follows as a muted second line. These
+ * rules outrank the entry's own narrow-container layout, which would stack the header.
+ */
+.zx-activity-list[data-variant="compact"] .zx-activity-item__article {
+  gap: var(--zx-space-2);
+  padding-block: var(--zx-space-2);
+}
+
+.zx-activity-list[data-variant="compact"] .zx-activity-item__main {
+  gap: calc(var(--zx-space-1) / 2);
+}
+
+.zx-activity-list[data-variant="compact"] .zx-activity-item__header {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: var(--zx-space-2);
+}
+
+.zx-activity-list[data-variant="compact"] .zx-activity-item__heading {
+  display: block;
+  flex: 1 1 auto;
+}
+
+/* The state badge sits on the first line with the time, not centred against a wrapped sentence. */
+.zx-activity-list[data-variant="compact"] .zx-activity-item__state {
+  align-self: baseline;
+  margin-inline-start: 0;
+}

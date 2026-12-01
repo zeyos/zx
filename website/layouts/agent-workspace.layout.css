@@ -1,0 +1,926 @@
+/*
+ * Agent workspace. Every selector is scoped under .agents; `.agents__mark` also draws inside the
+ * command palette, which renders outside the layout's root. The agent components (the threads,
+ * the composers, the execution log, the run's figures, and the avatars' presence) draw
+ * themselves: this sheet places them and styles nothing inside them.
+ */
+
+/* ------------------------------------------------------------------ editor -- */
+
+/* The editor: a row of tabs between the navigation toggle and the panel toggles, the open view
+   beneath. The Tabbox lends its tab list and its panels to this grid. */
+.agents .agents__editor {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-block-size: 0;
+}
+
+.agents .agents__tabs {
+  display: contents;
+}
+
+.agents .agents__lead,
+.agents .agents__tab-actions,
+.agents .agents__tabs > .zx-tabbox__tablist {
+  grid-row: 1;
+  background: var(--zx-color-bg-chrome);
+  box-shadow: inset 0 -1px 0 var(--zx-color-border-subtle);
+}
+
+.agents .agents__lead {
+  display: flex;
+  grid-column: 1;
+  align-items: center;
+}
+
+.agents .agents__lead > .shell__nav-toggle {
+  margin-inline: var(--zx-space-2) var(--zx-space-1);
+}
+
+.agents .agents__tab-actions {
+  display: flex;
+  grid-column: 3;
+  align-items: center;
+  gap: var(--zx-space-1);
+  padding-inline: var(--zx-space-2);
+}
+
+.agents .agents__tab-actions .zx-icon-btn {
+  color: var(--zx-color-text-muted);
+}
+
+.agents .agents__tabs[data-variant="divided"] > .zx-tabbox__tablist {
+  grid-column: 2;
+  border-block-end: 0;
+}
+
+/* Editor tabs: flat blocks on the chrome, split by hairlines; the open one on the canvas it opens,
+   fused to it. */
+.agents .agents__tabs[data-variant="divided"] > .zx-tabbox__tablist > .zx-tabbox__tab {
+  block-size: var(--shell-header-height);
+  gap: var(--zx-space-2);
+  padding-inline: var(--zx-space-3);
+  border-inline-end: 1px solid var(--zx-color-border-subtle);
+  font-size: var(--zx-text-sm);
+}
+
+.agents .agents__tabs[data-variant="divided"] > .zx-tabbox__tablist > .zx-tabbox__tab[aria-selected="true"] {
+  background: var(--zx-color-bg-surface);
+}
+
+.agents .agents__tabs .zx-tabbox__icon {
+  color: var(--zx-color-text-subtle);
+}
+
+.agents .agents__tabs .zx-tabbox__title {
+  overflow: hidden;
+  max-inline-size: 15rem;
+  text-overflow: ellipsis;
+}
+
+.agents .agents__tabs[data-variant="divided"] > .zx-tabbox__panels {
+  container: agents-view / inline-size;
+  display: flex;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  flex-direction: column;
+  min-block-size: 0;
+  border: 0;
+  background: var(--zx-color-bg-surface);
+}
+
+.agents .agents__tabs[data-variant="divided"] > .zx-tabbox__panels > .zx-tabbox__panel {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow: auto;
+  padding: 0;
+  overscroll-behavior: contain;
+}
+
+/* One reading column per view. */
+.agents .agents__view {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 62rem;
+  margin-inline: auto;
+  padding: var(--zx-space-6) var(--zx-space-6) var(--zx-space-8);
+}
+
+.agents .agents__section {
+  margin-block-start: var(--zx-space-6);
+}
+
+.agents .agents__section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--zx-space-1) var(--zx-space-3);
+  margin-block-end: var(--zx-space-2);
+}
+
+.agents .agents__section-title {
+  margin: 0;
+  font-size: var(--zx-text-md);
+  font-weight: var(--zx-weight-semibold);
+}
+
+.agents .agents__section-meta {
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.agents .agents__strong {
+  color: var(--zx-color-text);
+  font-weight: var(--zx-weight-semibold);
+}
+
+.agents .agents__num {
+  font-variant-numeric: tabular-nums;
+}
+
+.agents .agents__none {
+  color: var(--zx-color-text-muted);
+}
+
+/* -------------------------------------------------------------- presence -- */
+
+/* Where a presence avatar sits; the avatar draws its own dot and moves itself. */
+.agents .agents__avatar {
+  display: inline-flex;
+  flex: none;
+}
+
+/* The word beside the avatar's dot: a presence is never told by the dot alone. */
+.agents .agents__state {
+  flex: none;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+  font-weight: var(--zx-weight-medium);
+  white-space: nowrap;
+}
+
+.agents .agents__state:is([data-presence="needs-you"], [data-presence="blocked"]) {
+  color: var(--zx-color-text);
+  font-weight: var(--zx-weight-semibold);
+}
+
+/* An agent's face at rest, where an animated avatar would be redrawn on every keystroke. */
+.agents__mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+}
+
+.agents__mark > .zx-agent-avatar { --zx-agent-avatar-size: var(--zx-space-5); }
+
+/* ------------------------------------------------------------- navigation -- */
+
+.agents .agents__count {
+  color: var(--zx-color-text-muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.agents .agents__roster {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agents .agents__agent {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "avatar name state"
+    "avatar role role";
+  align-items: center;
+  gap: 0 var(--zx-space-2);
+  padding-block: 6px;
+}
+
+.agents .agents__agent > .agents__avatar {
+  grid-area: avatar;
+}
+
+.agents .agents__agent-name {
+  overflow: hidden;
+  grid-area: name;
+  font-weight: var(--zx-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agents .agents__agent > .agents__state {
+  grid-area: state;
+}
+
+.agents .agents__agent-role {
+  overflow: hidden;
+  grid-area: role;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agents .agents__agent[aria-current="true"] .agents__agent-name {
+  font-weight: var(--zx-weight-semibold);
+}
+
+/* -------------------------------------------------------------- inspector -- */
+
+.agents .agents__group-title {
+  margin: 0;
+}
+
+.agents .agents__members {
+  margin: 0;
+  padding: 0 var(--zx-space-2) var(--zx-space-2);
+  list-style: none;
+}
+
+.agents .agents__member {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--zx-space-3);
+  padding: var(--zx-space-2) var(--zx-space-3);
+}
+
+.agents .agents__member-main {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.agents .agents__member-top {
+  display: flex;
+  align-items: center;
+  gap: var(--zx-space-2);
+  min-inline-size: 0;
+}
+
+.agents .agents__member-name {
+  overflow: hidden;
+  min-block-size: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--zx-radius-sm);
+  background: none;
+  color: var(--zx-color-text);
+  font: inherit;
+  font-weight: var(--zx-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.agents .agents__member-name:hover {
+  background: none;
+  text-decoration: underline;
+}
+
+.agents .agents__member-name:focus-visible {
+  outline-color: transparent;
+  box-shadow: var(--zx-focus-ring);
+}
+
+.agents .agents__member-time {
+  margin-inline-start: auto;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+}
+
+.agents .agents__member-doing {
+  margin: 0;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+  line-height: 1.4;
+}
+
+.agents .agents__member .zx-btn {
+  justify-self: start;
+  margin-block-start: var(--zx-space-2);
+}
+
+/* ------------------------------------------------------------------ Home -- */
+
+.agents .agents__home-head {
+  display: grid;
+  gap: var(--zx-space-1);
+  margin-block-end: var(--zx-space-5);
+}
+
+.agents .agents__summary {
+  margin: 0;
+  color: var(--zx-color-text-muted);
+}
+
+/* Where the request will go, under the composer, as it is written. */
+.agents .agents__route {
+  display: flex;
+  align-items: center;
+  gap: var(--zx-space-2);
+  min-inline-size: 0;
+  margin: var(--zx-space-2) 0 0;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+}
+
+.agents .agents__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--zx-space-2);
+  margin-block-start: var(--zx-space-3);
+}
+
+.agents .agents__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zx-space-2);
+  min-block-size: 30px;
+  padding: 0 var(--zx-space-3);
+  border: 1px solid var(--zx-color-border-subtle);
+  border-radius: var(--zx-radius-md);
+  background: var(--zx-color-bg-surface);
+  color: var(--zx-color-text-muted);
+  font: inherit;
+  font-size: var(--zx-text-sm);
+  text-align: start;
+  cursor: pointer;
+}
+
+.agents .agents__chip:hover {
+  border-color: var(--zx-color-border);
+  background: var(--zx-color-bg-hover);
+  color: var(--zx-color-text);
+}
+
+.agents .agents__chip:focus-visible {
+  outline-color: transparent;
+  box-shadow: var(--zx-focus-ring);
+}
+
+.agents .agents__chip .zx-icon {
+  color: var(--zx-color-text-subtle);
+}
+
+/* The task table. */
+.agents .agents__task-cell {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.agents .agents__task-link {
+  overflow: hidden;
+  min-block-size: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--zx-radius-sm);
+  background: none;
+  color: var(--zx-color-text);
+  font: inherit;
+  font-weight: var(--zx-weight-medium);
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.agents .agents__task-link:hover {
+  background: none;
+  text-decoration: underline;
+}
+
+.agents .agents__task-link:focus-visible {
+  outline-color: transparent;
+  box-shadow: var(--zx-focus-ring);
+}
+
+.agents .agents__task-project {
+  overflow: hidden;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agents .agents__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.agents .agents__steps {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zx-space-2);
+  white-space: nowrap;
+}
+
+.agents .agents__steps-bar {
+  overflow: hidden;
+  inline-size: 40px;
+  block-size: 4px;
+  border-radius: var(--zx-radius-full);
+  background: var(--zx-color-bg-muted);
+}
+
+.agents .agents__steps-fill {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--zx-color-accent);
+}
+
+.agents .agents__activity {
+  display: grid;
+  gap: var(--zx-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agents .agents__activity-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--zx-space-3);
+  padding-block: var(--zx-space-1);
+}
+
+.agents .agents__activity-text {
+  margin: 0;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+}
+
+.agents .agents__activity-actor {
+  color: var(--zx-color-text);
+  font-weight: var(--zx-weight-medium);
+}
+
+.agents .agents__activity-time {
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------------ task -- */
+
+.agents .agents__task-head {
+  display: grid;
+  gap: var(--zx-space-2);
+  padding-block-end: var(--zx-space-5);
+  border-block-end: 1px solid var(--zx-color-border-subtle);
+}
+
+.agents .agents__eyebrow {
+  margin: 0;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+}
+
+.agents .agents__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--zx-space-2) var(--zx-space-3);
+}
+
+.agents .agents__title-row > .agents__status {
+  padding: 2px var(--zx-space-2);
+  border-radius: var(--zx-radius-sm);
+  background: var(--zx-color-bg-muted);
+  font-size: var(--zx-text-sm);
+  font-weight: var(--zx-weight-medium);
+}
+
+.agents .agents__orchestrator {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--zx-space-2);
+  margin: 0;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+}
+
+.agents .agents__progress {
+  display: flex;
+  align-items: center;
+  gap: var(--zx-space-3);
+  margin-block-start: var(--zx-space-1);
+}
+
+.agents .agents__progress > .zx-progress-bar {
+  flex: 1 1 auto;
+}
+
+.agents .agents__progress-text {
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.agents .agents__task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--zx-space-2);
+  margin-block-start: var(--zx-space-1);
+}
+
+/* The plan: a checklist — state, step, owner, time. */
+.agents .agents__plan {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agents .agents__step {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 9rem 5rem;
+  align-items: center;
+  gap: var(--zx-space-1) var(--zx-space-3);
+  min-block-size: 40px;
+  padding: var(--zx-space-2);
+  border-radius: var(--zx-radius-md);
+}
+
+.agents .agents__step:is([data-status="waiting"], [data-status="blocked"]) {
+  align-items: start;
+  background: var(--zx-color-bg-current);
+}
+
+.agents .agents__step-glyph {
+  display: inline-grid;
+  place-items: center;
+}
+
+.agents .agents__step-text {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.agents .agents__step[data-status="done"] .agents__step-text {
+  color: var(--zx-color-text-muted);
+}
+
+.agents .agents__step-note {
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+}
+
+.agents .agents__step-text > .zx-btn {
+  margin-block-start: var(--zx-space-2);
+}
+
+.agents .agents__step-owner {
+  min-inline-size: 0;
+  font-size: var(--zx-text-sm);
+}
+
+.agents .agents__step-time {
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+  text-align: end;
+}
+
+/* ------------------------------------------------------------------ chat -- */
+
+.agents .agents__chat {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100%;
+  max-inline-size: 48rem;
+  padding-block-end: 0;
+}
+
+.agents .agents__chat-head {
+  display: flex;
+  align-items: center;
+  gap: var(--zx-space-3);
+  padding-block-end: var(--zx-space-4);
+  border-block-end: 1px solid var(--zx-color-border-subtle);
+}
+
+.agents .agents__chat-who {
+  min-inline-size: 0;
+}
+
+.agents .agents__chat-name {
+  margin: 0;
+  font-size: var(--zx-text-lg);
+  font-weight: var(--zx-weight-semibold);
+}
+
+.agents .agents__chat-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--zx-space-2);
+  margin: 2px 0 0;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+}
+
+/* The conversation fills the view; the composer stays at its foot while the thread scrolls. */
+.agents .agents__thread {
+  flex: 1 1 auto;
+  padding-block: var(--zx-space-5);
+}
+
+.agents .agents__chat-dock {
+  position: sticky;
+  inset-block-end: 0;
+  padding-block: var(--zx-space-2) var(--zx-space-5);
+  background: var(--zx-color-bg-surface);
+}
+
+/* ------------------------------------------------------------------ file -- */
+
+.agents .agents__file-head {
+  display: flex;
+  align-items: center;
+  gap: var(--zx-space-3);
+  margin-block-end: var(--zx-space-5);
+  padding-block-end: var(--zx-space-4);
+  border-block-end: 1px solid var(--zx-color-border-subtle);
+}
+
+.agents .agents__file-who {
+  min-inline-size: 0;
+}
+
+.agents .agents__file-name {
+  margin: 0;
+  font-size: var(--zx-text-lg);
+  font-weight: var(--zx-weight-semibold);
+}
+
+.agents .agents__file-meta {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+}
+
+.agents .agents__doc {
+  max-inline-size: 44rem;
+  line-height: 1.6;
+}
+
+.agents .agents__doc-title {
+  margin: 0 0 var(--zx-space-3);
+  font-size: var(--zx-text-2xl);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.agents .agents__doc-heading {
+  margin: var(--zx-space-5) 0 var(--zx-space-2);
+  font-size: var(--zx-text-md);
+  font-weight: var(--zx-weight-semibold);
+}
+
+.agents .agents__doc-para {
+  margin: 0 0 var(--zx-space-3);
+}
+
+.agents .agents__doc-list {
+  margin: 0 0 var(--zx-space-3);
+  padding-inline-start: 1.25rem;
+}
+
+.agents .agents__doc-code,
+.agents .agents__code {
+  margin: 0 0 var(--zx-space-3);
+  padding: var(--zx-space-3);
+  border-radius: var(--zx-radius-md);
+  background: var(--zx-color-bg-chrome);
+  font-family: var(--zx-font-mono);
+  font-size: var(--zx-text-xs);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Source, numbered: the numbers come from a counter, so a copy never takes them along. */
+.agents .agents__code {
+  padding-inline-start: 0;
+  counter-reset: line;
+}
+
+.agents .agents__line {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  counter-increment: line;
+}
+
+.agents .agents__line::before {
+  padding-inline-end: var(--zx-space-4);
+  color: var(--zx-color-text-muted);
+  content: counter(line);
+  text-align: end;
+  user-select: none;
+}
+
+/* ---------------------------------------------------------- bottom panel -- */
+
+.agents .agents__panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.agents .agents__panel-tabs {
+  display: contents;
+}
+
+.agents .agents__panel-tabs[data-variant="line"] > .zx-tabbox__tablist {
+  grid-column: 1;
+  grid-row: 1;
+  padding-inline: var(--zx-space-2);
+  border-block-end: 0;
+}
+
+.agents .agents__panel-tabs[data-variant="line"] > .zx-tabbox__tablist > .zx-tabbox__tab {
+  block-size: calc(var(--zx-control-height) + 4px);
+  padding-inline: var(--zx-space-3);
+  font-size: var(--zx-text-sm);
+}
+
+.agents .agents__panel-actions {
+  display: flex;
+  grid-column: 2;
+  grid-row: 1;
+  align-items: center;
+  padding-inline: var(--zx-space-2);
+}
+
+.agents .agents__panel-actions .zx-icon-btn {
+  color: var(--zx-color-text-muted);
+}
+
+.agents .agents__panel-tabs > .zx-tabbox__panels {
+  display: flex;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+.agents .agents__panel-tabs > .zx-tabbox__panels > .zx-tabbox__panel {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow: auto;
+  padding: var(--zx-space-2) var(--zx-space-4) var(--zx-space-3);
+  overscroll-behavior: contain;
+}
+
+.agents .agents__terminal {
+  margin: 0;
+  font-family: var(--zx-font-mono);
+  font-size: var(--zx-text-xs);
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.agents .agents__term-line {
+  display: block;
+  color: var(--zx-color-text-muted);
+}
+
+.agents .agents__term-line[data-kind="command"] {
+  color: var(--zx-color-text);
+}
+
+.agents .agents__term-prompt {
+  color: var(--zx-color-text-muted);
+}
+
+.agents .agents__output,
+.agents .agents__problems {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agents .agents__output-line {
+  display: grid;
+  grid-template-columns: 4.5rem 4.5rem minmax(0, 1fr);
+  gap: var(--zx-space-3);
+  font-family: var(--zx-font-mono);
+  font-size: var(--zx-text-xs);
+  line-height: 1.65;
+}
+
+.agents .agents__output-time,
+.agents .agents__output-actor {
+  color: var(--zx-color-text-muted);
+}
+
+.agents .agents__output-text {
+  overflow-wrap: anywhere;
+}
+
+.agents .agents__problem {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--zx-space-2);
+  min-block-size: 28px;
+  font-size: var(--zx-text-sm);
+}
+
+.agents .agents__problem[data-severity="warning"] > .zx-icon {
+  color: var(--zx-color-warning);
+}
+
+.agents .agents__problem[data-severity="info"] > .zx-icon {
+  color: var(--zx-color-info);
+}
+
+.agents .agents__problem-where {
+  min-block-size: 24px;
+  color: var(--zx-color-text-muted);
+  font-family: var(--zx-font-mono);
+  font-size: var(--zx-text-xs);
+}
+
+.agents .agents__problem-where.link-button {
+  color: var(--zx-color-accent);
+}
+
+/* ------------------------------------------------------------ status bar -- */
+
+.agents .agents__motion-glyph {
+  display: inline-grid;
+  place-items: center;
+  color: var(--zx-color-text-subtle);
+}
+
+/* ------------------------------------------------------------ narrow -- */
+
+/* Narrower views: less padding, and the plan's rows fold onto two lines. */
+@container agents-view (max-width: 720px) {
+  .agents .agents__view {
+    padding: var(--zx-space-4) var(--zx-space-4) var(--zx-space-6);
+  }
+
+  .agents .agents__chat {
+    padding-block-end: 0;
+  }
+
+  .agents .agents__step {
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "glyph text text"
+      ". owner time";
+    align-items: start;
+  }
+
+  .agents .agents__step-glyph { grid-area: glyph; }
+  .agents .agents__step-text { grid-area: text; }
+  .agents .agents__step-owner { grid-area: owner; }
+  .agents .agents__step-time { grid-area: time; }
+
+  .agents .agents__activity-item {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .agents .agents__activity-time {
+    grid-column: 2;
+  }
+}
+
+/* On a phone the bottom panel opens over the whole pane, and closes back to the work. */
+@container shell (max-width: 640px) {
+  .agents .agents__main:has(> .agents__panel:not([hidden])) > .agents__editor {
+    display: none;
+  }
+
+  .agents .agents__main > .agents__panel {
+    flex: 1 1 auto;
+  }
+
+  .agents .agents__tabs .zx-tabbox__title {
+    max-inline-size: 9rem;
+  }
+
+  .agents .agents__tab-actions {
+    padding-inline: var(--zx-space-1);
+  }
+}

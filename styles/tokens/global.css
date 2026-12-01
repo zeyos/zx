@@ -1,0 +1,211 @@
+/*
+ * Tier-1 palette and primitives.
+ *
+ * The neutral ramp uses Zinc-like values; the accent ramp uses an emerald progression anchored at
+ * 400 to the ZeyOS brand green #21cc75. Inter, one spacing unit, and small proportional radii
+ * support dense business interfaces without coupling the token contract to another UI toolkit.
+ *
+ * Only tier-2 semantic tokens (tokens/semantic.css, tokens/dark.css) may reference these.
+ * Component CSS must never use them directly — tests/lint-tokens.js enforces that.
+ */
+:root {
+  /* Neutrals */
+  --zx-gray-0: #ffffff;
+  --zx-gray-50: #fafafa;
+  --zx-gray-100: #f4f4f5;
+  --zx-gray-150: #ececee;
+  --zx-gray-200: #e4e4e7;
+  --zx-gray-300: #d4d4d8;
+  --zx-gray-400: #9f9fa9;
+  --zx-gray-500: #71717b;
+  --zx-gray-600: #52525c;
+  --zx-gray-700: #3f3f47;
+  --zx-gray-800: #27272a;
+  --zx-gray-900: #18181b;
+  --zx-gray-950: #09090b;
+
+  /* Brand — an emerald ramp with the ZeyOS brand green at 400. The accent, never a status. */
+  --zx-emerald-300: #5ee9b5;
+  --zx-emerald-400: #21cc75;
+  --zx-emerald-500: #009966;
+  --zx-emerald-600: #007a55;
+  --zx-emerald-700: #006045;
+
+  /*
+   * Accent ramp — the indirection the semantic tier reads. It defaults to the Emerald ramp
+   * above, which is what makes a theme preset five declarations rather than a second copy of
+   * every semantic mapping: `tokens/themes.css` repoints these, and light, dark, and auto all
+   * follow because each of them picks its own stop off the ramp.
+   */
+  --zx-accent-300: var(--zx-emerald-300);
+  --zx-accent-400: var(--zx-emerald-400);
+  --zx-accent-500: var(--zx-emerald-500);
+  --zx-accent-600: var(--zx-emerald-600);
+  --zx-accent-700: var(--zx-emerald-700);
+
+  /*
+   * Status. Green is a yellow-green (OKLCH hue 130) so that "succeeded" never reads as the
+   * brand: the default accent sits at hue 155–165, and the two are told apart at a glance.
+   */
+  --zx-green-300: #b3e87a;
+  --zx-green-400: #90cd40;
+  --zx-green-500: #6ba211;
+  --zx-green-600: #4d7800;
+  --zx-green-700: #3d5e06;
+  --zx-red-400: #ff6467;
+  --zx-red-500: #e7000b;
+  --zx-red-600: #c10007;
+  --zx-amber-400: #ffb900;
+  --zx-amber-500: #fe9a00;
+  --zx-amber-600: #bb4d00;
+  --zx-blue-400: #51a2ff;
+  --zx-blue-500: #2b7fff;
+  --zx-blue-600: #155dfc;
+
+  /*
+   * Tone ramps — the categorical palette behind tags, chips, icon tiles, avatars, and chart
+   * series. It is deliberately neither the accent nor the status set: nine hues built on one
+   * recipe in OKLCH (300 at L 0.86, 500 at L 0.60, 700 at L 0.46, moderate chroma), so every
+   * tone carries the same visual weight and none of them shouts. The semantic tier mixes 500 into
+   * the surface for a tone's fill and takes 700 (light) or 300 (dark) for its ink.
+   */
+  --zx-tone-blue-300: #b3d4ff;
+  --zx-tone-blue-500: #3a81d7;
+  --zx-tone-blue-700: #1d589d;
+  --zx-tone-teal-300: #a8ddda;
+  --zx-tone-teal-500: #009390;
+  --zx-tone-teal-700: #006663;
+  --zx-tone-green-300: #b5deb5;
+  --zx-tone-green-500: #419547;
+  --zx-tone-green-700: #226929;
+  --zx-tone-amber-300: #eacc9b;
+  --zx-tone-amber-500: #a77600;
+  --zx-tone-amber-700: #745100;
+  --zx-tone-orange-300: #fbc3a7;
+  --zx-tone-orange-500: #c55f1d;
+  --zx-tone-orange-700: #8e3c00;
+  --zx-tone-red-300: #ffbfb8;
+  --zx-tone-red-500: #ca5551;
+  --zx-tone-red-700: #923432;
+  --zx-tone-pink-300: #f6bfd7;
+  --zx-tone-pink-500: #bc598c;
+  --zx-tone-pink-700: #873761;
+  --zx-tone-violet-300: #d4c8fe;
+  --zx-tone-violet-500: #886acf;
+  --zx-tone-violet-700: #5e4697;
+  --zx-tone-slate-300: #cad2dd;
+  --zx-tone-slate-500: #728295;
+  --zx-tone-slate-700: #4d5969;
+
+  /*
+   * Spacing — one unit, eight steps. Every step is a multiple of `--zx-space-unit`, so an
+   * application tightens or loosens its whole rhythm with one declaration rather than eight.
+   * At the default unit the steps are 4 / 8 / 12 / 16 / 20 / 24 / 32 / 40px.
+   */
+  --zx-space-unit: 4px;
+  --zx-space-1: calc(var(--zx-space-unit) * 1);
+  --zx-space-2: calc(var(--zx-space-unit) * 2);
+  --zx-space-3: calc(var(--zx-space-unit) * 3);
+  --zx-space-4: calc(var(--zx-space-unit) * 4);
+  --zx-space-5: calc(var(--zx-space-unit) * 5);
+  --zx-space-6: calc(var(--zx-space-unit) * 6);
+  --zx-space-7: calc(var(--zx-space-unit) * 8);
+  --zx-space-8: calc(var(--zx-space-unit) * 10);
+
+  /*
+   * Radius — one base, proportional steps, so a theme that scales `--zx-radius` keeps the
+   * relationship between a menu item, a control, and the panel around them. At the default base
+   * the steps are 2 / 3 / 4 / 6px. `-full` is for shapes whose roundness is the meaning: badges,
+   * avatars, toggles, progress tracks.
+   */
+  --zx-radius: 4px;
+  --zx-radius-sm: calc(var(--zx-radius) * .5);
+  --zx-radius-md: calc(var(--zx-radius) * .75);
+  --zx-radius-lg: var(--zx-radius);
+  --zx-radius-xl: calc(var(--zx-radius) * 1.5);
+  --zx-radius-full: 999px;
+  /*
+   * A panel that holds rounded items — a menu, a listbox, a launcher — is concentric with them:
+   * its corner is the item's corner plus the inset between them (4px of padding and the 1px
+   * border), capped at the base so a small-cornered theme stays small. 6px at the default base,
+   * square when the base is 0, exactly concentric from a 10px base up.
+   */
+  --zx-radius-panel: calc(var(--zx-radius-sm) + min(var(--zx-radius), var(--zx-space-1) + 1px));
+
+  --zx-font-sans: Inter, "Inter Variable", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --zx-font-mono: "Geist Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco,
+    Consolas, monospace;
+  /*
+   * Type scale — one base, derived steps, so a theme that changes the base keeps the hierarchy:
+   * the small steps sit a fixed 1–2px under it and the large ones in proportion above it. At the
+   * default base the steps are 12 / 13 / 14 / 16 / 18 / 24 / 30px. An application that sets
+   * `--zx-text-md` directly still moves the control size alone, as before.
+   */
+  --zx-text-base: 14px;
+  --zx-text-xs: calc(var(--zx-text-base) - 2px);
+  --zx-text-sm: calc(var(--zx-text-base) - 1px);
+  --zx-text-md: var(--zx-text-base);
+  --zx-text-lg: calc(var(--zx-text-base) * 8 / 7);
+  --zx-text-xl: calc(var(--zx-text-base) * 9 / 7);
+  --zx-text-2xl: calc(var(--zx-text-base) * 12 / 7);
+  --zx-text-3xl: calc(var(--zx-text-base) * 15 / 7);
+
+  /*
+   * Weight and tracking. Interface text sits at the mid weights — medium for labels and rows,
+   * semibold for headings and the current item; `title` is for page titles and figures only. UI
+   * text runs slightly tight (the root sets it), titles a little tighter.
+   */
+  --zx-weight-medium: 500;
+  --zx-weight-semibold: 600;
+  --zx-weight-title: 650;
+  --zx-tracking-tight: -0.01em;
+  --zx-tracking-title: -0.015em;
+
+  --zx-shadow-1: 0 1px 2px 0 rgb(9 9 11 / 5%);
+  --zx-shadow-2: 0 1px 3px 0 rgb(9 9 11 / 10%), 0 1px 2px -1px rgb(9 9 11 / 10%);
+  --zx-shadow-3: 0 10px 15px -3px rgb(9 9 11 / 10%), 0 4px 6px -4px rgb(9 9 11 / 10%);
+
+  /*
+   * Motion. Three durations: `fast` for colour, state and every fade; `base` for a small surface
+   * entering (a menu, a toast); `slow` for a large one (a dialog, a sheet) and layout motion. An
+   * exit is one step shorter than its entrance. Four curves: `--zx-ease` for state changes, fades
+   * and exits; `--zx-ease-enter` for anything entering or moving — the same body with a gentle
+   * first frame; `--zx-ease-spring` for things that pop in — a small overshoot, never a bounce —
+   * and `--zx-ease-drawer` for panels that slide: a decisive ease-out that arrives, not drifts.
+   * `--zx-press-scale` is how far a compact control shrinks while held; 1 turns the press off.
+   */
+  --zx-dur-fast: 120ms;
+  --zx-dur-base: 180ms;
+  --zx-dur-slow: 280ms;
+  --zx-ease: cubic-bezier(.2, .6, .3, 1);
+  --zx-ease-enter: cubic-bezier(.2, 0, 0, 1);
+  --zx-ease-spring: cubic-bezier(.34, 1.32, .64, 1);
+  --zx-ease-drawer: cubic-bezier(.32, .72, 0, 1);
+  --zx-press-scale: .97;
+}
+
+/*
+ * Motion as a setting. `data-zx-motion="reduced"` on any element — usually `<html>`, from an
+ * application's own preference — stops movement inside it: every duration becomes 0ms here, and
+ * `base.css` stops the CSS animations and transitions that do not read a token. The operating
+ * system's reduced-motion preference does the same for the whole page. There is deliberately no
+ * value that turns motion back on: a person who asked their system for less motion gets less,
+ * whatever an application or a region says. `src/core/motion.js` answers the same question for
+ * script (`prefersReducedMotion`, `watchMotion`).
+ */
+[data-zx-motion="reduced"] {
+  --zx-dur-fast: 0ms;
+  --zx-dur-base: 0ms;
+  --zx-dur-slow: 0ms;
+  --zx-press-scale: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --zx-dur-fast: 0ms;
+    --zx-dur-base: 0ms;
+    --zx-dur-slow: 0ms;
+    --zx-press-scale: 1;
+  }
+}

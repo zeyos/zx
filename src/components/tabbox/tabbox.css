@@ -1,0 +1,351 @@
+/*
+ * Four tab appearances, all square-cornered by default:
+ *
+ *   divided    (default) flat blocks on a muted track, split by hairline dividers, the active
+ *              block lifted onto the panel surface it opens — the workhorse for a record page or
+ *              a panel that owns its content box.
+ *   bracket    folder tabs that outline and fuse into the panel below, the active tab bridging
+ *              the seam — for document-like views where the tabs belong to the sheet.
+ *   segmented  a compact framed group, the active tab on the neutral current fill — for switching
+ *              a view inside a toolbar or card header, where the row reads as one control rather
+ *              than as navigation.
+ *   line       a full-width rule with the active tab underlined in the text colour — for page- and
+ *              section-level navigation, where the row spans the content it switches.
+ *
+ * The active tab is where you are, not something you picked, so no variant marks it with the
+ * accent: it takes the text colour and a heavier label, and its own variant's neutral ground.
+ *
+ * `divided` and `bracket` draw the panel box themselves; `line` and `segmented` leave the panel
+ * bare so the surrounding layout supplies the chrome.
+ */
+
+.zx-tabbox {
+  /* Corner rounding for the boxed variants. 0 keeps every corner square; set it to
+     `var(--zx-radius-lg)` on the root for the rounded pill group Zx shipped previously. */
+  --zx-tabbox-radius: 0px;
+  min-inline-size: 0;
+}
+
+.zx-tabbox__tablist {
+  display: flex;
+  align-items: stretch;
+  /* Horizontal-only scroll for overflowing tab rows. Setting overflow-x alone would
+     compute overflow-y to auto and reveal a phantom vertical scrollbar, so pin it. */
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  scrollbar-gutter: auto;
+}
+
+.zx-tabbox__tablist::-webkit-scrollbar {
+  display: none;
+}
+
+.zx-tabbox__tab {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--zx-space-2);
+  /* `styles/base.css` gives every bare button the control height as a minimum and the control
+     radius as its corners. Both have to be cleared here: the tab sets its own height per variant —
+     and segmented asks for 100% of a track shorter than that — while the corners belong to
+     `--zx-tabbox-radius`, which is square by default. Left in place, `divided` and `line` would
+     keep a rounded fill inside a squared row. The variants that want corners set them below. */
+  min-block-size: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--zx-color-text-muted);
+  font: inherit;
+  font-size: var(--zx-control-font-size);
+  font-weight: var(--zx-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.zx-tabbox__tab:hover:not([aria-disabled="true"]) {
+  color: var(--zx-color-text);
+}
+
+.zx-tabbox__tab[aria-selected="true"] {
+  color: var(--zx-color-text);
+  font-weight: var(--zx-weight-semibold);
+}
+
+.zx-tabbox__tab[aria-disabled="true"] {
+  color: var(--zx-color-text-placeholder);
+  cursor: not-allowed;
+}
+
+.zx-tabbox__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+}
+
+/* ------------------------------------------------------------- divided variant -- */
+
+.zx-tabbox[data-variant="divided"] .zx-tabbox__tablist {
+  border-block-end: 1px solid var(--zx-color-border);
+  background: var(--zx-color-bg-muted);
+}
+
+.zx-tabbox[data-variant="divided"] .zx-tabbox__tab {
+  block-size: calc(var(--zx-control-height) + 8px);
+  border-inline-end: 1px solid var(--zx-color-border);
+  padding-inline: var(--zx-space-4);
+}
+
+.zx-tabbox[data-variant="divided"] .zx-tabbox__tab:last-child {
+  border-inline-end: 0;
+}
+
+.zx-tabbox[data-variant="divided"] .zx-tabbox__tab:hover:not([aria-disabled="true"]):not([aria-selected="true"]) {
+  background: var(--zx-color-bg-hover);
+}
+
+/* The active block is lifted onto the panel surface it opens; nothing is docked to its edge. */
+.zx-tabbox[data-variant="divided"] .zx-tabbox__tab[aria-selected="true"] {
+  background: var(--zx-color-bg-surface);
+}
+
+.zx-tabbox[data-variant="divided"] .zx-tabbox__tab:focus-visible {
+  z-index: 1;
+  outline-color: transparent;
+  outline-offset: -2px;
+  box-shadow: inset var(--zx-focus-ring);
+}
+
+/* ------------------------------------------------------------- bracket variant -- */
+
+.zx-tabbox[data-variant="bracket"] .zx-tabbox__tablist {
+  border-block-end: 1px solid var(--zx-color-border);
+  padding-inline-start: var(--zx-space-2);
+}
+
+.zx-tabbox[data-variant="bracket"] .zx-tabbox__tab {
+  block-size: calc(var(--zx-control-height) + 8px);
+  /* Pulled down over the tablist rule so the active tab's own fill erases the seam below it. */
+  margin-block-end: -1px;
+  border: 1px solid transparent;
+  border-block-end: 0;
+  border-start-start-radius: var(--zx-tabbox-radius);
+  border-start-end-radius: var(--zx-tabbox-radius);
+  padding-inline: var(--zx-space-4);
+}
+
+.zx-tabbox[data-variant="bracket"] .zx-tabbox__tab:hover:not([aria-disabled="true"]):not([aria-selected="true"]) {
+  background: var(--zx-color-bg-hover);
+}
+
+.zx-tabbox[data-variant="bracket"] .zx-tabbox__tab[aria-selected="true"] {
+  border-color: var(--zx-color-border);
+  background: var(--zx-color-bg-surface);
+}
+
+.zx-tabbox[data-variant="bracket"] .zx-tabbox__tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: -1px;
+  inset-block-end: -1px;
+  block-size: 1px;
+  background: var(--zx-color-bg-surface);
+}
+
+.zx-tabbox[data-variant="bracket"] .zx-tabbox__tab:focus-visible {
+  z-index: 1;
+  outline-color: transparent;
+  outline-offset: -2px;
+  box-shadow: inset var(--zx-focus-ring);
+}
+
+/* ----------------------------------------------------------------- line variant -- */
+
+.zx-tabbox[data-variant="line"] .zx-tabbox__tablist {
+  border-block-end: 1px solid var(--zx-color-border);
+}
+
+.zx-tabbox[data-variant="line"] .zx-tabbox__tab {
+  block-size: calc(var(--zx-control-height) + 8px);
+  border-block-end: 2px solid transparent;
+  padding-inline: var(--zx-space-4);
+}
+
+.zx-tabbox[data-variant="line"] .zx-tabbox__tab:hover:not([aria-disabled="true"]) {
+  border-block-end-color: var(--zx-color-border-strong);
+}
+
+/* The underline is the text colour, not the accent: a tab row is navigation, and the screen's
+   one solid accent belongs to its primary action. */
+.zx-tabbox[data-variant="line"] .zx-tabbox__tab[aria-selected="true"] {
+  border-block-end-color: var(--zx-color-text);
+}
+
+.zx-tabbox[data-variant="line"] .zx-tabbox__tab:focus-visible {
+  z-index: 1;
+  outline-color: transparent;
+  outline-offset: -2px;
+  box-shadow: inset var(--zx-focus-ring);
+}
+
+/* ------------------------------------------------------------- segmented variant -- */
+
+/* One framed control: a hairline round the group, the segments flat inside it, and the active one
+   on the neutral current fill — the same recipe as the view switch in ListToolbar and Calendar. */
+.zx-tabbox[data-variant="segmented"] .zx-tabbox__tablist {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  align-items: center;
+  gap: 2px;
+  block-size: var(--zx-control-height);
+  border: 1px solid var(--zx-color-border-control);
+  border-radius: var(--zx-tabbox-radius);
+  padding: 2px;
+}
+
+.zx-tabbox[data-variant="segmented"] .zx-tabbox__tab {
+  block-size: 100%;
+  /* Concentric with the frame: its corner less the 1px border and the 2px padding between them. */
+  border-radius: max(0px, calc(var(--zx-tabbox-radius) - 3px));
+  padding-inline: var(--zx-space-3);
+  font-size: var(--zx-text-sm);
+}
+
+.zx-tabbox[data-variant="segmented"] .zx-tabbox__tab:hover:not([aria-disabled="true"]):not([aria-selected="true"]) {
+  background: var(--zx-color-bg-hover);
+}
+
+.zx-tabbox[data-variant="segmented"] .zx-tabbox__tab[aria-selected="true"] {
+  background: var(--zx-color-bg-current);
+}
+
+.zx-tabbox[data-variant="segmented"] .zx-tabbox__tab:focus-visible {
+  z-index: 1;
+  outline-color: transparent;
+  box-shadow: var(--zx-focus-ring);
+}
+
+/* ------------------------------------------------------------- sliding selection -- */
+
+/*
+ * `line` and `segmented` draw their selection once, on the tab list, and slide it when the
+ * selection changes. The component writes where the selected tab starts and how wide it is, from
+ * layout offsets, and marks the list `data-indicator`: `still` to land, `slide` to move. The
+ * selected tab then stops drawing its own underline or fill. The list is the containing block, so
+ * the indicator scrolls with the tabs; it paints beneath them. Forced colours keep the per-tab
+ * drawing, in system colours.
+ */
+.zx-tabbox:is([data-variant="line"], [data-variant="segmented"]) .zx-tabbox__tablist {
+  position: relative;
+}
+
+@media (forced-colors: none) {
+  .zx-tabbox__tablist[data-indicator]::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: 0;
+    inline-size: var(--zx-tabbox-indicator-size, 0px);
+    translate: calc(var(--zx-tabbox-indicator-start, 0px) * var(--zx-tabbox-indicator-direction, 1)) 0;
+    pointer-events: none;
+  }
+
+  .zx-tabbox__tablist[data-indicator]:dir(rtl) {
+    --zx-tabbox-indicator-direction: -1;
+  }
+
+  .zx-tabbox[data-variant="line"] .zx-tabbox__tablist[data-indicator]::before {
+    inset-block-end: 0;
+    block-size: 2px;
+    background: var(--zx-color-text);
+  }
+
+  .zx-tabbox[data-variant="line"] .zx-tabbox__tablist[data-indicator] .zx-tabbox__tab[aria-selected="true"] {
+    border-block-end-color: transparent;
+  }
+
+  /* The pill fills the frame's content box, concentric with it, as the selected segment did. */
+  .zx-tabbox[data-variant="segmented"] .zx-tabbox__tablist[data-indicator]::before {
+    inset-block: 2px;
+    border-radius: max(0px, calc(var(--zx-tabbox-radius) - 3px));
+    background: var(--zx-color-bg-current);
+  }
+
+  .zx-tabbox[data-variant="segmented"] .zx-tabbox__tablist[data-indicator] .zx-tabbox__tab[aria-selected="true"] {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .zx-tabbox__tab {
+    transition: color var(--zx-dur-fast) var(--zx-ease),
+      background-color var(--zx-dur-fast) var(--zx-ease),
+      border-color var(--zx-dur-fast) var(--zx-ease),
+      box-shadow var(--zx-dur-fast) var(--zx-ease);
+  }
+
+  /* Layout motion: the selection moves on the slow step with the enter curve. */
+  .zx-tabbox__tablist[data-indicator="slide"]::before {
+    transition:
+      translate var(--zx-dur-slow) var(--zx-ease-enter),
+      inline-size var(--zx-dur-slow) var(--zx-ease-enter);
+  }
+}
+
+/* ---------------------------------------------------------------- badge & close -- */
+
+/* A count, not a call to action: a neutral overlay that reads on every variant's ground, in the
+   muted text colour, taking the full text colour with its tab. */
+.zx-tabbox__badge {
+  min-inline-size: 1.25rem;
+  border-radius: var(--zx-radius-full);
+  background: var(--zx-color-bg-current);
+  padding-inline: var(--zx-space-1);
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--zx-weight-medium);
+  line-height: 1.25rem;
+  text-align: center;
+}
+
+.zx-tabbox__tab[aria-selected="true"] .zx-tabbox__badge {
+  color: var(--zx-color-text);
+}
+
+/* Chrome comes from the shared .zx-icon-btn ghost utility; only the box is reset here, because
+   a full control-height square would widen every closable tab. The extra .zx-tabbox raises the
+   specificity to match `.zx-scope .zx-icon-btn` in base.css, which sets the size. */
+.zx-tabbox .zx-tabbox__close {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  margin-inline: calc(-1 * var(--zx-space-1));
+}
+
+/* The tab under the pointer is already filled with bg-hover, so the close control needs a tint
+   that still reads on top of it — in both themes, over any variant's tab background. */
+.zx-tabbox .zx-tabbox__close:hover {
+  background: color-mix(in srgb, var(--zx-color-text) 12%, transparent);
+}
+
+/* ----------------------------------------------------------------------- panels -- */
+
+.zx-tabbox__panel {
+  padding-block-start: var(--zx-space-4);
+}
+
+/* The boxed variants own their panel chrome, so the tabs read as attached to the sheet. */
+.zx-tabbox[data-variant="divided"] .zx-tabbox__panels,
+.zx-tabbox[data-variant="bracket"] .zx-tabbox__panels {
+  border: 1px solid var(--zx-color-border);
+  border-block-start: 0;
+  border-end-start-radius: var(--zx-tabbox-radius);
+  border-end-end-radius: var(--zx-tabbox-radius);
+  background: var(--zx-color-bg-surface);
+}
+
+.zx-tabbox[data-variant="divided"] .zx-tabbox__panel,
+.zx-tabbox[data-variant="bracket"] .zx-tabbox__panel {
+  padding: var(--zx-space-4);
+}

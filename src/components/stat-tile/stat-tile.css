@@ -1,0 +1,262 @@
+/*
+ * The tile is a size ladder, not a colour: the value is the loudest thing on it, the label is a
+ * quiet sentence-case line above it, and the caption, delta and sparkline are quieter than both.
+ * The icon is a muted glyph, not a coloured chip. `kind` tints the sparkline only — never the
+ * value, which has to stay at full text contrast whatever intent a server assigns the metric.
+ *
+ * A column, with the sparkline pushed to the foot: tiles in one row are as tall as the tallest,
+ * so their labels, values and sparklines line up whether or not each tile has every part.
+ */
+.zx-stat-tile {
+  --zx-stat-tile-value-size: var(--zx-text-2xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--zx-space-1);
+  min-inline-size: 0;
+  padding: var(--zx-space-4);
+  border: 1px solid var(--zx-color-border);
+  border-radius: var(--zx-radius-lg);
+  background: var(--zx-color-bg-surface);
+  color: var(--zx-color-text);
+}
+
+/* One figure leads a row: a framed tile steps past the display size, and a plain row sets its
+   figures a size down so the emphasised one can lead at the display size. */
+.zx-stat-tile[data-emphasis="true"] {
+  --zx-stat-tile-value-size: var(--zx-text-3xl);
+}
+
+/*
+ * Plain: a figure on the page rather than a tile on it. No frame, no fill, no padding — its text
+ * sits on the content edge beside the title above it, and space alone separates it from the next.
+ * The label and caption stay muted and the figure keeps its weight and tabular digits; only its
+ * size steps down, so the emphasised figure in the row is the one that reads first.
+ */
+.zx-stat-tile[data-variant="plain"] {
+  --zx-stat-tile-value-size: var(--zx-text-lg);
+  padding: 0;
+  border: 0;
+  border-radius: var(--zx-radius-md);
+  background: none;
+}
+
+.zx-stat-tile[data-variant="plain"][data-emphasis="true"] {
+  --zx-stat-tile-value-size: var(--zx-text-2xl);
+}
+
+/* Without a frame there is no corner to hold the icon, so it leads the label instead. */
+.zx-stat-tile[data-variant="plain"] .zx-stat-tile__header {
+  justify-content: start;
+  gap: var(--zx-space-1);
+}
+
+.zx-stat-tile[data-variant="plain"] .zx-stat-tile__icon {
+  order: -1;
+}
+
+.zx-stat-tile[data-variant="plain"] .zx-stat-tile__value {
+  margin-block-start: 0;
+}
+
+/* A plain tile you can activate keeps its text on the edge; its hover fill and focus ring bleed
+   past it instead of pushing the figure inwards. */
+a.zx-stat-tile[data-variant="plain"],
+button.zx-stat-tile[data-variant="plain"] {
+  margin: calc(var(--zx-space-2) * -1);
+  inline-size: calc(100% + var(--zx-space-2) * 2);
+  padding: var(--zx-space-2);
+}
+
+/* The link and button shapes are the same tile, so their native chrome is taken back off. */
+a.zx-stat-tile,
+button.zx-stat-tile {
+  appearance: none;
+  inline-size: 100%;
+  margin: 0;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+a.zx-stat-tile:hover,
+button.zx-stat-tile:hover {
+  border-color: var(--zx-color-border-strong);
+  background: var(--zx-color-bg-hover);
+}
+
+a.zx-stat-tile:focus-visible,
+button.zx-stat-tile:focus-visible {
+  outline-color: transparent;
+  box-shadow: var(--zx-focus-ring);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  a.zx-stat-tile,
+  button.zx-stat-tile {
+    transition: background var(--zx-dur-fast) var(--zx-ease), border-color var(--zx-dur-fast) var(--zx-ease);
+  }
+}
+
+.zx-stat-tile__header {
+  display: flex;
+  gap: var(--zx-space-2);
+  align-items: center;
+  justify-content: space-between;
+  min-inline-size: 0;
+}
+
+.zx-stat-tile__label {
+  min-inline-size: 0;
+  overflow: hidden;
+  font-size: var(--zx-text-sm);
+  font-weight: var(--zx-weight-medium);
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--zx-color-text-muted);
+}
+
+.zx-stat-tile__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  color: var(--zx-color-text-subtle);
+}
+
+/*
+ * Wrapping rather than truncating: a clipped label is still a label, but a clipped number is a
+ * different number, and a server-supplied metric can be any length at all.
+ */
+.zx-stat-tile__value {
+  min-inline-size: 0;
+  margin-block-start: var(--zx-space-1);
+  font-size: var(--zx-stat-tile-value-size);
+  font-weight: var(--zx-weight-title);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--zx-tracking-title);
+  line-height: 1.15;
+  overflow-wrap: break-word;
+  color: var(--zx-color-text);
+}
+
+/* What the value is out of, or measured in: one muted line, read with the value. */
+.zx-stat-tile__caption {
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zx-stat-tile__delta {
+  display: flex;
+  gap: var(--zx-space-1);
+  align-items: baseline;
+  min-inline-size: 0;
+  font-size: var(--zx-text-xs);
+  font-weight: var(--zx-weight-medium);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  color: var(--zx-color-text-muted);
+}
+
+/*
+ * `deltaKind` decides this, not the direction: a metric that went up is not thereby good news.
+ * The colour is the last signal in the row, after the sign and the arrow, never the only one.
+ */
+.zx-stat-tile__delta[data-kind="positive"] {
+  color: var(--zx-color-success);
+}
+
+.zx-stat-tile__delta[data-kind="negative"] {
+  color: var(--zx-color-danger);
+}
+
+.zx-stat-tile__delta .zx-icon {
+  flex: none;
+  align-self: center;
+}
+
+.zx-stat-tile__delta-value {
+  /* A figure never breaks ("+23" over "pcs"); the comparison beside it gives way first. */
+  flex: none;
+  white-space: nowrap;
+}
+
+.zx-stat-tile__delta-label {
+  min-inline-size: 0;
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* Reset: the comparison is not part of the change and must not inherit its intent colour. */
+  color: var(--zx-color-text-muted);
+}
+
+.zx-stat-tile__trend {
+  display: block;
+  flex: none;
+  box-sizing: content-box;
+  inline-size: 100%;
+  block-size: 2rem;
+  margin-block-start: auto;
+  padding-block-start: var(--zx-space-2);
+  /* The sparkline is the tile's only data mark, so it needs a mark's 3:1, not placeholder ink. */
+  color: var(--zx-color-text-subtle);
+}
+
+.zx-stat-tile__loading {
+  display: grid;
+  gap: var(--zx-space-2);
+}
+
+/* Intent. The sparkline carries it as its stroke; the icon stays a muted glyph. */
+.zx-stat-tile[data-kind="accent"] .zx-stat-tile__trend {
+  color: var(--zx-color-accent);
+}
+
+.zx-stat-tile[data-kind="success"] .zx-stat-tile__trend {
+  color: var(--zx-color-success);
+}
+
+.zx-stat-tile[data-kind="warning"] .zx-stat-tile__trend {
+  color: var(--zx-color-warning);
+}
+
+.zx-stat-tile[data-kind="danger"] .zx-stat-tile__trend {
+  color: var(--zx-color-danger);
+}
+
+.zx-stat-tile[data-kind="info"] .zx-stat-tile__trend {
+  color: var(--zx-color-info);
+}
+
+@media (forced-colors: active) {
+  .zx-stat-tile {
+    border-color: CanvasText;
+  }
+
+  /* A plain figure has no frame to restore; its hover outline is the one a linked tile draws. */
+  a.zx-stat-tile[data-variant="plain"]:hover,
+  button.zx-stat-tile[data-variant="plain"]:hover {
+    outline: 1px solid Highlight;
+  }
+
+  a.zx-stat-tile:hover,
+  button.zx-stat-tile:hover {
+    border-color: Highlight;
+  }
+
+  /* Every intent resolves to the same system colour here, so the arrow and sign carry the change. */
+  .zx-stat-tile__delta,
+  .zx-stat-tile__delta-label,
+  .zx-stat-tile__icon,
+  .zx-stat-tile__trend {
+    color: CanvasText;
+  }
+}

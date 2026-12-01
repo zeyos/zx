@@ -1,0 +1,212 @@
+/*
+ * One chip, two shapes. A status — how something is doing — is a pill; a tag — what something is,
+ * a `tone` — is a small rectangle (below). Both are one fill and no line, 12px at weight 500 at
+ * either size, and as tall as the row they sit in allows: five ninths of `--zx-row-height` (20px
+ * in the default 36px row), never below a line of their own text and never above two, so a chip
+ * follows the row height setting without making a row taller.
+ *
+ * The neutral soft fill is a wash of the text colour rather than an opaque step of the surface
+ * scale: it darkens whatever it sits on by the same amount. In the dark theme the muted step is
+ * the raised one, so an opaque muted badge vanished on a raised card, a menu, or a dialog.
+ */
+.zx-badge {
+  --zx-badge-height: clamp(calc(var(--zx-text-xs) * 1.4), calc(var(--zx-row-height) * 5 / 9), calc(var(--zx-text-xs) * 2));
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zx-space-1);
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  block-size: var(--zx-badge-height);
+  border: 1px solid transparent;
+  border-radius: var(--zx-radius-full);
+  background: color-mix(in srgb, var(--zx-color-text) 7%, transparent);
+  color: var(--zx-color-text-muted);
+  padding-block: 0;
+  padding-inline: var(--zx-space-2);
+  font-size: var(--zx-text-xs);
+  font-weight: var(--zx-weight-medium);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.zx-badge__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.zx-badge__dot {
+  flex: none;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: var(--zx-radius-full);
+  background: currentColor;
+}
+
+.zx-badge .zx-icon {
+  flex: none;
+}
+
+/* Soft — the default: a tinted fill with the intent colour as text. */
+.zx-badge[data-kind="accent"] {
+  background: var(--zx-color-accent-subtle);
+  color: var(--zx-color-accent);
+}
+
+.zx-badge[data-kind="success"] {
+  background: var(--zx-color-success-bg);
+  color: var(--zx-color-success);
+}
+
+.zx-badge[data-kind="warning"] {
+  background: var(--zx-color-warning-bg);
+  color: var(--zx-color-warning);
+}
+
+.zx-badge[data-kind="danger"] {
+  background: var(--zx-color-danger-bg);
+  color: var(--zx-color-danger);
+}
+
+.zx-badge[data-kind="info"] {
+  background: var(--zx-color-info-bg);
+  color: var(--zx-color-info);
+}
+
+/* Solid — the intent colour as fill, with the on-accent text colour of the active theme. */
+.zx-badge[data-variant="solid"] {
+  background: var(--zx-color-text-muted);
+  color: var(--zx-color-bg-surface);
+}
+
+.zx-badge[data-variant="solid"][data-kind="accent"] {
+  background: var(--zx-color-accent);
+  color: var(--zx-color-on-accent);
+}
+
+.zx-badge[data-variant="solid"][data-kind="success"] {
+  background: var(--zx-color-success);
+  color: var(--zx-color-on-accent);
+}
+
+.zx-badge[data-variant="solid"][data-kind="warning"] {
+  background: var(--zx-color-warning);
+  color: var(--zx-color-on-accent);
+}
+
+.zx-badge[data-variant="solid"][data-kind="danger"] {
+  background: var(--zx-color-danger);
+  color: var(--zx-color-on-accent);
+}
+
+.zx-badge[data-variant="solid"][data-kind="info"] {
+  background: var(--zx-color-info);
+  color: var(--zx-color-on-accent);
+}
+
+/* Outline — no fill, the intent colour on the border and the text. */
+.zx-badge[data-variant="outline"] {
+  border-color: var(--zx-color-border-strong);
+  background: transparent;
+  color: var(--zx-color-text-muted);
+}
+
+.zx-badge[data-variant="outline"][data-kind="accent"],
+.zx-badge[data-variant="outline"][data-kind="success"],
+.zx-badge[data-variant="outline"][data-kind="warning"],
+.zx-badge[data-variant="outline"][data-kind="danger"],
+.zx-badge[data-variant="outline"][data-kind="info"] {
+  border-color: currentColor;
+  background: transparent;
+}
+
+.zx-badge[data-variant="outline"][data-kind="accent"] {
+  color: var(--zx-color-accent);
+}
+
+.zx-badge[data-variant="outline"][data-kind="success"] {
+  color: var(--zx-color-success);
+}
+
+.zx-badge[data-variant="outline"][data-kind="warning"] {
+  color: var(--zx-color-warning);
+}
+
+.zx-badge[data-variant="outline"][data-kind="danger"] {
+  color: var(--zx-color-danger);
+}
+
+.zx-badge[data-variant="outline"][data-kind="info"] {
+  color: var(--zx-color-info);
+}
+
+/*
+ * Tone — categorical colour from the tone palette, for what a badge *is* (a project, a label, a
+ * module) rather than how it is doing. Declared after every `kind` rule so a tone wins at equal
+ * specificity: a badge has one colour, and a tone is the more specific request. Soft by default,
+ * borderless; solid fills with the tone's foreground; outline draws it. A toned badge is a tag, so
+ * it takes the tag's small corners in every variant.
+ */
+.zx-badge[data-tone] {
+  border-color: transparent;
+  border-radius: var(--zx-radius-md);
+  background: var(--zx-badge-tone-bg);
+  color: var(--zx-badge-tone-fg);
+}
+
+.zx-badge[data-tone="blue"] { --zx-badge-tone-bg: var(--zx-color-tone-blue-bg); --zx-badge-tone-fg: var(--zx-color-tone-blue-fg); }
+.zx-badge[data-tone="teal"] { --zx-badge-tone-bg: var(--zx-color-tone-teal-bg); --zx-badge-tone-fg: var(--zx-color-tone-teal-fg); }
+.zx-badge[data-tone="green"] { --zx-badge-tone-bg: var(--zx-color-tone-green-bg); --zx-badge-tone-fg: var(--zx-color-tone-green-fg); }
+.zx-badge[data-tone="amber"] { --zx-badge-tone-bg: var(--zx-color-tone-amber-bg); --zx-badge-tone-fg: var(--zx-color-tone-amber-fg); }
+.zx-badge[data-tone="orange"] { --zx-badge-tone-bg: var(--zx-color-tone-orange-bg); --zx-badge-tone-fg: var(--zx-color-tone-orange-fg); }
+.zx-badge[data-tone="red"] { --zx-badge-tone-bg: var(--zx-color-tone-red-bg); --zx-badge-tone-fg: var(--zx-color-tone-red-fg); }
+.zx-badge[data-tone="pink"] { --zx-badge-tone-bg: var(--zx-color-tone-pink-bg); --zx-badge-tone-fg: var(--zx-color-tone-pink-fg); }
+.zx-badge[data-tone="violet"] { --zx-badge-tone-bg: var(--zx-color-tone-violet-bg); --zx-badge-tone-fg: var(--zx-color-tone-violet-fg); }
+.zx-badge[data-tone="slate"] { --zx-badge-tone-bg: var(--zx-color-tone-slate-bg); --zx-badge-tone-fg: var(--zx-color-tone-slate-fg); }
+
+.zx-badge[data-variant="solid"][data-tone] {
+  background: var(--zx-badge-tone-fg);
+  color: var(--zx-color-bg-surface);
+}
+
+.zx-badge[data-variant="outline"][data-tone] {
+  border-color: currentColor;
+  background: transparent;
+  color: var(--zx-badge-tone-fg);
+}
+
+/* Small is shorter and tighter, never smaller type: 12px is the floor for anything read as a word.
+   Half the row's height — 18px in the default row. */
+.zx-badge[data-size="sm"] {
+  --zx-badge-height: clamp(calc(var(--zx-text-xs) * 1.4), calc(var(--zx-row-height) / 2), calc(var(--zx-text-xs) * 1.75));
+  padding-inline: calc(var(--zx-space-1) * 1.5);
+}
+
+/* A status dot sits at the centre of the pill's round end, whatever the height, with a full step
+   to the label. */
+.zx-badge:has(> .zx-badge__dot) {
+  padding-inline-start: calc(var(--zx-badge-height) / 2 - 4px);
+}
+
+/* Someone who asked for more contrast, or whose colours are forced, gets the chip's edge back:
+   a fill alone may not separate it from the surface any more. */
+@media (prefers-contrast: more) {
+  .zx-badge:not([data-variant="solid"], [data-variant="outline"]) {
+    border-color: var(--zx-color-border-strong);
+  }
+}
+
+@media (forced-colors: active) {
+  .zx-badge,
+  .zx-badge[data-tone] {
+    border-color: CanvasText;
+  }
+}
+
+.zx-badge-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--zx-space-1);
+}

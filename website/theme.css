@@ -1,0 +1,960 @@
+/*
+ * The theme studio: a sticky control rail beside the component library, set out as sections.
+ *
+ * Everything here is written in semantic tokens, exactly like the components it frames. That is
+ * not tidiness for its own sake — the studio changes those tokens live, so a hard-coded colour
+ * anywhere in this file would be a patch of the old theme sitting inside the new one, and the one
+ * page where that is impossible to miss is this one.
+ *
+ * The rail is an inspector column: the chrome tone beside the surface canvas, sentence-case section
+ * titles, and neutral current states — the same language as the layouts' inspectors.
+ */
+
+/* The chrome goes full-bleed, so the rail lines up with the wordmark above it. */
+.site-page--studio .site-header__inner,
+.site-page--studio .site-footer__inner,
+.site-page--studio .site-footer__stamp {
+  inline-size: 100%;
+  padding-inline: var(--zx-space-5);
+}
+
+.studio {
+  /* The sticky offset: the site header and its divider. */
+  --studio-header: calc(var(--site-header-height) + 1px);
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  align-items: start;
+}
+
+.loading-copy {
+  padding: var(--zx-space-8) var(--zx-space-5);
+  color: var(--zx-color-text-muted);
+}
+
+/* ------------------------------------------------------------------- the rail -- */
+
+.studio-rail {
+  position: sticky;
+  inset-block-start: var(--studio-header);
+  block-size: calc(100dvh - var(--studio-header));
+  overflow-y: auto;
+  border-inline-end: 1px solid var(--zx-color-border-subtle);
+  background: var(--zx-color-bg-chrome);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.studio-rail__inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zx-space-5);
+  padding: var(--zx-space-5);
+}
+
+.studio-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zx-space-2);
+}
+
+.studio-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--zx-space-2);
+  min-block-size: var(--zx-control-height);
+}
+
+/* A section title heads its controls: sentence case, the text colour, a semibold label. */
+.studio-section__title {
+  margin: 0;
+  color: var(--zx-color-text);
+  font-size: var(--zx-text-sm);
+  font-weight: var(--zx-weight-semibold);
+}
+
+.studio-section__hint,
+.studio-rail__note,
+.studio-readout {
+  margin: 0;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+  line-height: 1.5;
+}
+
+.studio-cycle {
+  display: flex;
+  gap: 2px;
+}
+
+/* The rail is taller than most viewports, so the two actions stay pinned to the bottom of it:
+   "Copy CSS" is the whole point of the page and must never be something a reader has to scroll a
+   sub-panel to find. The negative margins let the bar span the rail's padding. */
+.studio-rail__actions {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--zx-space-2);
+  margin: 0 calc(var(--zx-space-5) * -1) calc(var(--zx-space-5) * -1);
+  padding: var(--zx-space-3) var(--zx-space-5);
+  border-block-start: 1px solid var(--zx-color-border-subtle);
+  background: var(--zx-color-bg-chrome);
+}
+
+/* ------------------------------------------------------------------- presets -- */
+
+.studio-presets {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.studio-preset {
+  display: flex;
+  align-items: center;
+  gap: var(--zx-space-3);
+  padding: var(--zx-space-2);
+  border: 0;
+  border-radius: var(--zx-radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.studio-preset:hover {
+  background: var(--zx-color-bg-hover);
+}
+
+.studio-preset:focus-visible {
+  outline: none;
+  box-shadow: var(--zx-focus-ring);
+}
+
+/* The theme in force is where the page is: the neutral current fill and a heavier name. Its own
+   ramp beside the name already shows the colour, so the row needs no accent of its own. */
+.studio-preset[aria-checked="true"] {
+  background: var(--zx-color-bg-current);
+}
+
+.studio-preset[aria-checked="true"] .studio-preset__name {
+  font-weight: var(--zx-weight-semibold);
+}
+
+.studio-preset__ramp {
+  display: flex;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border: 1px solid var(--zx-color-border);
+  border-radius: var(--zx-radius-full);
+}
+
+.studio-preset__stop {
+  inline-size: 12px;
+  block-size: 22px;
+}
+
+.studio-preset__text {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.studio-preset__name {
+  font-size: var(--zx-text-sm);
+  font-weight: var(--zx-weight-medium);
+}
+
+.studio-preset__note {
+  overflow: hidden;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+  line-height: 1.4;
+  /* Two lines is enough to say what a theme is for; a third would push the rail past the fold. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* ---------------------------------------------------------------- segmented -- */
+
+/* Drawn like the library's view switch: a framed control whose current segment takes the neutral
+   current fill, the text colour, and a heavier label — never a raised white chip. */
+.studio-segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--zx-color-border-control);
+  border-radius: var(--zx-control-radius);
+  background: var(--zx-color-bg-control);
+}
+
+.studio-segmented[data-wrap] {
+  flex-wrap: wrap;
+}
+
+.studio-segmented[data-wrap] .studio-segment {
+  flex: 1 1 auto;
+  padding-inline: var(--zx-space-3);
+  white-space: nowrap;
+}
+
+.studio-stack-tight {
+  display: grid;
+  gap: var(--zx-space-2);
+}
+
+.studio-note {
+  margin: 0;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+}
+
+.studio-segment {
+  flex: 1;
+  min-block-size: calc(var(--zx-control-height) - 6px);
+  border: none;
+  border-radius: calc(var(--zx-control-radius) - 2px);
+  background: none;
+  color: var(--zx-color-text-muted);
+  font: inherit;
+  font-size: var(--zx-text-sm);
+  font-weight: var(--zx-weight-medium);
+  cursor: pointer;
+}
+
+.zx-scope .studio-segment:hover {
+  background: var(--zx-color-bg-hover);
+  color: var(--zx-color-text);
+}
+
+.studio-segment:focus-visible {
+  outline: none;
+  box-shadow: var(--zx-focus-ring);
+}
+
+.zx-scope .studio-segment[aria-checked="true"] {
+  background: var(--zx-color-bg-current);
+  color: var(--zx-color-text);
+  font-weight: var(--zx-weight-semibold);
+}
+
+/* -------------------------------------------------------------------- accent -- */
+
+.studio-color {
+  inline-size: 48px;
+  block-size: var(--zx-control-height);
+  padding: 2px;
+  border: 1px solid var(--zx-color-border-control);
+  border-radius: var(--zx-control-radius);
+  background: var(--zx-color-bg-control);
+  cursor: pointer;
+}
+
+.studio-ramp {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--zx-color-border-subtle);
+  border-radius: var(--zx-radius-md);
+}
+
+.studio-ramp__stop {
+  flex: 1;
+  block-size: 26px;
+}
+
+/* The stop the current theme actually uses is worth pointing at: it is the one the contrast
+   number below refers to. */
+.studio-ramp__stop[data-current="true"] {
+  box-shadow: inset 0 0 0 2px var(--zx-color-bg-surface), inset 0 0 0 3px var(--zx-color-text);
+}
+
+/* ---------------------------------------------------------------------- tints -- */
+
+/* Twelve swatches in three columns: each a chip drawn from the ramp the tint would produce, with
+   its name under it. The current one takes the presets' neutral current fill. */
+.studio-tints {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 2px;
+}
+
+.studio-tint {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--zx-space-1);
+  padding: var(--zx-space-2);
+  border: 0;
+  border-radius: var(--zx-radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.studio-tint:hover {
+  background: var(--zx-color-bg-hover);
+}
+
+.studio-tint:focus-visible {
+  outline: none;
+  box-shadow: var(--zx-focus-ring);
+}
+
+.studio-tint[aria-checked="true"] {
+  background: var(--zx-color-bg-current);
+}
+
+.studio-tint__chip {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--zx-color-border);
+  border-radius: var(--zx-radius-full);
+}
+
+.studio-tint__stop {
+  flex: 1;
+  block-size: 16px;
+}
+
+.studio-tint__name {
+  overflow: hidden;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-tint[aria-checked="true"] .studio-tint__name {
+  color: var(--zx-color-text);
+  font-weight: var(--zx-weight-semibold);
+}
+
+/* ------------------------------------------------------------------- typeface -- */
+
+.studio-stack--tight {
+  gap: var(--zx-space-1);
+}
+
+.studio-stack[hidden] {
+  display: none;
+}
+
+.studio-input {
+  inline-size: 100%;
+  box-sizing: border-box;
+}
+
+.studio-input[aria-invalid="true"],
+.studio-import__text[aria-invalid="true"] {
+  border-color: var(--zx-color-danger);
+}
+
+/* --------------------------------------------------------------------- import -- */
+
+.studio-import__text {
+  inline-size: 100%;
+  min-block-size: 220px;
+  box-sizing: border-box;
+  padding-block: var(--zx-space-2);
+  font-family: var(--zx-font-mono);
+  font-size: var(--zx-text-sm);
+  line-height: 1.5;
+  resize: vertical;
+  tab-size: 2;
+}
+
+.studio-error {
+  margin: 0;
+  color: var(--zx-color-danger);
+  font-size: var(--zx-text-sm);
+  line-height: 1.5;
+}
+
+.studio-error[hidden] {
+  display: none;
+}
+
+/* --------------------------------------------------------------------- canvas -- */
+
+.studio-main {
+  --studio-gutter: var(--zx-space-6);
+  /* The pinned section nav. Anchors stop below it, so it is a measure shared with the groups. */
+  --studio-nav: calc(var(--zx-control-height) + var(--zx-space-4));
+  min-inline-size: 0;
+  padding: var(--zx-space-7) var(--studio-gutter) var(--zx-space-8);
+  background: var(--zx-color-bg-surface);
+}
+
+.studio-intro {
+  max-inline-size: 62ch;
+  margin-block-end: var(--zx-space-6);
+}
+
+/* The page title, at the documentation's document-title size. */
+.studio-intro__title {
+  margin: 0 0 var(--zx-space-2);
+  font-size: var(--zx-text-3xl);
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: var(--zx-tracking-title);
+}
+
+.studio-intro__blurb {
+  margin: 0;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-lg);
+  line-height: 1.55;
+}
+
+/* The sections of the page, pinned under the site header: plain links in the muted colour with a
+   hover fill, and the section in view taking the neutral current fill, as the rail's choices do.
+   It runs edge to edge across the canvas, so what scrolls under it is cut off cleanly. */
+.studio-sections {
+  position: sticky;
+  inset-block-start: var(--studio-header);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--zx-space-1);
+  block-size: var(--studio-nav);
+  margin: 0 calc(var(--studio-gutter) * -1) var(--zx-space-7);
+  padding-inline: calc(var(--studio-gutter) - var(--zx-space-2));
+  border-block: 1px solid var(--zx-color-border-subtle);
+  background: var(--zx-color-bg-surface);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.studio-sections__link,
+.studio-group__link {
+  flex: none;
+  padding: 2px var(--zx-space-2);
+  border-radius: var(--zx-radius-md);
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+  text-decoration: none;
+}
+
+.studio-sections__link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: calc(var(--zx-control-height) - 6px);
+  padding-inline: var(--zx-space-3);
+  font-weight: var(--zx-weight-medium);
+}
+
+.studio-sections__link:hover,
+.studio-group__link:hover {
+  background: var(--zx-color-bg-hover);
+  color: var(--zx-color-text);
+}
+
+.studio-sections__link[aria-current="true"] {
+  background: var(--zx-color-bg-current);
+  color: var(--zx-color-text);
+  font-weight: var(--zx-weight-semibold);
+}
+
+.studio-sections__link:focus-visible,
+.studio-group__link:focus-visible {
+  outline: 0;
+  box-shadow: var(--zx-focus-ring);
+}
+
+/* The grid answers the width of the canvas rather than the window: the control rail takes 300px
+   of it on a wide screen and none on a narrow one, so the same window width means different things
+   either side of that, and what the cards need is room. */
+.studio-canvas {
+  container: studio / inline-size;
+}
+
+/* ------------------------------------------------------------------- sections -- */
+
+.studio-group {
+  scroll-margin-block-start: calc(var(--studio-nav) + var(--zx-space-3));
+}
+
+.studio-group + .studio-group {
+  margin-block-start: var(--zx-space-7);
+  padding-block-start: var(--zx-space-7);
+  border-block-start: 1px solid var(--zx-color-border-subtle);
+}
+
+.studio-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--zx-space-2) var(--zx-space-6);
+  margin-block-end: var(--zx-space-5);
+}
+
+.studio-group__title {
+  margin: 0;
+  font-size: var(--zx-text-2xl);
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: var(--zx-tracking-title);
+}
+
+.studio-group__blurb {
+  margin: var(--zx-space-1) 0 0;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-md);
+}
+
+/* The families in the section, pushed to the far side of the heading: a quiet index that fills
+   the space beside a short title instead of leaving it empty. */
+.studio-group__families {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px var(--zx-space-1);
+  margin-inline: calc(var(--zx-space-2) * -1);
+}
+
+/* Twelve columns on a wide canvas, six on a middling one, one on a narrow one. A cell says how
+   many of the twelve it wants and how many of the six; the breakpoints are in the canvas's own
+   width, not the window's. A cell holds one card or a few stacked, and stretches to its row. */
+.studio-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--zx-space-4);
+}
+
+.studio-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zx-space-4);
+  grid-column: span var(--span, 12);
+  min-inline-size: 0;
+}
+
+@container studio (max-width: 1399px) {
+  .studio-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .studio-cell {
+    grid-column: span var(--span-mid, 6);
+  }
+}
+
+@container studio (max-width: 759px) {
+  .studio-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .studio-cell {
+    grid-column: auto;
+  }
+}
+
+/* A card fills its cell, and the cards stacked in one share what the neighbouring cell has over —
+   so a row ends on one edge. The specimens that can use the extra room (the canvases, the frames)
+   take it, so it shows up as more backdrop rather than as an empty card. */
+.studio-card {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-inline-size: 0;
+  border: 1px solid var(--zx-color-border);
+  border-radius: var(--zx-radius-lg);
+  background: var(--zx-color-bg-surface);
+}
+
+.studio-card__head {
+  padding: var(--zx-space-3) var(--zx-space-4);
+  border-block-end: 1px solid var(--zx-color-border-subtle);
+}
+
+.studio-card__title {
+  margin: 0;
+  font-size: var(--zx-text-md);
+  font-weight: var(--zx-weight-semibold);
+}
+
+.studio-card__hint {
+  margin: 2px 0 0;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+}
+
+.studio-card__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  padding: var(--zx-space-4);
+}
+
+.studio-card__body > .studio-stack,
+.studio-grow {
+  flex: 1 1 auto;
+}
+
+.studio-card {
+  scroll-margin-block-start: calc(var(--studio-nav) + var(--zx-space-3));
+}
+
+/* ------------------------------------------------------------- button states -- */
+
+/* The matrix scrolls sideways on its own when the canvas is narrower than six states, so the page
+   never does; it is a focusable region so the keyboard can scroll it too. */
+.studio-states {
+  overflow-x: auto;
+  border-radius: var(--zx-radius-md);
+  scrollbar-width: thin;
+}
+
+.studio-states__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--zx-text-sm);
+}
+
+.studio-states__caption {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.studio-states__table th {
+  padding: var(--zx-space-2) var(--zx-space-3);
+  color: var(--zx-color-text-muted);
+  font-weight: var(--zx-weight-medium);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.studio-states__table thead th {
+  border-block-end: 1px solid var(--zx-color-border-subtle);
+  font-size: var(--zx-text-xs);
+}
+
+.studio-states__table td {
+  padding: var(--zx-space-3);
+  white-space: nowrap;
+}
+
+.studio-states__table tbody tr + tr > * {
+  border-block-start: 1px solid var(--zx-color-border-subtle);
+}
+
+/* Narrow, the states scroll under the kind names rather than taking them along. */
+.studio-states__table th[scope="row"] {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--zx-color-bg-surface);
+}
+
+/* The kind column needs no visible heading: the row labels say what they are. */
+.studio-states__kind-head {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------- inside the cards -- */
+
+.studio-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zx-space-3);
+}
+
+.studio-stack--wide {
+  gap: var(--zx-space-4);
+}
+
+.studio-material-canvas {
+  overflow: hidden;
+  padding: var(--zx-space-4);
+  border: 1px solid var(--zx-color-border);
+  border-radius: var(--zx-radius-lg);
+  background: var(--zx-color-bg-page);
+}
+
+/* A deliberately chromatic backing makes the material selector honest: every top-layer example
+   opens above this field, so blur, saturation, surface alpha, and specular light are all visible. */
+.studio-overlay-canvas {
+  overflow: hidden;
+  padding: var(--zx-space-4);
+  border: 1px solid var(--zx-color-border);
+  border-radius: var(--zx-radius-lg);
+  background: var(--zx-color-bg-page);
+}
+
+.studio-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--zx-space-2);
+}
+
+.studio-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zx-space-1);
+}
+
+.studio-field__label,
+.studio-caption {
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+}
+
+.studio-caption {
+  min-inline-size: 52px;
+}
+
+.studio-prose {
+  margin: 0;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+  line-height: 1.5;
+}
+
+.studio-frame {
+  overflow: hidden;
+  border: 1px solid var(--zx-color-border);
+  border-radius: var(--zx-radius-md);
+}
+
+.studio-frame--short {
+  block-size: 190px;
+  overflow-y: auto;
+}
+
+/* Given spare height it takes it, never less than it had. */
+.studio-frame--short.studio-grow {
+  block-size: auto;
+  min-block-size: 190px;
+  flex: 1 1 190px;
+}
+
+.studio-menu {
+  display: flex;
+  flex-direction: column;
+  padding: var(--zx-space-1);
+  min-inline-size: 180px;
+}
+
+.studio-contextzone {
+  display: grid;
+  place-items: center;
+  padding: var(--zx-space-5);
+  border: 1px dashed var(--zx-color-border-strong);
+  border-radius: var(--zx-radius-md);
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+}
+
+.studio-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: var(--zx-space-2);
+}
+
+.studio-swatches--compact {
+  grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr));
+}
+
+/* The roles side by side, as many to a row as fit, each as wide as the next so the chips line up
+   from one role to the next. */
+.studio-palette {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--zx-space-5) var(--zx-space-6);
+}
+
+.studio-palette__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zx-space-2);
+}
+
+.studio-palette__role {
+  margin: 0;
+  color: var(--zx-color-text);
+  font-size: var(--zx-text-sm);
+  font-weight: var(--zx-weight-semibold);
+}
+
+/* The module navigation specimens: the two vertical strips and the sidebar on one line, the sidebar
+   taking what the strips leave. Each is a column of its own, so they all stretch to the line. */
+.studio-modules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--zx-space-4);
+}
+
+.studio-modules__strips {
+  display: flex;
+  gap: var(--zx-space-4);
+  min-block-size: 360px;
+}
+
+/* The sidebar is 26rem wide whatever it is given, so that is where it wraps beneath the strips;
+   narrower than that — a phone — it scrolls in its own box rather than pushing the page wide. */
+.studio-modules__sidebar {
+  display: flex;
+  flex: 1 1 27rem;
+  min-inline-size: 0;
+  min-block-size: 360px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+/* Two Tabbox variants to a row where the card is wide enough, one beneath another where it is not. */
+.studio-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--zx-space-5) var(--zx-space-5);
+  align-content: start;
+}
+
+.studio-swatch {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.studio-swatch__chip {
+  block-size: 34px;
+  border: 1px solid var(--zx-color-border);
+  border-radius: var(--zx-radius-sm);
+}
+
+.studio-swatch__label {
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-xs);
+}
+
+.studio-type > p {
+  margin: 0 0 var(--zx-space-2);
+}
+
+.studio-type__display {
+  font-size: var(--zx-text-2xl);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.studio-type__lead {
+  font-size: var(--zx-text-lg);
+  line-height: 1.45;
+}
+
+.studio-type__body {
+  font-size: var(--zx-text-md);
+  line-height: 1.6;
+}
+
+.studio-type__muted {
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+}
+
+.studio-icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+  gap: var(--zx-space-1);
+}
+
+.studio-icons__cell {
+  display: grid;
+  place-items: center;
+  block-size: 38px;
+  border-radius: var(--zx-radius-sm);
+  color: var(--zx-color-text-muted);
+}
+
+.studio-icons__cell:hover {
+  background: var(--zx-color-bg-hover);
+  color: var(--zx-color-text);
+}
+
+.studio-code {
+  max-block-size: 46vh;
+  margin: 0;
+  overflow: auto;
+  padding: var(--zx-space-3) var(--zx-space-4);
+  border: 1px solid var(--zx-color-border-subtle);
+  border-radius: var(--zx-radius-lg);
+  background: var(--zx-color-bg-chrome);
+  letter-spacing: 0;
+  font-family: var(--zx-font-mono);
+  font-size: var(--zx-text-sm);
+  line-height: 1.55;
+  tab-size: 2;
+}
+
+/* ------------------------------------------------------------------ narrow -- */
+
+@media (max-width: 1080px) {
+  .studio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Stacked, the rail is a band at the top of the page rather than a column beside it: sticking
+     it would cost half the viewport on exactly the screens with least to spare. */
+  .studio-rail {
+    position: static;
+    block-size: auto;
+    border-inline-end: none;
+    border-block-end: 1px solid var(--zx-color-border-subtle);
+  }
+
+  /* Columns rather than a grid: the sections differ by a factor of eight in height, and grid rows
+     align to their tallest member, which left the two short ones sitting in half a screen of
+     nothing beside the preset list. */
+  .studio-rail__inner {
+    display: block;
+    column-width: 250px;
+    column-gap: var(--zx-space-5);
+    padding-block: var(--zx-space-4);
+  }
+
+  .studio-section {
+    break-inside: avoid;
+    margin-block-end: var(--zx-space-4);
+  }
+
+  /* Nothing scrolls inside the rail once it is a band, so the actions stop being sticky. */
+  .studio-rail__actions {
+    position: static;
+    break-inside: avoid;
+    margin: 0;
+    padding: 0;
+    border-block-start: none;
+    background: none;
+  }
+
+  .studio-rail__note {
+    break-inside: avoid;
+    margin-block-end: var(--zx-space-3);
+  }
+
+  .studio-main {
+    --studio-gutter: var(--zx-space-4);
+  }
+
+  .site-page--studio .site-header__inner,
+  .site-page--studio .site-footer__inner,
+  .site-page--studio .site-footer__stamp {
+    padding-inline: var(--zx-space-4);
+  }
+}

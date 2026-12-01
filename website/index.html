@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en" data-zx-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Beautifully crafted, dependency-free UI components for composable business applications. Xenon provides accessible patterns and layouts in plain JavaScript.">
+  <title>Xenon Design System</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../styles/zx.css">
+  <link rel="stylesheet" href="site.css">
+  <!-- The hero runs a real layout, so the page carries that layout's styles and the shared kit. -->
+  <link rel="stylesheet" href="layouts/kit.css">
+  <link rel="stylesheet" href="layouts/overview.css">
+  <link rel="stylesheet" href="layouts/issue-tracker.layout.css">
+  <script src="site.js"></script>
+</head>
+<body class="zx-scope site-page">
+  <header class="site-header site-header--overlay">
+    <div class="site-header__inner">
+      <a class="site-brand" href="index.html" aria-label="Xenon Design System home">
+        <img class="brand-logo--light" src="assets/zx-logo.svg" alt="">
+        <img class="brand-logo--dark" src="assets/zx-logo-dark.svg" alt="">
+      </a>
+      <a class="site-version" href="https://github.com/zeyos/zx/releases/latest"
+        rel="noopener" title="Release notes">v<span data-site-version>5.6.0</span></a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="docs.html" data-nav="docs">Documentation</a>
+        <a href="layouts.html" data-nav="showcase">Showcase</a>
+        <a href="theme.html" data-nav="theme">Theming</a>
+      </nav>
+      <div class="site-actions">
+        <a class="site-icon-btn" data-site-icon="github" href="https://github.com/zeyos/zx" rel="noopener"
+          title="Repository" aria-label="Zx on GitHub"></a>
+        <button class="site-icon-btn" type="button" data-theme-toggle
+          aria-label="Switch theme"></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- The hero is always dark, whatever the site theme, so it declares its own theme scope:
+         that is also what picks Aurora's dark intensity ramp. -->
+    <section class="site-band site-band--gradient hero" id="hero" data-zx-theme="dark">
+      <div class="site-section hero__inner">
+        <!-- The hero band is always dark, so it always uses the light-ink logo. -->
+        <img class="hero__logo" src="assets/zx-logo-dark.svg" alt="Zx">
+        <p class="band-eyebrow hero__eyebrow">XENON DESIGN SYSTEM</p>
+        <h1>Dependency-free UI for <em>composable business applications</em></h1>
+        <p class="hero__subhead">
+          Xenon brings foundations, accessible components, enterprise patterns, and application
+          layouts into one shared language. Zx is its plain-JavaScript implementation — no
+          framework, no build step, and no runtime dependencies.
+        </p>
+        <div class="hero__actions">
+          <a class="site-btn site-btn--primary" data-btn-icon="book" href="docs.html">Explore the docs</a>
+          <a class="site-btn site-btn--ghost" href="layouts.html">See the showcase</a>
+        </div>
+        <!-- The layout is mounted in preview mode at 1440 × 900 and scaled to the frame; it is a
+             picture of the first state, so it is inert and the caption carries the link. -->
+        <figure class="hero-app">
+          <div class="hero-app__window" data-hero-app data-state="idle" inert aria-hidden="true">
+            <div class="hero-app__canvas zx-scope"></div>
+          </div>
+          <figcaption>
+            Not a screenshot. This is the issue tracker layout, running from the same source you install.
+            <a href="layouts.html#issue-tracker">Open it in the Showcase</a>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Always dark, like the hero, so the pictograms read their dark tokens whatever the theme. -->
+    <section class="site-band site-band--deep component-table" id="component-table"
+      aria-labelledby="component-table-title" data-zx-theme="dark">
+      <div class="site-section">
+        <div class="section-heading">
+          <p class="band-eyebrow">Components</p>
+          <h2 id="component-table-title"><span data-component-count>94</span> components, one constructor</h2>
+          <p>
+            Each is a plain class with the same signature, <code>new Component(target, options)</code>,
+            the same events, and the same teardown. Pick one to see it running with its source.
+          </p>
+        </div>
+        <div class="component-table__groups" data-component-table>
+          <a class="site-btn site-btn--ghost site-btn--sm" href="docs.html#components/overview">Browse every component</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="site-band site-band--deep" id="system" aria-labelledby="system-title">
+      <div class="site-section">
+        <div class="section-heading">
+          <p class="band-eyebrow">System architecture</p>
+          <h2 id="system-title">More than a component catalogue</h2>
+          <p>
+            Xenon unifies shared foundations, reusable controls, task-level patterns, and layout
+            guidance into one coherent language for modern front ends. It was developed through
+            demanding business workflows, while its components and contracts remain product-agnostic.
+          </p>
+        </div>
+        <div class="system-grid">
+          <article class="system-card">
+            <span class="system-card__index">01</span>
+            <h3>Foundations</h3>
+            <p>Semantic tokens, typography, spacing, motion, icons, themes, and accessibility rules.</p>
+            <a href="theme.html">Explore foundations</a>
+          </article>
+          <article class="system-card">
+            <span class="system-card__index">02</span>
+            <h3>Components</h3>
+            <p>Keyboard-complete inputs, overlays, navigation, forms, and data controls with one consistent API.</p>
+            <a href="docs.html#components">Browse components</a>
+          </article>
+          <article class="system-card">
+            <span class="system-card__index">03</span>
+            <h3>Patterns</h3>
+            <p>Guidance for finding, editing, approving, filtering, and communicating in dense business workflows.</p>
+            <a href="docs.html#getting-started">Read the guidance</a>
+          </article>
+          <article class="system-card">
+            <span class="system-card__index">04</span>
+            <h3>Application layouts</h3>
+            <p>Complete application templates — mail, issues, a knowledge base, invoicing, a CRM — and the screen patterns inside them.</p>
+            <a href="layouts.html">See the Showcase</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="site-band" aria-labelledby="features-title">
+      <div class="site-section">
+        <div class="section-heading">
+          <p class="band-eyebrow">Design principles</p>
+          <h2 id="features-title">Coherent, adaptive, and made for real work</h2>
+          <p>
+            Every Xenon decision should reduce relearning across modules while keeping high-volume
+            work fast. The system grows from documented behavior, not isolated visual treatments.
+          </p>
+        </div>
+        <div class="feature-grid">
+          <article class="feature-card">
+            <span class="feature-card__icon" data-feature-icon="lock"></span>
+            <h3>Durable by default</h3>
+            <p>Plain ES2022 modules with no runtime package, bundler, or framework to maintain.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-card__icon" data-feature-icon="check"></span>
+            <h3>Inclusive by default</h3>
+            <p>Keyboard-complete controls, semantic markup, and explicit screen-reader behavior.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-card__icon" data-feature-icon="gear"></span>
+            <h3>Adaptive, not fragmented</h3>
+            <p>Semantic light and dark themes, token-driven spacing, and responsive behavior across the same API.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-card__icon" data-feature-icon="list"></span>
+            <h3>Composed in layers</h3>
+            <p>Foundations lead to components, patterns, and layouts instead of one-off screens.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-card__icon" data-feature-icon="reload"></span>
+            <h3>Task and role focused</h3>
+            <p>Dense enterprise flows prioritize the user’s next decision, not decorative chrome.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-card__icon" data-feature-icon="success"></span>
+            <h3>Incrementally adoptable</h3>
+            <p>Current DOM and UI seams let existing application logic move one surface at a time.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="site-band site-band--deep" aria-labelledby="paths-title">
+      <div class="site-section">
+        <div class="section-heading">
+          <p class="band-eyebrow">Adoption</p>
+          <h2 id="paths-title">Start with the surface you need</h2>
+          <p>
+            Xenon does not prescribe a router, framework, or data layer. Use Zx directly, compose
+            complete application shells, or start from a finished screen.
+          </p>
+        </div>
+        <div class="path-grid">
+          <a class="path-card" href="docs.html#getting-started">
+            <span class="path-card__icon" data-feature-icon="plus"></span>
+            <h3>Build a new surface</h3>
+            <p>Load one stylesheet and import only the plain-JavaScript controls the screen needs.</p>
+            <span class="path-card__cue">Getting started</span>
+          </a>
+          <a class="path-card" href="docs.html#components/overview">
+            <span class="path-card__icon" data-feature-icon="list"></span>
+            <h3>Find the right component</h3>
+            <p>Browse every component by group, each with live examples, its source, and the API reference.</p>
+            <span class="path-card__cue">Components overview</span>
+          </a>
+          <a class="path-card" href="layouts.html">
+            <span class="path-card__icon" data-feature-icon="reload"></span>
+            <h3>Compose an application shell</h3>
+            <p>Combine navigation, launch, account, workspace, and data surfaces without adopting a framework.</p>
+            <span class="path-card__cue">Showcase</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="site-band site-band--light" id="components" aria-labelledby="components-title">
+      <div class="site-section">
+        <div class="section-heading">
+          <p class="band-eyebrow">Live components</p>
+          <h2 id="components-title">Real components, running right here</h2>
+          <p>
+            This showcase imports Zx directly from source. Filter, sort, pick a date, and fire a
+            toast — then switch the theme in the header and watch every token follow.
+          </p>
+        </div>
+        <div class="showcase-grid">
+          <article class="showcase-card">
+            <h3>Toggle</h3>
+            <div id="showcase-toggle"></div>
+            <output id="toggle-output" aria-live="polite">Workflow is enabled.</output>
+          </article>
+          <article class="showcase-card">
+            <h3>Filterable select</h3>
+            <div id="showcase-select"></div>
+            <output id="select-output" aria-live="polite">Selected: Open</output>
+          </article>
+          <article class="showcase-card">
+            <h3>Datebox</h3>
+            <div id="showcase-date"></div>
+            <output id="date-output" aria-live="polite">Choose an invoice date.</output>
+          </article>
+          <article class="showcase-card">
+            <h3>Message</h3>
+            <div id="showcase-message"></div>
+            <output>Floating messages share the same semantic theme.</output>
+          </article>
+          <article class="showcase-card" data-wide>
+            <h3>Sortable table</h3>
+            <div id="showcase-table"></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="site-band site-band--deep" id="quick-start" aria-labelledby="quick-start-title">
+      <div class="site-section">
+        <div class="section-heading">
+          <p class="band-eyebrow">Quick start</p>
+          <h2 id="quick-start-title">Use the Zx implementation directly</h2>
+          <p>
+            Import Xenon’s components in a modern application, or drop the Zx global bundle into
+            a page built from plain script tags. Both expose the same dependency-free API.
+          </p>
+        </div>
+        <p class="install-line">
+          <code>npm install @zeyos/zx</code>
+          <span>or load <code>dist/zx.global.js</code> straight from jsDelivr — no install at all.</span>
+        </p>
+        <div class="quick-start-grid">
+          <article class="code-card">
+            <h3>ES module</h3>
+            <pre><code>&lt;link rel="stylesheet" href="/assets/zx.css"&gt;
+&lt;script type="module"&gt;
+  import { Toggle } from '/assets/zx.esm.js';
+
+  const toggle = new Toggle(null, {
+    label: 'Notifications'
+  });
+  document.body.append(toggle.toElement());
+&lt;/script&gt;</code></pre>
+          </article>
+          <article class="code-card">
+            <h3>Global script</h3>
+            <pre><code>&lt;link rel="stylesheet" href="/assets/zx.css"&gt;
+&lt;script src="/assets/zx.global.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  const toggle = new zx.Toggle(null, {
+    label: 'Notifications'
+  });
+  document.body.append(toggle.toElement());
+&lt;/script&gt;</code></pre>
+          </article>
+        </div>
+        <dl class="entry-list">
+          <dt><code>@zeyos/zx</code></dt>
+          <dd>The components, as ES modules.</dd>
+          <dt><code>@zeyos/zx/global</code></dt>
+          <dd>The same API on <code>window.zx</code>, for a classic script tag.</dd>
+          <dt><a href="llms.txt">llms.txt</a></dt>
+          <dd>The machine-readable reference a coding agent reads first.</dd>
+          <dt><a href="licensing.html">Licence</a></dt>
+          <dd>Free for noncommercial use. Commercial use needs an Enterprise licence, which you can request.</dd>
+        </dl>
+        <div class="hero__actions" style="justify-content: flex-start">
+          <a class="site-btn site-btn--primary site-btn--sm" href="docs.html#getting-started">Getting started guide</a>
+          <a class="site-btn site-btn--ghost site-btn--sm" href="docs.html#components">Browse the components</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <div class="site-footer__brand">
+        <p class="site-footer__copyright">
+          Copyright © 2012–2026 ZeyOS GmbH &amp; Co. KG<br>
+          <span>All rights reserved.</span>
+        </p>
+      </div>
+      <nav class="site-footer__legal" aria-label="Legal">
+        <a href="licensing.html">Licensing</a>
+        <a href="https://www.zeyos.com/impressum/" rel="noopener">Imprint</a>
+        <a href="https://www.zeyos.com/privacy/" rel="noopener">Privacy Policy</a>
+        <a href="llms.txt">LLMs.txt</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script type="module" src="./index.js"></script>
+</body>
+</html>

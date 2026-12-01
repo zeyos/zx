@@ -1,0 +1,42 @@
+/*
+ * The bubble is a manual popover, so it lives in the top layer and the UA stylesheet supplies its
+ * `display: none` while closed — nothing here may set `display`, or a closed tooltip would show.
+ * Everything else in the UA popover rule (border, padding, system colours) is replaced below.
+ */
+
+.zx-tooltip {
+  /* As wide as its text up to the maximum, never narrower: squeezed into too little room beside its
+     anchor, the bubble overflows instead of wrapping word by word, which is what makes the
+     position fall back to the other side, or above or below. */
+  inline-size: max-content;
+  max-inline-size: var(--zx-tooltip-max-inline-size, 260px);
+  border: 1px solid var(--zx-color-overlay-border);
+  border-radius: var(--zx-radius-md);
+  background-color: var(--zx-color-overlay-surface);
+  background-image: var(--zx-overlay-surface-image);
+  background-clip: padding-box;
+  -webkit-backdrop-filter: var(--zx-glass-filter-overlay);
+  backdrop-filter: var(--zx-glass-filter-overlay);
+  box-shadow: var(--zx-glass-overlay-shadow);
+  padding: var(--zx-space-1) var(--zx-space-2);
+  color: var(--zx-color-text);
+  font-size: var(--zx-text-sm);
+  line-height: 1.45;
+  text-align: start;
+  overflow-wrap: anywhere;
+  /* The bubble keeps its description visible while a pointer moves across it. */
+  pointer-events: auto;
+  user-select: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .zx-tooltip {
+    border-color: var(--zx-color-border);
+    background: var(--zx-color-bg-raised);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: var(--zx-overlay-shadow);
+  }
+}
+
+/* Entrance and exit: the shared anchored-overlay motion in `styles/base.css`. */
