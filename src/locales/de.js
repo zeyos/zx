@@ -461,6 +461,9 @@ export const de = Object.freeze({
   'grid.unit': 'Einheit',
   'grid.unitPrice': 'Einzelpreis',
 
+  'http.invalidResponse': 'Ungültige JSON-Antwort',
+  'http.timedOut': 'Zeitüberschreitung der Anfrage',
+
   'kanbanView.add': 'Karte hinzufügen',
   'kanbanView.addTo': 'Karte zu %target% hinzufügen',
   'kanbanView.assigneeOverflow': '+%count%',

@@ -242,7 +242,8 @@ export class NavBrowser extends Component {
       event.preventDefault();
       const first = /** @type {NavTreeNode|undefined} */ (this._tree.getItems()[0]);
       if (first) this._tree.focusNode(first.id);
-    } else if (event.key === 'Enter' && this._words.length > 0 && this._tree) {
+    } else if (event.key === 'Enter' && this._tree) {
+      // With or without a query: the first destination the tree shows.
       event.preventDefault();
       const first = firstDestination(/** @type {NavTreeNode[]} */ (this._tree.getItems()), this._open);
       if (first) this._choose(first.id);

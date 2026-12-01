@@ -8,6 +8,18 @@ and friends remain the complete record.
 
 ## Unreleased
 
+## 5.12.2 — 2026-12-01
+
+Two small fixes: `Http` states its own errors in the active language, and Enter in an empty
+navigation search goes somewhere.
+
+### Fixed
+
+- **`Http`:** a timed-out request and an unreadable JSON answer are stated in the active language,
+  through the new `http.timedOut` and `http.invalidResponse` messages.
+- **AppSidebar navigation search:** Enter in an empty field goes to the first destination the tree
+  shows, as it goes to the first match while a query is typed. It used to do nothing.
+
 ## 5.12.1 — 2026-12-01
 
 Fixes: a second `destroy()` that does nothing, lazily loaded children that stay out of the

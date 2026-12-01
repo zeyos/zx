@@ -3882,9 +3882,10 @@ inline; every rail state opens descendants toward the workspace in anchored flyo
   opens as the menu is, down to the current destination. Typing filters the tree to the
   destinations every word matches — in their label or a folder above, ignoring case and
   diacritics — with those folders open, the matches marked and the count announced. ↓ moves from
-  the field into the tree; Enter in the field goes to the first match that is shown (one inside a
-  folder closed among the results is not); a click or Enter goes to a destination and opens or
-  closes a folder; typing on a row returns to the field; Esc closes. Clearing the field brings the
+  the field into the tree; Enter in the field goes to the first destination that is shown — the
+  first match while a query is typed; one inside a closed folder is not shown; a click or Enter
+  goes to a destination and opens or closes a folder; typing on a row returns to the field; Esc
+  closes. Clearing the field brings the
   tree back as it was browsed, the folders that were closed still closed.
   `openSearch(id?)` opens the same dialog over a section or folder, or over the whole navigation
   (in the modules layout, the modules as folders) — from an application's own button or key, the

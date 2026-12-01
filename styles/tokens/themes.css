@@ -18,7 +18,7 @@
  * and `--zx-color-on-accent-solid` correct in both polarities and accent text legible on dark.
  */
 
-/* ZeyOS — the ZeyOS brand green, restating the emerald ramp in tokens/global.css. The default. */
+/* Xenon — the Xenon green, restating the emerald ramp in tokens/global.css. The default. */
 [data-zx-preset="zx"] {
   --zx-accent-300: #5ee9b5;
   --zx-accent-400: #21cc75;

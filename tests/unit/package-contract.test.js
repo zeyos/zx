@@ -83,6 +83,27 @@ test('build tools use exact existing lockfile versions and CI never falls back t
   }
 });
 
+test('the deploy-skip rule watches everything the site is built from', () => {
+  // A checkout without the host's configuration has no rule to hold.
+  const config = new URL('../../netlify.toml', import.meta.url);
+  if (!existsSync(config)) return;
+  const rule = /^\s*ignore = '''(.*)'''$/m.exec(readFileSync(config, 'utf8'))?.[1] ?? '';
+  assert.match(rule, /^\[ -n "\$CACHED_COMMIT_REF" \] && \[ "\$CACHED_COMMIT_REF" != "\$COMMIT_REF" \] && git diff --quiet /,
+    'a first build or a rebuild of the same commit would be skipped');
+  const watched = rule.slice(rule.indexOf(' -- ') + 4).split(/\s+/).filter(Boolean);
+  // What `tools/build-site.js` copies into the site, and the scripts the build and its check run.
+  const build = readFileSync(new URL('../../tools/build-site.js', import.meta.url), 'utf8');
+  const sources = [...(/const EXTRA_SOURCES = \[([\s\S]*?)\n\];/.exec(build)?.[1] ?? '').matchAll(/\['([^']+)', '[^']+'\]/g)]
+    .map(([, source]) => source);
+  assert.ok(sources.length >= 6, 'the site build\'s sources were not found');
+  const needed = ['website', 'netlify.toml', 'tools/build-site.js', 'tools/build-api.js', 'tools/check-site.js',
+    ...sources.map((source) => (source.startsWith('node_modules/') ? 'package-lock.json' : source))];
+  for (const path of needed) {
+    assert.ok(watched.some((entry) => path === entry || path.startsWith(`${entry}/`)),
+      `a change to ${path} would not deploy the site`);
+  }
+});
+
 test('both machine-readable discovery entry points carry the same public inventory', () => {
   const docs = readFileSync(new URL('../../docs/llms.txt', import.meta.url), 'utf8');
   const website = readFileSync(new URL('../../website/llms.txt', import.meta.url), 'utf8');

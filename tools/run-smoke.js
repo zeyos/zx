@@ -36,7 +36,7 @@ const suites = [
   { name: 'dist', path: '/tests/smoke/smoke-dist.html', global: '__zxDistSmoke', done: '#result' }
 ];
 
-// Importing this module (as `tests/unit/run-smoke.test.js` does, for `smokeVerdict`) runs nothing.
+// Importing this module (as `tests/unit/browser-tools.test.js` does, for `smokeVerdict`) runs nothing.
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let server = null;
   let browser;
@@ -154,10 +154,12 @@ async function run(instance, suite) {
   }));
 
   await page.goto(`${base}${suite.path}`, { waitUntil: 'load' });
+  // The limit only bounds a suite that hangs. The bundle suite takes about 25 seconds on a desk
+  // and up to 40 on a hosted runner, and has run past a minute on a slow one.
   const finished = await page.waitForFunction(
     (selector) => ['pass', 'fail'].includes(document.querySelector(selector)?.dataset.state),
     suite.done,
-    { timeout: 60_000 }
+    { timeout: 180_000 }
   ).then(() => true).catch(() => false);
   const { result, state } = finished
     ? await page.evaluate(({ name, selector }) => ({

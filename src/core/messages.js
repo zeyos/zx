@@ -465,6 +465,9 @@ export const defaultMessages = Object.freeze({
   'grid.unit': 'Unit',
   'grid.unitPrice': 'Unit price',
 
+  'http.invalidResponse': 'Invalid JSON response',
+  'http.timedOut': 'Request timed out',
+
   'kanbanView.add': 'Add card',
   'kanbanView.addTo': 'Add card to %target%',
   'kanbanView.assigneeOverflow': '+%count%',

@@ -1425,7 +1425,6 @@ export class Composer extends Component {
     options[index].scrollIntoView?.({ block: 'nearest' });
   }
 
-  /** @private @returns {void} */
   /**
    * The AgentAvatar an agent mention draws, kept per item id and rebuilt only when the item changes.
    * @private

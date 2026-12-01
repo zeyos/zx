@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test, { afterEach } from 'node:test';
 import { Http, parseResult } from '../../src/core/http.js';
+import { setTranslator } from '../../src/core/i18n.js';
+import { de } from '../../src/locales/de.js';
 
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
@@ -118,4 +120,19 @@ test('a failed response with a non-JSON body reports the HTTP error, not a parse
   await assert.rejects(new Http({ timeout: 0 }).get('/api'), { message: 'Record locked' });
   globalThis.fetch = async () => new Response('<html></html>', { status: 200 });
   await assert.rejects(new Http({ timeout: 0 }).get('/api'), { message: 'Invalid JSON response' });
+});
+
+test('a timeout and an unreadable answer are stated in the active language', async () => {
+  setTranslator((key) => de[key] ?? null);
+  try {
+    globalThis.fetch = async () => new Response('<html></html>', { status: 200 });
+    await assert.rejects(new Http({ timeout: 0 }).get('/api'), { message: 'Ungültige JSON-Antwort' });
+    globalThis.fetch = (url, { signal }) => new Promise((resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    });
+    await assert.rejects(new Http({ timeout: 5 }).get('/api'),
+      { name: 'TimeoutError', message: 'Zeitüberschreitung der Anfrage' });
+  } finally {
+    setTranslator(null);
+  }
 });

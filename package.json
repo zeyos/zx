@@ -1,6 +1,6 @@
 {
   "name": "@zeyos/zx",
-  "version": "5.12.1",
+  "version": "5.12.2",
   "description": "Dependency-free JavaScript implementation of the Xenon Design System.",
   "type": "module",
   "license": "PolyForm-Noncommercial-1.0.0",
@@ -111,6 +111,7 @@
     "build:agent-docs": "node tools/build-agent-docs.js",
     "build:types": "tsc --project tsconfig.json",
     "test:browser": "node tools/run-regressions.js && node tools/run-smoke.js",
+    "verify": "node tools/verify.js",
     "test:visual": "node tools/visual-diff.js",
     "bench:table": "node tools/bench-table.js"
   },

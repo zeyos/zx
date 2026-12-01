@@ -1,4 +1,6 @@
 // @ts-check
+import { translate } from './i18n.js';
+
 /**
  * @typedef {Object} HttpOptions
  * @property {string} [base=''] URL prefix.
@@ -54,7 +56,7 @@ export class Http {
     if (signal?.aborted) abort();
     else signal?.addEventListener('abort', abort, { once: true });
     const timeoutId = this.timeout > 0 ? setTimeout(() => {
-      controller.abort(new DOMException('Request timed out', 'TimeoutError'));
+      controller.abort(new DOMException(translate('http.timedOut'), 'TimeoutError'));
     }, this.timeout) : null;
     try {
       controller.signal.throwIfAborted();
@@ -107,7 +109,7 @@ export class Http {
       }
       if (parseError !== null) {
         const error = /** @type {Error & {response?: Response}} */ (
-          new Error('Invalid JSON response', { cause: parseError })
+          new Error(translate('http.invalidResponse'), { cause: parseError })
         );
         error.response = response;
         throw error;
