@@ -266,6 +266,13 @@ h.raw = function raw(html) {
 /** @typedef {{children: Node[], attributes: [string, string][]}} TargetSnapshot */
 
 /**
+ * Snapshots that have been put back. Each restores its target once: by then the target belongs to
+ * the page again, and to whatever was mounted on it since.
+ * @type {WeakSet<TargetSnapshot>}
+ */
+const restoredSnapshots = new WeakSet();
+
+/**
  * Captures an enhanced target's children and attributes so `destroy()` can put it back exactly as
  * it was found.
  * @param {Element} element Target being taken over.
@@ -279,13 +286,15 @@ export function snapshotTarget(element) {
 }
 
 /**
- * Restores a target captured by `snapshotTarget()`.
+ * Restores a target captured by `snapshotTarget()`. A snapshot restores once; passing it again
+ * does nothing, so a repeated `destroy()` leaves the target to whatever owns it by then.
  * @param {Element} element Target to restore.
  * @param {TargetSnapshot|null} snapshot Snapshot taken before the takeover, or null to do nothing.
  * @returns {void}
  */
 export function restoreTarget(element, snapshot) {
-  if (!snapshot) return;
+  if (!snapshot || restoredSnapshots.has(snapshot)) return;
+  restoredSnapshots.add(snapshot);
   /*
    * `style` goes back through the CSSOM (see `restoreInlineStyle`), so restoring a target never
    * writes an inline style attribute that a strict Content Security Policy would block. While

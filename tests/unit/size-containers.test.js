@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { glob } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
@@ -21,7 +21,7 @@ const ROOTS = ['../../src/components/', '../../styles/']
 async function rules() {
   const all = [];
   for (const root of ROOTS) {
-    for await (const entry of glob('**/*.css', { cwd: root })) {
+    for (const entry of (await readdir(root, { recursive: true })).filter((name) => name.endsWith('.css'))) {
       const css = readFileSync(root + entry, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
       // Innermost blocks only, which is every style rule: `@container`/`@media` wrappers contain
       // braces and so never match as a body themselves.

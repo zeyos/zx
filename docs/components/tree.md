@@ -6,8 +6,8 @@ Full reference: https://zx.zeyos.com/docs/llms.md · Live demo: https://zx.zeyos
 
 Hierarchical tree implementing the APG **tree** pattern. Rows render as a flat list carrying
 `aria-level`/`aria-setsize`/`aria-posinset` (the flattened variant the APG allows) rather than
-nested `role="group"` containers. The component clones `items`, so lazily loaded children never
-mutate the caller's data.
+nested `role="group"` containers. The component clones `items` and what `load` returns, so lazily
+loaded children never mutate the caller's data.
 
 - **Options** — `items` (nested), `valueKey: 'ID'`, `labelKey: 'name'`, `childrenKey: 'children'`,
   `expanded: []`, `selection: 'single'|'multi'|false`, `selected: []`, `checkboxes: false`

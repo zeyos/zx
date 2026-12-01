@@ -892,7 +892,8 @@ export class TreeView extends Component {
       try {
         const children = await this.options.load(node);
         if (this._destroyed || generation !== this._loadGeneration) return false;
-        node[this._childrenKey] = Array.isArray(children) ? children : [];
+        // Copied like `items`: a child that loads children of its own is written to as well.
+        node[this._childrenKey] = cloneNodes(children);
         // A branch that turns out to be empty must stop advertising children.
         if (node[this._childrenKey].length === 0) node.hasChildren = false;
         return true;

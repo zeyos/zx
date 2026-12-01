@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { glob } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
@@ -39,7 +39,9 @@ const FIXED_DEFAULT_HOOKS = [
 async function componentCss() {
   const root = fileURLToPath(new URL('../../src/components/', import.meta.url));
   let all = '';
-  for await (const entry of glob('**/*.css', { cwd: root })) all += readFileSync(root + entry, 'utf8');
+  for (const entry of await readdir(root, { recursive: true })) {
+    if (entry.endsWith('.css')) all += readFileSync(root + entry, 'utf8');
+  }
   return all;
 }
 

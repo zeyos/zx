@@ -7,8 +7,8 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { glob } from 'node:fs/promises';
-import { basename, dirname } from 'node:path';
+import { readdir } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 
@@ -34,7 +34,10 @@ async function registered() {
   const names = new Set(componentNames());
   const found = new Map();
   const register = Field.register;
-  for await (const file of glob('src/components/*/*field-adapter.js', { cwd: root })) {
+  // Every `<component>/*field-adapter.js`, one directory down.
+  const adapters = (await readdir(`${root}src/components`, { recursive: true }))
+    .filter((entry) => /^[^/\\]+[/\\][^/\\]*field-adapter\.js$/.test(entry));
+  for (const file of adapters.map((entry) => join('src/components', entry))) {
     const source = readFileSync(root + file, 'utf8');
     // The component the adapter draws: its one import that is not Field.
     const imports = [...source.matchAll(/^import \{ ([^}]+) \} from '([^']+)';$/gm)]

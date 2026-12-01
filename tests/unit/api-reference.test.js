@@ -125,6 +125,24 @@ test('events a class states it fires are documented even without an on* option',
   }
 });
 
+test('every event says what its listener receives: a detail shape, or a callback\'s arguments', async () => {
+  const api = await collectApi();
+  const event = (component, name) => api[component].events.find((entry) => entry.name === name);
+  for (const [component, record] of Object.entries(api)) {
+    for (const entry of record.events) {
+      assert.ok(entry.payload, `${component} ${entry.name} documents no payload`);
+    }
+  }
+  // A callback that is handed plain arguments lists them, as its function type writes them.
+  assert.equal(event('CopyButton', 'copy').payload, '(text: string, copied: boolean)');
+  assert.equal(event('Button', 'click').payload, '(event: MouseEvent)');
+  assert.equal(event('UiMessageStream', 'data').payload, '(name: string, data: unknown, id?: string)');
+  // Parentheses around the function type, there for a `|null`, are not the argument list.
+  assert.equal(event('AgUi', 'state').payload, '(state: unknown)');
+  // A CustomEvent listener keeps its detail type.
+  assert.equal(event('Select', 'change').payload[0], '{');
+});
+
 test('helper typedefs cannot overwrite their component API', async () => {
   const api = await collectApi();
   const dialogOptions = new Set(api.Dialog.options.map((option) => option.name));

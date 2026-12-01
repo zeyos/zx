@@ -4,6 +4,7 @@ import { h, restoreTarget, snapshotTarget } from '../../core/dom.js';
 import { formatFileSize } from '../../core/format.js';
 import { ICON_SIZE, icon } from '../../core/icons.js';
 import { rovingTabindex } from '../../core/keyboard.js';
+import { afterMotion } from '../../core/motion.js';
 import { position } from '../../core/position.js';
 import { storage } from '../../core/storage.js';
 import { uid } from '../../core/util.js';
@@ -516,6 +517,13 @@ export class Composer extends Component {
     this._mentionSequence = 0;
     /** @type {import('../../core/position.js').PositionController|null} */
     this._position = null;
+    /**
+     * The suggestions' positioning while they leave, and the canceller of their clean-up.
+     * @type {import('../../core/position.js').PositionController|null}
+     */
+    this._leaving = null;
+    /** @type {(() => void)|null} */
+    this._cancelRelease = null;
     /** @type {Launcher|null} */
     this._launcher = null;
     this._announced = '';
@@ -635,7 +643,7 @@ export class Composer extends Component {
         : null);
     const list = h('div', {
       ref: 'list', class: 'zx-composer__suggestions', id: listId, role: 'listbox',
-      ariaLabel: this.msg('composer.suggestions'), hidden: true
+      ariaLabel: this.msg('composer.suggestions'), hidden: true, dataset: { zxOverlay: 'anchored' }
     });
     const status = h('div', { ref: 'status', class: 'zx-composer__status', role: 'status', ariaLive: 'polite' });
     const note = h('p', { ref: 'note', class: 'zx-composer__note', id: noteId, hidden: !options.note }, String(options.note ?? ''));
@@ -1039,6 +1047,7 @@ export class Composer extends Component {
     this._observer = null;
     this._position?.destroy();
     this._position = null;
+    this._releaseSuggestions();
     this._launcher?.destroy();
     this._launcher = null;
     this._confirm?.destroy();
@@ -1234,8 +1243,10 @@ export class Composer extends Component {
   _syncState() {
     const disabled = this._disabled;
     this._input.disabled = disabled;
-    if (disabled) this.el.setAttribute('aria-disabled', 'true');
-    else this.el.removeAttribute('aria-disabled');
+    // A data attribute, for the styles alone: the controls the application placed in the bar stay
+    // operable, so the root must not tell assistive technology that everything in it is off.
+    if (disabled) this.el.setAttribute('data-disabled', 'true');
+    else this.el.removeAttribute('data-disabled');
     // The application's controls are its own to turn off.
     for (const button of this.el.querySelectorAll('.zx-composer__frame button:not(.zx-composer__controls *)')) {
       /** @type {HTMLButtonElement} */ (button).disabled = disabled;
@@ -1366,6 +1377,8 @@ export class Composer extends Component {
       return;
     }
     const list = /** @type {HTMLElement} */ (this.refs.list);
+    // Opened again while leaving: the exit reverses from where it got to.
+    if (!this._position) this._releaseSuggestions();
     const highlighted = this._mention?.items[this._mention.index];
     const kept = highlighted ? items.findIndex((item) => String(item.id) === String(highlighted.id)) : -1;
     this._mention = { start, end, items, index: Math.max(0, kept) };
@@ -1383,7 +1396,7 @@ export class Composer extends Component {
         h('span', { class: 'zx-composer__option-label' }, String(item.label)),
         item.description ? h('span', { class: 'zx-composer__option-description' }, String(item.description)) : null));
     }));
-    if (list.hidden) {
+    if (!this._position) {
       list.hidden = false;
       this._position = position(/** @type {HTMLElement} */ (this.refs.frame), list, {
         placement: 'top-start', offset: 6, flip: true
@@ -1434,19 +1447,42 @@ export class Composer extends Component {
     return entry.avatar;
   }
 
+  /**
+   * Closes the suggestions. The text, the keys and assistive technology see them closed at once;
+   * the list keeps its options and its place until its exit is over.
+   * @private
+   * @returns {void}
+   */
   _closeMentions() {
     this._mentionSequence += 1;
-    if (!this._mention && /** @type {HTMLElement} */ (this.refs.list).hidden) return;
+    if (!this._mention && !this._position) return;
     this._mention = null;
-    this._position?.destroy();
+    this._leaving = this._position;
     this._position = null;
-    const list = /** @type {HTMLElement} */ (this.refs.list);
-    list.hidden = true;
-    list.replaceChildren();
+    this._leaving?.hide();
+    this._cancelRelease?.();
+    this._cancelRelease = afterMotion(/** @type {HTMLElement} */ (this.refs.list), () => this._releaseSuggestions());
     this._input.removeAttribute('aria-autocomplete');
     this._input.removeAttribute('aria-controls');
     this._input.removeAttribute('aria-activedescendant');
     this._announce('');
+  }
+
+  /**
+   * Empties and hides suggestions that have left, and restores what positioning changed on them.
+   * @private
+   * @returns {void}
+   */
+  _releaseSuggestions() {
+    this._cancelRelease?.();
+    this._cancelRelease = null;
+    const leaving = this._leaving;
+    this._leaving = null;
+    if (!leaving) return;
+    leaving.destroy();
+    const list = /** @type {HTMLElement} */ (this.refs.list);
+    list.hidden = true;
+    list.replaceChildren();
   }
 
   /**

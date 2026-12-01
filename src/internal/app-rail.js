@@ -1,6 +1,6 @@
 import { Component } from '../core/component.js';
 import { printf } from '../core/i18n.js';
-import { h, safeHref } from '../core/dom.js';
+import { h, restoreTarget, safeHref, snapshotTarget } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { Dropdown } from '../components/dropdown/dropdown.js';
 import { Tooltip } from '../components/tooltip/tooltip.js';
@@ -122,10 +122,7 @@ export class AppRailPresenter extends Component {
     this._createdRoot = this.el === null;
     const root = /** @type {HTMLElement} */ (this.el ?? h('nav'));
     this.el = root;
-    this._original = this._createdRoot ? null : {
-      attributes: Array.from(root.attributes, (attribute) => [attribute.name, attribute.value]),
-      children: Array.from(root.childNodes)
-    };
+    this._original = this._createdRoot ? null : snapshotTarget(root);
     this._items = normalizeAppItems(this.options.items);
     this._active = this.options.active;
     this._flyouts = new Map();
@@ -246,11 +243,7 @@ export class AppRailPresenter extends Component {
     const original = this._original;
     this._clearArtifacts();
     super.destroy();
-    if (!this._createdRoot && original) {
-      for (const attribute of Array.from(this.el.attributes)) this.el.removeAttribute(attribute.name);
-      for (const [name, value] of original.attributes) this.el.setAttribute(name, value);
-      this.el.replaceChildren(...original.children);
-    }
+    if (!this._createdRoot && original) restoreTarget(this.el, original);
   }
 
   /** @returns {void} */

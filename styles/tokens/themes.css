@@ -27,7 +27,7 @@
   --zx-accent-700: #006045;
 }
 
-/* Marque Gold — the gold of the ZeyOS product marque, anchored at 400. */
+/* Gold — a warm gold, anchored at 400. */
 [data-zx-preset="zeyos"] {
   --zx-accent-300: #ffd9a8;
   --zx-accent-400: #f7bc60;

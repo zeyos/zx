@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { glob } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
@@ -100,7 +100,7 @@ const ALLOWED = [
  */
 async function rules(root, prefix = '') {
   const all = [];
-  for await (const entry of glob('**/*.css', { cwd: root })) {
+  for (const entry of (await readdir(root, { recursive: true })).filter((name) => name.endsWith('.css'))) {
     const css = stripComments(readFileSync(root + entry, 'utf8'));
     for (const [, selector, declarations] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       all.push({ file: prefix + entry, selector: selector.trim().replace(/\s+/g, ' '), declarations });

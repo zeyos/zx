@@ -1,5 +1,5 @@
 import { Component } from '../../core/component.js';
-import { h } from '../../core/dom.js';
+import { h, restoreTarget, snapshotTarget } from '../../core/dom.js';
 import { printf } from '../../core/i18n.js';
 import { ICON_SIZE, icon } from '../../core/icons.js';
 import { uid } from '../../core/util.js';
@@ -158,10 +158,7 @@ export class AppSidebar extends Component {
     // complementary landmark around every navigation column.
     const root = /** @type {HTMLElement} */ (this.el ?? h('div'));
     this.el = root;
-    this._original = this._createdRoot ? null : {
-      attributes: Array.from(root.attributes, (attribute) => [attribute.name, attribute.value]),
-      children: Array.from(root.childNodes)
-    };
+    this._original = this._createdRoot ? null : snapshotTarget(root);
     this._items = normalizeAppItems(this.options.items);
     this._active = this.options.active;
     this._expanded = new Set(Array.isArray(this.options.expanded)
@@ -712,11 +709,7 @@ export class AppSidebar extends Component {
     this._rail?.destroy();
     this._rail = null;
     super.destroy();
-    if (!this._createdRoot && original) {
-      for (const attribute of Array.from(this.el.attributes)) this.el.removeAttribute(attribute.name);
-      for (const [name, value] of original.attributes) this.el.setAttribute(name, value);
-      this.el.replaceChildren(...original.children);
-    }
+    if (!this._createdRoot && original) restoreTarget(this.el, original);
   }
 
   /** Mounts exactly one expanded tree or minimized flyout presentation. @returns {void} */

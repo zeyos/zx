@@ -117,9 +117,25 @@ function parseMember(entry) {
 }
 
 /**
+ * The arguments a plain callback is called with, as its function type writes them:
+ * `(text: string, copied: boolean) => void` gives `(text: string, copied: boolean)`. The
+ * parentheses stay, so the row reads as an argument list beside the event rows' detail shapes.
+ * @param {string} type The option's type, possibly wrapped: `((state: unknown) => void)|null`.
+ * @returns {string|null} Null when the type is not a function type.
+ */
+function callbackArguments(type) {
+  const start = type.indexOf('(');
+  const list = start === -1 ? null : balanced(type, start, '(', ')');
+  if (!list) return null;
+  if (/^\s*=>/.test(type.slice(list.end))) return `(${list.value.trim()})`;
+  // Parentheses around the whole function type, there to carry a `|null`.
+  return callbackArguments(list.value);
+}
+
+/**
  * Splits an options typedef into the options proper and the `on*` listeners, which document the
  * component's events: the name is the tag without `on`, and the payload is the `CustomEvent`
- * type argument.
+ * type argument — or, for a callback that is handed plain arguments, the argument list.
  * @param {ReturnType<typeof parseMember>[]} members
  * @returns {{options: object[], events: object[]}}
  */
@@ -140,7 +156,7 @@ function partition(members) {
     const detail = /CustomEvent<([\s\S]*)>\s*\)/.exec(member.type);
     events.push({
       name: member.name.slice(2),
-      payload: detail ? detail[1].trim() : null,
+      payload: detail ? detail[1].trim() : callbackArguments(member.type),
       // Kept whole. A listener's own sentence is usually thin ("Change listener."), so the
       // documentation app prefers the reference's note where there is one and falls back to this.
       description: member.description

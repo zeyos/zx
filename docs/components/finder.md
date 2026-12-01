@@ -7,7 +7,9 @@ Full reference: https://zx.zeyos.com/docs/llms.md · Live demo: https://zx.zeyos
 Miller-columns hierarchy browser: each column lists the children of the row selected in the column
 to its left. The columns are linked listboxes sharing **one**
 tab stop. The constructor applies `path` silently, so read `getNodes()` for the first paint of any
-breadcrumb.
+breadcrumb. The nodes in `items` and those `load` returns are never written to: loaded children
+are kept by the component, `getNodes()` and the events hand back the same objects, and `setItems()`
+starts over, loading again.
 
 - **Options** — `items` (the same nested shape as `TreeView`), `valueKey`, `labelKey`,
   `childrenKey`, `path: []` (initial selection, root first), `load: (node)=>Promise<children>`,

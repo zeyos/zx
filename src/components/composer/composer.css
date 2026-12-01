@@ -23,7 +23,7 @@
   color: var(--zx-color-text);
 }
 
-.zx-composer[aria-disabled="true"] .zx-composer__frame {
+.zx-composer[data-disabled="true"] .zx-composer__frame {
   opacity: 0.6;
 }
 

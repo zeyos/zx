@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { glob } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 
 /*
  * `Component` is generic over its options type, and a subclass only gets a typed constructor if it
@@ -23,7 +23,7 @@ const DERIVED_CLASS = /export class (\w+) extends (?!Component\b|EventTarget\b)(
 async function sources() {
   const root = fileURLToPath(new URL('../../src/', import.meta.url));
   const files = [];
-  for await (const entry of glob('**/*.js', { cwd: root })) {
+  for (const entry of (await readdir(root, { recursive: true })).filter((name) => name.endsWith('.js'))) {
     files.push({ file: entry, source: readFileSync(root + entry, 'utf8') });
   }
   return files;

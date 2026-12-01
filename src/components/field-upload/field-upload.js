@@ -353,7 +353,7 @@ export class FieldUpload extends Component {
             let response = parseResponse(xhr.responseText);
             if (http) {
               try { response = xhr.responseText ? JSON.parse(xhr.responseText) : null; }
-              catch (cause) { throw new Error('Invalid JSON response', { cause }); }
+              catch (cause) { throw new Error(this.msg('fieldUpload.invalidResponse'), { cause }); }
               response = parseResult(response);
             }
             if (xhr.status < 200 || xhr.status >= 300) {
@@ -367,7 +367,7 @@ export class FieldUpload extends Component {
         });
         listen(xhr, 'error', () => reject(new Error(this.msg('fieldUpload.requestFailed'))));
         listen(xhr, 'abort', () => reject(abortError()));
-        listen(xhr, 'timeout', () => reject(new DOMException('Request timed out', 'TimeoutError')));
+        listen(xhr, 'timeout', () => reject(new DOMException(this.msg('fieldUpload.timedOut'), 'TimeoutError')));
         xhr.send(createFormData(options.files, options.paramName, options.data));
       });
     } catch (error) {

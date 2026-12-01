@@ -8,6 +8,36 @@ and friends remain the complete record.
 
 ## Unreleased
 
+## 5.12.1 — 2026-12-01
+
+Fixes: a second `destroy()` that does nothing, lazily loaded children that stay out of the
+application's data, a Composer that no longer calls its whole root disabled, and a navigation
+search that respects the folders closed in it.
+
+### Fixed
+
+- **Repeated `destroy()`:** a second `destroy()` on a component that enhanced an existing element
+  does nothing. It used to put the element's original markup back again, over whatever had been
+  mounted on it since. `restoreTarget()` restores a snapshot once.
+- **Finder:** lazily loaded children are kept by the component instead of being written to the
+  application's nodes, so frozen nodes load too; `getNodes()` and the events hand back the same
+  objects as before, and `setItems()` loads again. **TreeView** copies what `load` returns, as it
+  copies `items`.
+- **Composer:** `setDisabled(true)` marks the root `data-disabled="true"` instead of
+  `aria-disabled`, which told assistive technology that the application's own `controls` — still
+  operable — were disabled too. Styles that matched `.zx-composer[aria-disabled="true"]` match
+  `[data-disabled="true"]` now.
+- **Composer:** the mention suggestions leave with the shared anchored-overlay exit instead of
+  vanishing. The text, the keys and `aria-activedescendant` change at once, as before.
+- **AppSidebar navigation search:** Enter in the field goes to the first match that is shown, not
+  one inside a folder closed among the results; clearing the field no longer reopens a folder
+  above the current destination that had been closed.
+- **FieldUpload:** a timed-out request and an unreadable JSON answer are stated in the active
+  language, through the new `fieldUpload.timedOut` and `fieldUpload.invalidResponse` messages.
+- **API reference:** callback options that are handed plain arguments — `Button` `onclick`,
+  `CopyButton` and `ProseAnchors` `oncopy`, the splitters' and the stream adapters' callbacks —
+  list those arguments in `docs/api.json`.
+
 ## 5.12.0 — 2026-12-01
 
 A new licence, and navigation that scales: AppSidebar sections that fold and a search over the

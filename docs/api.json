@@ -451,22 +451,22 @@
     "events": [
       {
         "name": "toolresult",
-        "payload": null,
+        "payload": "(id: string, result: Record<string, unknown>)",
         "description": "What the person decided, for the application to send back to the agent. An approval answers `{approved: true}` or `{approved: false, reason?}`; a surface tool its reply, with `errors` when the surface had any; a `show` surface with no actions answers at once with `{shown: true, surface, errors?}` and stays on screen; a surface tool whose arguments are not a surface answers at once with `{error: 'invalid-arguments'}`, and one the thread cannot draw with `{error: 'surface-unavailable'}`. It fires once for a call. In AG-UI 1.0 the application turns it into a `resume` entry (`{interruptId, status: 'resolved', payload}`) when the run ended with an interrupt for the call, or into a tool message (`{role: 'tool', toolCallId, content}`) when it ended with the call among its `pendingToolCallIds`; either goes in the next run's input."
       },
       {
         "name": "state",
-        "payload": null,
+        "payload": "(state: unknown)",
         "description": "The application state after each snapshot or delta."
       },
       {
         "name": "unknown",
-        "payload": null,
+        "payload": "(event: AgUiEvent)",
         "description": "Every event the adapter does not draw: unknown types, and known ones without a place in the thread (steps, message snapshots, activities, raw and encrypted values, subagents, custom events of another name)."
       },
       {
         "name": "error",
-        "payload": null,
+        "payload": "(problem: AgUiProblem)",
         "description": "Problems found in the stream."
       }
     ],
@@ -2458,7 +2458,7 @@
     "events": [
       {
         "name": "click",
-        "payload": null,
+        "payload": "(event: MouseEvent)",
         "description": "Click callback."
       }
     ],
@@ -4743,7 +4743,7 @@
     "events": [
       {
         "name": "copy",
-        "payload": null,
+        "payload": "(text: string, copied: boolean)",
         "description": "Called with the text and whether the clipboard accepted it."
       }
     ],
@@ -7857,17 +7857,17 @@
     "events": [
       {
         "name": "text",
-        "payload": null,
+        "payload": "(text: string)",
         "description": "Receives prose, as it arrives, unchanged."
       },
       {
         "name": "line",
-        "payload": null,
+        "payload": "(line: string)",
         "description": "Receives each line inside a surface fence."
       },
       {
         "name": "error",
-        "payload": null,
+        "payload": "(error: StreamError)",
         "description": "Receives an over-long line inside a fence and a fence still open at `end()`."
       }
     ],
@@ -9000,7 +9000,7 @@
     "events": [
       {
         "name": "error",
-        "payload": null,
+        "payload": "(error: StreamError)",
         "description": "Receives an over-long line's report."
       }
     ],
@@ -11229,7 +11229,7 @@
     "events": [
       {
         "name": "copy",
-        "payload": null,
+        "payload": "(url: string, copied: boolean)",
         "description": "Called with the address and whether the clipboard took it."
       }
     ],
@@ -16528,27 +16528,27 @@
     "events": [
       {
         "name": "approval",
-        "payload": null,
+        "payload": "(approvalId: string, approved: boolean, reason?: string)",
         "description": "The person decided. The application sends the answer with its next request."
       },
       {
         "name": "data",
-        "payload": null,
+        "payload": "(name: string, data: unknown, id?: string)",
         "description": "A `data-<name>` part. With an `id` it replaces the earlier value of that name and id. What went out here stays with the application: a `reset-step` takes back what was drawn, not what was delivered."
       },
       {
         "name": "metadata",
-        "payload": null,
+        "payload": "(metadata: unknown)",
         "description": "Metadata of the message."
       },
       {
         "name": "unknown",
-        "payload": null,
+        "payload": "(part: UiMessagePart)",
         "description": "A part the adapter does not draw."
       },
       {
         "name": "error",
-        "payload": null,
+        "payload": "(error: Error)",
         "description": "A part out of order, or a tile that failed."
       }
     ],

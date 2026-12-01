@@ -3,13 +3,13 @@
 /*
  * Zx website chrome.
  *
- * The marketing surfaces follow the ZeyOS visual language (www.zeyos.com): Inter, deep slate-to-
- * black bands, the ZeyOS green as the single accent, heavy tightly-tracked headings, uppercase
- * eyebrow labels, and translucent cards. The documentation application uses
+ * The marketing surfaces share one visual language: Inter, deep slate-to-black bands, the brand
+ * green as the single accent, heavy tightly-tracked headings, uppercase eyebrow labels, and
+ * translucent cards. The documentation application uses
  * the themeable `--zx-*` component tokens instead so they follow the light/dark switch.
  *
  * Site-only colours live in the `--site-*` namespace below and are deliberately fixed: the
- * marketing bands are always dark, exactly like zeyos.com.
+ * marketing bands are always dark, whatever the theme.
  */
 
 /* Inter, self-hosted (SIL Open Font License, assets/fonts/inter/OFL.txt): the variable Latin and

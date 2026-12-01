@@ -2986,7 +2986,9 @@ const cases = [
     assert(input.getAttribute('aria-activedescendant') === list.querySelector('[aria-selected="true"]')?.id,
       'the active suggestion is not exposed');
     key('Enter');
-    assert(input.value === 'Ask @Finance agent ' && list.hidden, 'Enter did not pick the suggestion');
+    // Closed in the call; the list itself is hidden and emptied once its exit is over.
+    assert(input.value === 'Ask @Finance agent ' && !list.matches(':popover-open') && !input.hasAttribute('aria-controls'),
+      'Enter did not pick the suggestion');
     assert(!input.hasAttribute('aria-activedescendant'), 'a closed list left aria-activedescendant');
     assert(sends === 1, 'picking a suggestion sent the message');
 

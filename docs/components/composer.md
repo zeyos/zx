@@ -132,9 +132,11 @@ the application, which owns the conversation and the transport.
   highlighted `role="option"`), and a polite status says how many there are. Attachments and
   context chips are labelled lists, each chip with a button named "Remove <name>". Send is never
   disabled while the composer is live (it is `aria-disabled` when there is nothing to send), so
-  the focus it holds survives a run ending. A toggled tool states itself with `aria-pressed`, not
-  colour alone. The queue is a labelled ordered list; each row's toolbar is named by its text, and
-  when a message leaves the queue the focus stays on the row, on the row now in its place, or in the
-  text.
+  the focus it holds survives a run ending. `setDisabled(true)` disables the text and the
+  composer's own buttons and marks the root `data-disabled="true"` for styling; the root is not
+  `aria-disabled`, because the application's `controls` stay operable. A toggled tool states itself
+  with `aria-pressed`, not colour alone. The queue is a labelled ordered list; each row's toolbar
+  is named by its text, and when a message leaves the queue the focus stays on the row, on the row
+  now in its place, or in the text.
 - **Draft** — with `draftKey`, the unsent text is kept through `storage('composer')`, restored
   when the composer is created without a `value`, and cleared on send and `clear()`.

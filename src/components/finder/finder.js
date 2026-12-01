@@ -70,6 +70,12 @@ export class Finder extends Component {
     this._activeColumn = 0;
     /** @type {Map<unknown, Promise<{children?: TreeNode[], error?: Error}>>} In-flight lazy loads, keyed by node ID. */
     this._loading = new Map();
+    /**
+     * Children the loader returned, by the branch they belong to. They are kept here, never
+     * written to the node: the nodes are the application's own objects.
+     * @type {WeakMap<TreeNode, TreeNode[]>}
+     */
+    this._loaded = new WeakMap();
     this._loadGeneration = 0;
     this._destroyed = false;
     this._pathSequence = 0;
@@ -78,8 +84,8 @@ export class Finder extends Component {
 
     const root = /** @type {HTMLElement} */ (this.el ?? h('div'));
     this.el = root;
-    this._readers = createReaders(this.options);
-    this._childrenKey = this.options.childrenKey ?? 'children';
+    const readers = createReaders(this.options);
+    this._readers = { ...readers, children: (node) => this._loaded.get(node) ?? readers.children(node) };
 
     root.style.setProperty('--zx-finder-column', `${Number(this.options.columnWidth) || 220}px`);
     if (this.options.height !== null) {
@@ -157,7 +163,7 @@ export class Finder extends Component {
       const node = level.find((candidate) => Object.is(this._readers.value(candidate), id));
       if (!node) break;
       path.push(id);
-      if (!isBranch(node, this._readers)) break;
+      if (!this._isBranch(node)) break;
       await this._ensureChildren(node, sequence);
       // A slower earlier call must not overwrite a newer path once its loaders resolve.
       if (this._destroyed || sequence !== this._pathSequence) return this;
@@ -191,6 +197,7 @@ export class Finder extends Component {
     this._pathSequence += 1;
     this._loadGeneration += 1;
     this._loading.clear();
+    this._loaded = new WeakMap();
     this._items = Array.isArray(items) ? items.slice() : [];
     this._path = [];
     this._render({});
@@ -219,7 +226,7 @@ export class Finder extends Component {
     const columns = [{ nodes: this._items, selectedId: this._path[0], owner: null }];
 
     nodes.forEach((node, index) => {
-      if (!isBranch(node, this._readers)) return;
+      if (!this._isBranch(node)) return;
       const children = this._readers.children(node) ?? [];
       columns.push({ nodes: children, selectedId: this._path[index + 1], owner: node });
     });
@@ -229,7 +236,7 @@ export class Finder extends Component {
 
     const elements = columns.map((column, index) => this._renderColumn(column, index));
     const leaf = nodes[nodes.length - 1] ?? null;
-    if (this.options.preview && leaf && !isBranch(leaf, this._readers)) {
+    if (this.options.preview && leaf && !this._isBranch(leaf)) {
       const content = this.options.preview(leaf);
       if (content) elements.push(h('div', { class: 'zx-finder__preview' }, content));
     }
@@ -268,7 +275,7 @@ export class Finder extends Component {
 
     for (const node of column.nodes) {
       const id = this._readers.value(node);
-      const branch = isBranch(node, this._readers);
+      const branch = this._isBranch(node);
       const selected = column.selectedId !== undefined && Object.is(id, column.selectedId);
       const row = h('div', {
         class: 'zx-finder__row',
@@ -320,7 +327,7 @@ export class Finder extends Component {
     const node = this._columnNodes(column)[index];
     // Branches open on double-click; only leaves are "activated".
     if (!node) return;
-    if (isBranch(node, this._readers)) void this._enter(column, index);
+    if (this._isBranch(node)) void this._enter(column, index);
     else this.emit('activate', { node, id: this._readers.value(node) });
   }
 
@@ -354,7 +361,7 @@ export class Finder extends Component {
       case 'ArrowRight': {
         event.preventDefault();
         const node = nodes[current];
-        if (!node || !isBranch(node, this._readers)) return;
+        if (!node || !this._isBranch(node)) return;
         void this._enter(column, current);
         return;
       }
@@ -371,7 +378,7 @@ export class Finder extends Component {
         event.preventDefault();
         const node = nodes[current];
         if (!node) return;
-        if (isBranch(node, this._readers)) void this._enter(column, current);
+        if (this._isBranch(node)) void this._enter(column, current);
         else this.emit('activate', { node, id: this._readers.value(node) });
         return;
       }
@@ -404,7 +411,7 @@ export class Finder extends Component {
     }
     this._path = [...this._path.slice(0, column), id];
     this._activeColumn = column;
-    if (isBranch(node, this._readers)) await this._ensureChildren(node, sequence);
+    if (this._isBranch(node)) await this._ensureChildren(node, sequence);
     if (this._destroyed || sequence !== this._pathSequence) return;
     this._render({ focus });
     this._emitChange();
@@ -467,9 +474,19 @@ export class Finder extends Component {
     if (this._destroyed || generation !== this._loadGeneration) return;
     if (this._loading.get(id) === request) this._loading.delete(id);
     if (sequence !== this._pathSequence) return;
-    node[this._childrenKey] = result.children ?? [];
     if ('error' in result) this.emit('error', { error: result.error, node, id });
-    else if (node[this._childrenKey].length === 0) node.hasChildren = false;
+    else this._loaded.set(node, result.children ?? []);
+  }
+
+  /**
+   * Whether a node has children or may still load some. A branch whose loader returned nothing
+   * is a leaf from then on, whatever its `hasChildren` says.
+   * @param {TreeNode} node Node to inspect.
+   * @returns {boolean}
+   */
+  _isBranch(node) {
+    if (this._loaded.get(node)?.length === 0) return false;
+    return isBranch(node, this._readers);
   }
 
   /** @param {number} column @returns {TreeNode[]} */

@@ -1269,7 +1269,10 @@ function findSpatialLauncherOption(options, current, direction) {
 }
 
 /**
- * Ranks launcher items using the current ZeyOS application tiers.
+ * Ranks launcher items for a query. Groups keep their order; within one, an exact label comes
+ * first, then a label that starts with the query, a word in it that does, a label or keyword that
+ * contains it, an id that contains it, and last the label's initials. Without a query, pinned
+ * items lead.
  * @param {RankedLauncherItem[]} items Items to rank.
  * @param {string} query Query.
  * @param {number} [limit=100] Maximum returned items.

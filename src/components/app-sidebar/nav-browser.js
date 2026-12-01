@@ -72,6 +72,8 @@ export class NavBrowser extends Component {
       ? folderIds(this._nodes)
       : (this.options.expanded ?? []).map((id) => findId(this._nodes, id)).filter((id) => id !== null)));
     for (const id of ancestorIds(this._nodes, this._active)) this._browsing.add(id);
+    // The folders open in the tree now shown: the browsing state, or a query's own.
+    this._open = this._browsing;
     this._treeId = uid('zx-app-sidebar-browser-tree');
 
     const input = /** @type {HTMLInputElement} */ (h('input', {
@@ -173,7 +175,14 @@ export class NavBrowser extends Component {
     /** @type {HTMLElement} */ (this.refs.status).textContent = filtering
       ? this.msgPlural('appSidebar.searchResults', result.count, String(result.count))
       : '';
+    // A query's folders start open and are the person's to close; the empty field has its own.
+    const open = filtering ? new Set(result.open) : this._browsing;
+    this._open = open;
     if (filtering && result.count === 0) return;
+    // The tree opens the folders above the selection it is built with. While browsing, one the
+    // person closed stays closed — the empty field brings the tree back as it was left — so the
+    // selection is then set on the finished tree, which opens nothing.
+    const shown = filtering || ancestorIds(this._nodes, this._active).every((id) => open.has(id));
     const tree = new TreeView(null, {
       items: result.items,
       valueKey: 'id',
@@ -183,8 +192,8 @@ export class NavBrowser extends Component {
       // A dialog or a phone is narrower than the page: the step follows the tree's width.
       indent: 'auto',
       selection: 'single',
-      selected: this._active === null ? [] : [this._active],
-      expanded: filtering ? result.open : [...this._browsing],
+      selected: this._active === null || !shown ? [] : [this._active],
+      expanded: [...open],
       label: this.options.title,
       renderLabel: (node) => this._label(/** @type {NavTreeNode} */ (node))
     });
@@ -193,11 +202,11 @@ export class NavBrowser extends Component {
       const { node } = /** @type {CustomEvent<{node: NavTreeNode}>} */ (event).detail;
       if (!node.children && !node.disabled) this._choose(node.id);
     });
-    // Folders opened and closed while browsing are the browsing state the empty field returns to.
-    if (!filtering) {
-      tree.on('expand', (event) => this._browsing.add(/** @type {CustomEvent} */ (event).detail.id));
-      tree.on('collapse', (event) => this._browsing.delete(/** @type {CustomEvent} */ (event).detail.id));
-    }
+    if (!shown) tree.setSelection([this._active]);
+    // Folders opened and closed while browsing are the browsing state the empty field returns to;
+    // those closed among the matches hide what Enter in the field would otherwise go to.
+    tree.on('expand', (event) => open.add(/** @type {CustomEvent} */ (event).detail.id));
+    tree.on('collapse', (event) => open.delete(/** @type {CustomEvent} */ (event).detail.id));
     this.refs.body.append(tree.el);
     this._tree = tree;
   }
@@ -235,7 +244,7 @@ export class NavBrowser extends Component {
       if (first) this._tree.focusNode(first.id);
     } else if (event.key === 'Enter' && this._words.length > 0 && this._tree) {
       event.preventDefault();
-      const first = firstDestination(/** @type {NavTreeNode[]} */ (this._tree.getItems()));
+      const first = firstDestination(/** @type {NavTreeNode[]} */ (this._tree.getItems()), this._open);
       if (first) this._choose(first.id);
     }
   }
@@ -332,17 +341,19 @@ function folderIds(nodes) {
 }
 
 /**
- * The first destination in the order the tree shows them.
+ * The first destination the tree shows, top to bottom: one inside a closed folder is not shown.
  * @param {NavTreeNode[]} nodes
+ * @param {Set<string|number>} open The folders that are open.
  * @returns {NavTreeNode|null}
  */
-function firstDestination(nodes) {
+function firstDestination(nodes, open) {
   for (const node of nodes) {
     if (!node.children) {
       if (!node.disabled) return node;
       continue;
     }
-    const below = firstDestination(node.children);
+    if (!open.has(node.id)) continue;
+    const below = firstDestination(node.children, open);
     if (below) return below;
   }
   return null;

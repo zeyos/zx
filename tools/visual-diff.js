@@ -21,8 +21,11 @@
  * Without `--out` it lands in a new directory under the system's temporary directory, so runs in
  * parallel do not overwrite each other; the path is printed either way.
  *
- * Exits 0 when nothing differs, 1 when a section differs, and 2 when the tool could not run. The
- * worktree and both servers are removed on every way out except SIGKILL.
+ * Exits 0 when nothing differs, 1 when a section differs, and 2 when the tool could not run — which
+ * includes a page that reported a problem while it was captured (an uncaught error, a
+ * `console.error`, a failed request, a page that never became ready): its screenshots are of a
+ * broken page, so the report is still written but says nothing reliable. The worktree and both
+ * servers are removed on every way out except SIGKILL.
  *
  * Requires an installed Google Chrome (or the browser `ZX_BROWSER_CHANNEL` /
  * `ZX_BROWSER_EXECUTABLE_PATH` selects), like `npm run test:browser`.
@@ -253,6 +256,12 @@ async function main() {
       ? `No differences: ${counts.unchanged} sections unchanged.`
       : `${differences.length} of ${counts.sections} sections differ.`);
     console.log(`Report: ${join(out, 'index.html')}`);
+    if (report.problems.length > 0) {
+      // A page that failed while it was captured may look the same as a working one.
+      console.error(`visual-diff: ${report.problems.length} problem${report.problems.length === 1 ? '' : 's'} `
+        + 'reported while capturing (listed above); the comparison is not reliable.');
+      return EXIT_FAILED;
+    }
     return differences.length === 0 ? EXIT_SAME : EXIT_DIFFERENT;
   } finally {
     await browser.close();

@@ -12,8 +12,11 @@ import { startServer } from '../../tools/serve-child.js';
  */
 
 test('a smoke result passes only with completed checks and no failures', () => {
-  assert.equal(smokeVerdict('source', { passed: 12, failed: 0, results: [{ passed: true }] }, 'pass').ok, true);
-  assert.equal(smokeVerdict('dist', { passed: true, failed: 0, results: [{ name: 'bundle', passed: true }] }, 'pass').ok, true);
+  const surface = { component: 'Select', create: true, exercise: true, destroy: true, recreate: true };
+  const source = smokeVerdict('source', { passed: 2, failed: 0, results: [surface, { ...surface, component: 'Table' }] }, 'pass');
+  assert.deepEqual([source.ok, source.count], [true, 2]);
+  const dist = smokeVerdict('dist', { passed: true, failed: 0, results: [{ name: 'bundle', passed: true }] }, 'pass');
+  assert.deepEqual([dist.ok, dist.count], [true, 1]);
 
   // The shapes that used to pass because they hold no failing entry to find.
   for (const [name, result] of [
@@ -30,8 +33,23 @@ test('a smoke result passes only with completed checks and no failures', () => {
     assert.equal(smokeVerdict(name, result).ok, false, `${name}: ${JSON.stringify(result)}`);
   }
   // A failing entry, or a page that says it failed, still fails.
-  assert.equal(smokeVerdict('source', { passed: 3, failed: 0, results: [{ passed: false }] }).ok, false);
-  assert.equal(smokeVerdict('source', { passed: 3, failed: 0, results: [] }, 'fail').ok, false);
+  assert.equal(smokeVerdict('source', { passed: 1, failed: 0, results: [surface, { ...surface, destroy: false }] }).ok, false);
+  assert.equal(smokeVerdict('dist', { passed: true, failed: 0, results: [{ name: 'bundle', passed: false }] }).ok, false);
+  assert.equal(smokeVerdict('source', { passed: 1, failed: 0, results: [surface] }, 'fail').ok, false);
+});
+
+test('a suite that ran no checks fails, whatever totals it states', () => {
+  const surface = { component: 'Select', create: true, exercise: true, destroy: true, recreate: true };
+  // Totals with nothing behind them.
+  const empty = smokeVerdict('source', { passed: 4, failed: 0, results: [] }, 'pass');
+  assert.equal(empty.ok, false);
+  assert.equal(empty.count, 0);
+  assert.ok(empty.reasons.some((reason) => /ran no checks/.test(reason)), empty.reasons.join('; '));
+  assert.equal(smokeVerdict('dist', { passed: true, failed: 0, results: [] }, 'pass').reasons.some((reason) => /ran no checks/.test(reason)), true);
+  // More passes stated than entries completed, and entries that state no phase at all.
+  assert.equal(smokeVerdict('source', { passed: 12, failed: 0, results: [surface] }, 'pass').ok, false);
+  assert.equal(smokeVerdict('source', { passed: 1, failed: 0, results: [{ passed: true }] }, 'pass').ok, false);
+  assert.equal(smokeVerdict('dist', { passed: true, failed: 0, results: [{ name: 'bundle' }] }, 'pass').ok, false);
 });
 
 test('the dev server child starts on a free port, serves this tree, and survives a malformed path', async () => {

@@ -1,5 +1,5 @@
 import { Component } from '../../core/component.js';
-import { h } from '../../core/dom.js';
+import { h, restoreTarget, snapshotTarget } from '../../core/dom.js';
 import { ICON_SIZE, icon } from '../../core/icons.js';
 import { Avatar } from '../avatar/avatar.js';
 import { MenuButton } from '../menu-button/menu-button.js';
@@ -75,10 +75,7 @@ export class AccountMenu extends Component {
     this._createdRoot = this.el === null;
     const root = /** @type {HTMLElement} */ (this.el ?? h('div'));
     this.el = root;
-    this._original = this._createdRoot ? null : {
-      attributes: Array.from(root.attributes, (attribute) => [attribute.name, attribute.value]),
-      children: Array.from(root.childNodes)
-    };
+    this._original = this._createdRoot ? null : snapshotTarget(root);
     this._account = normalizeAccount(this.options.account);
     root.dataset.compact = String(Boolean(this.options.compact));
     root.replaceChildren(h('button', {
@@ -161,11 +158,7 @@ export class AccountMenu extends Component {
     this._menu.destroy();
     this._avatar.destroy();
     super.destroy();
-    if (!this._createdRoot && original) {
-      for (const attribute of Array.from(this.el.attributes)) this.el.removeAttribute(attribute.name);
-      for (const [name, value] of original.attributes) this.el.setAttribute(name, value);
-      this.el.replaceChildren(...original.children);
-    }
+    if (!this._createdRoot && original) restoreTarget(this.el, original);
   }
 
   /** @returns {void} */

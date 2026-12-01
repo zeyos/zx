@@ -216,20 +216,20 @@ export function pageFitStep({ size, current, trail = [], viewport, settled = nul
  * — `page`, `pageSize`, and the zero-based row `offset = (page - 1) * pageSize` — and lets the
  * application fetch it.
  *
- * The pager is one-based and defaults to 25 rows per page. The ZeyOS bindings are zero-based,
- * default to 50 rows, and append pages above zero unless told to replace, so connecting the two
- * takes a small mapping rather than a direct hand-off:
+ * The pager is one-based and defaults to 25 rows per page. A data source that counts pages from
+ * zero, has another default page size, or appends unless told to replace takes a small mapping
+ * rather than a direct hand-off:
  *
  * ```js
- * const binding = zeyosTable(client, 'contacts', { pageSize: 25 });
- * const pager = new Pagination(host, { pageSize: binding.pageSize });
+ * const source = createContactList({ pageSize: 25 }); // the application's own loader
+ * const pager = new Pagination(host, { pageSize: source.pageSize });
  * pager.on('change', async ({ detail }) => {
- *   const result = await binding.load({ page: detail.page - 1, pageSize: detail.pageSize, replace: true });
+ *   const result = await source.load({ page: detail.page - 1, pageSize: detail.pageSize, replace: true });
  *   pager.setTotal(result.count ?? 0);
  * });
  * ```
  *
- * In `loadmore` mode each `change` stands for one `binding.loadMore()`, which appends.
+ * In `loadmore` mode each `change` stands for one load that appends to the rows already shown.
  *
  * Two things adapt the pager to the screen. `pageSize: 'auto'` fits the page to `viewport` — no
  * scrollbar, no empty half page — and follows it as the window, the theme's row height, or a drawer changes

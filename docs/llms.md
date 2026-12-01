@@ -2875,8 +2875,8 @@ adapter to compile into its own backend query language.
 
 Hierarchical tree implementing the APG **tree** pattern. Rows render as a flat list carrying
 `aria-level`/`aria-setsize`/`aria-posinset` (the flattened variant the APG allows) rather than
-nested `role="group"` containers. The component clones `items`, so lazily loaded children never
-mutate the caller's data.
+nested `role="group"` containers. The component clones `items` and what `load` returns, so lazily
+loaded children never mutate the caller's data.
 
 - **Options** — `items` (nested), `valueKey: 'ID'`, `labelKey: 'name'`, `childrenKey: 'children'`,
   `expanded: []`, `selection: 'single'|'multi'|false`, `selected: []`, `checkboxes: false`
@@ -2944,7 +2944,9 @@ mutate the caller's data.
 Miller-columns hierarchy browser: each column lists the children of the row selected in the column
 to its left. The columns are linked listboxes sharing **one**
 tab stop. The constructor applies `path` silently, so read `getNodes()` for the first paint of any
-breadcrumb.
+breadcrumb. The nodes in `items` and those `load` returns are never written to: loaded children
+are kept by the component, `getNodes()` and the events hand back the same objects, and `setItems()`
+starts over, loading again.
 
 - **Options** — `items` (the same nested shape as `TreeView`), `valueKey`, `labelKey`,
   `childrenKey`, `path: []` (initial selection, root first), `load: (node)=>Promise<children>`,
@@ -3880,8 +3882,10 @@ inline; every rail state opens descendants toward the workspace in anchored flyo
   opens as the menu is, down to the current destination. Typing filters the tree to the
   destinations every word matches — in their label or a folder above, ignoring case and
   diacritics — with those folders open, the matches marked and the count announced. ↓ moves from
-  the field into the tree; Enter in the field goes to the first match; a click or Enter goes to a
-  destination and opens or closes a folder; typing on a row returns to the field; Esc closes.
+  the field into the tree; Enter in the field goes to the first match that is shown (one inside a
+  folder closed among the results is not); a click or Enter goes to a destination and opens or
+  closes a folder; typing on a row returns to the field; Esc closes. Clearing the field brings the
+  tree back as it was browsed, the folders that were closed still closed.
   `openSearch(id?)` opens the same dialog over a section or folder, or over the whole navigation
   (in the modules layout, the modules as folders) — from an application's own button or key, the
   minimized rail included; the sidebar binds no shortcut. Choosing a destination closes the dialog,
@@ -4708,10 +4712,12 @@ the application, which owns the conversation and the transport.
   highlighted `role="option"`), and a polite status says how many there are. Attachments and
   context chips are labelled lists, each chip with a button named "Remove <name>". Send is never
   disabled while the composer is live (it is `aria-disabled` when there is nothing to send), so
-  the focus it holds survives a run ending. A toggled tool states itself with `aria-pressed`, not
-  colour alone. The queue is a labelled ordered list; each row's toolbar is named by its text, and
-  when a message leaves the queue the focus stays on the row, on the row now in its place, or in the
-  text.
+  the focus it holds survives a run ending. `setDisabled(true)` disables the text and the
+  composer's own buttons and marks the root `data-disabled="true"` for styling; the root is not
+  `aria-disabled`, because the application's `controls` stay operable. A toggled tool states itself
+  with `aria-pressed`, not colour alone. The queue is a labelled ordered list; each row's toolbar
+  is named by its text, and when a message leaves the queue the focus stays on the row, on the row
+  now in its place, or in the text.
 - **Draft** — with `draftKey`, the unsent text is kept through `storage('composer')`, restored
   when the composer is created without a `value`, and cleared on send and `clear()`.
 <!-- /doc -->

@@ -69,18 +69,21 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 }
 
 /**
- * Judges what a suite page published. The result's shape is checked, not just its failures: a page
- * that crashed before counting anything, or published `{passed: 0, failed: 1, results: []}`, has no
- * failing entry to find and would otherwise read as a pass.
+ * Judges what a suite page published. The verdict rests on the result entries themselves, not on
+ * the totals the page states beside them: a page that crashed before counting anything, or
+ * published `{passed: 4, failed: 0, results: []}`, has no failing entry to find and would otherwise
+ * read as a pass. A suite that ran no checks fails.
  *
- * - source (`tests/smoke/smoke.js`): `{passed: number, failed: number, results: object[]}` — at
- *   least one surface passed, none failed, and no result entry says otherwise.
+ * - source (`tests/smoke/smoke.js`): `{passed: number, failed: number, results: object[]}` — every
+ *   entry went through `create`, `exercise`, `destroy` and `recreate`, there is at least one, and
+ *   `passed` is their number.
  * - dist (`tests/smoke/smoke-dist.html`): `{passed: boolean, failed: number, results: object[]}` —
- *   `passed` is `true`, `failed` is 0, and there is at least one result, none of them failing.
+ *   `passed` is `true`, `failed` is 0, and there is at least one entry, each with `passed: true`.
  * @param {'source'|'dist'} name Suite.
  * @param {unknown} result The suite's global.
  * @param {string|undefined} [state] The finished element's `data-state`, when read.
- * @returns {{ok: boolean, count: number, reasons: string[], failures: object[]}}
+ * @returns {{ok: boolean, count: number, reasons: string[], failures: object[]}} `count` is the
+ *   number of entries that completed.
  */
 export function smokeVerdict(name, result, state) {
   const reasons = [];
@@ -89,20 +92,23 @@ export function smokeVerdict(name, result, state) {
 
   const results = Array.isArray(record.results) ? record.results : null;
   if (!results) reasons.push('`results` is not an array');
-  const failures = (results ?? []).filter((entry) => !entry || entry.passed === false
-    || (entry.create !== undefined && !(entry.create && entry.exercise && entry.destroy && entry.recreate)));
+  /** @param {any} entry @returns {boolean} Whether the entry is a check that ran and passed. */
+  const completed = name === 'dist'
+    ? (entry) => Boolean(entry) && entry.passed === true
+    : (entry) => Boolean(entry && entry.create && entry.exercise && entry.destroy && entry.recreate);
+  const failures = (results ?? []).filter((entry) => !completed(entry));
+  const count = (results ?? []).length - failures.length;
   if (failures.length) reasons.push(`${failures.length} result entr${failures.length === 1 ? 'y' : 'ies'} failed`);
   if (record.failed !== 0) reasons.push(`\`failed\` is ${JSON.stringify(record.failed)}, not 0`);
 
-  let count = 0;
   if (name === 'dist') {
     if (record.passed !== true) reasons.push(`\`passed\` is ${JSON.stringify(record.passed)}, not true`);
-    count = results?.length ?? 0;
-  } else {
-    if (!Number.isInteger(record.passed)) reasons.push(`\`passed\` is ${JSON.stringify(record.passed)}, not a count`);
-    else count = record.passed;
+  } else if (!Number.isInteger(record.passed)) {
+    reasons.push(`\`passed\` is ${JSON.stringify(record.passed)}, not a count`);
+  } else if (results && record.passed !== count) {
+    reasons.push(`\`passed\` is ${record.passed}, but ${count} result entr${count === 1 ? 'y' : 'ies'} completed`);
   }
-  if (count < 1) reasons.push('no check completed');
+  if (count < 1) reasons.push('the suite ran no checks: `results` holds no completed entry');
   if (state !== undefined && state !== 'pass') reasons.push(`the page reports "${state}"`);
   return { ok: reasons.length === 0, count, reasons, failures };
 }
