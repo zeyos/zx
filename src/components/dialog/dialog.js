@@ -13,7 +13,7 @@ import { button } from '../button/button.js';
  * @property {'close'|'cancel'|((dialog: Dialog) => void)} [action='close'] Button action.
  * @property {boolean} [autofocus=false] Whether this button receives initial focus.
  * @property {boolean} [disabled=false] Whether the footer button is disabled.
- * @property {import('../button/button.js').ButtonShortcut} [shortcut] Visible shortcut hint; the host binds the action.
+ * @property {import('../button/button.js').ButtonShortcut|string} [shortcut] Visible shortcut hint; the host binds the action.
  */
 /**
  * @typedef {Object} DialogOptions

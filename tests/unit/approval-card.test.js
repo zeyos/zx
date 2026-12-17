@@ -34,12 +34,10 @@ test('every request status is drawn through a run state with a glyph and a tone'
   assert.ok(Object.isFrozen(APPROVAL_STATES));
 });
 
-test('normalizeApprovalStatus reads known statuses and falls back to pending', () => {
+test('normalizeApprovalStatus reads known statuses, and never offers the answer for an unknown one', () => {
   for (const status of ['pending', 'approved', 'rejected', 'expired']) assert.equal(normalizeApprovalStatus(status), status);
-  assert.equal(normalizeApprovalStatus('done'), 'pending');
-  assert.equal(normalizeApprovalStatus('toString'), 'pending');
-  assert.equal(normalizeApprovalStatus(undefined), 'pending');
-  assert.equal(normalizeApprovalStatus(3), 'pending');
+  for (const status of [undefined, null]) assert.equal(normalizeApprovalStatus(status), 'pending');
+  for (const status of ['failed', 'toString', '', 3, {}]) assert.equal(normalizeApprovalStatus(status), 'expired');
 });
 
 test('normalizeReasonMode reads required and none, and is optional otherwise', () => {
@@ -92,7 +90,7 @@ test('the verdict says who answered and when, or that the run is paused', () => 
   assert.deepEqual(approvalVerdict('approved', { by: 'you' }), { key: 'approvalCard.approvedByUndated', args: ['you'] });
   assert.deepEqual(approvalVerdict('rejected'), { key: 'approvalCard.rejectedByUndated', args: ['you'] });
   assert.deepEqual(approvalVerdict('expired'), { key: 'approvalCard.expiredUndated', args: [] });
-  assert.deepEqual(approvalVerdict('unknown'), { key: 'approvalCard.paused', args: [] });
+  assert.deepEqual(approvalVerdict('failed'), { key: 'approvalCard.expiredUndated', args: [] }, 'an unknown status is not a paused run');
 });
 
 test('answer times read as a clock today, with the day this year, and in full before that', () => {

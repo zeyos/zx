@@ -361,8 +361,9 @@ export class AppRailPresenter extends Component {
       list.append(h('li', {}, control));
       if (hasChildren) this._buildFlyout(child, control, childKey, key);
       else this._interaction.listen(control, 'click', (event) => {
+        const held = this._flyouts.get(key)?.panel.contains(document.activeElement) ?? false;
         const selected = this._select(child, event);
-        if (!selected.defaultPrevented) this._closeFlyoutChain(key);
+        if (!selected.defaultPrevented) this._closeFlyoutChain(key, held);
       });
     }
     const panel = h('div', {
@@ -566,11 +567,24 @@ export class AppRailPresenter extends Component {
       ?? null;
   }
 
-  /** Closes the root flyout that owns a selected descendant. @param {string} key @returns {void} */
-  _closeFlyoutChain(key) {
+  /**
+   * Closes the root flyout that owns a selected descendant. Focus that was on the chosen row would
+   * fall to the page with it, so it goes to the tile — unless a listener has moved it already.
+   * @param {string} key
+   * @param {boolean} held Whether the flyout held focus when the row was chosen.
+   * @returns {void}
+   */
+  _closeFlyoutChain(key, held) {
     let flyout = this._flyouts.get(key) ?? null;
-    while (flyout?.parentKey !== null) flyout = this._flyouts.get(flyout.parentKey) ?? null;
-    if (flyout) this.closeFlyout(flyout.key);
+    while (flyout && flyout.parentKey !== null) flyout = this._flyouts.get(flyout.parentKey) ?? null;
+    if (!flyout) return;
+    const root = flyout;
+    const active = document.activeElement;
+    const lost = !active || active === document.body
+      || [...this._flyouts.values()].some((member) => (member === root || this._isAncestor(root, member))
+        && member.panel.contains(active));
+    this.closeFlyout(root.key);
+    if (held && lost) this._restoreFocus(root.trigger);
   }
 
   /** Reports whether one flyout owns another through its parent chain. @param {RailFlyout} ancestor @param {RailFlyout} descendant @returns {boolean} */

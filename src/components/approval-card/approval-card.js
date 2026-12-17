@@ -230,7 +230,7 @@ export class ApprovalCard extends Component {
 
     const options = this.options;
     /** @type {ApprovalStatus} */
-    this._status = normalizeApprovalStatus(options.status);
+    this._status = this._readStatus(options.status);
     /** @type {Record<string, unknown>} */
     this._values = cloneValues(options.values);
     /** @type {Record<string, FieldOptions>|null} */
@@ -435,6 +435,8 @@ export class ApprovalCard extends Component {
   /**
    * Settles the request from outside: an answer the application received elsewhere, a request
    * that timed out, or a prevented answer the application has now carried out. Emits nothing.
+   * A status the card does not know never offers the answer again: an answered card keeps its
+   * answer, a pending one shows `expired`, and the console names the status.
    * @param {ApprovalStatus} status New status.
    * @param {{by?: string|null, at?: string|Date|null, reason?: string|null}} [answer={}] Who answered,
    *   when (now, by the `now` clock, when left out), and the reason a rejection was given.
@@ -442,7 +444,7 @@ export class ApprovalCard extends Component {
    */
   setStatus(status, answer = {}) {
     if (this._destroyed) return this;
-    const next = normalizeApprovalStatus(status);
+    const next = this._readStatus(status, this._status);
     const changed = next !== this._status;
     this._status = next;
     if (answer && answer.by !== undefined) this._by = textOrNull(answer.by);
@@ -461,6 +463,22 @@ export class ApprovalCard extends Component {
   /** @returns {ApprovalStatus} Where the request stands. */
   getStatus() {
     return this._status;
+  }
+
+  /**
+   * Reads a status from the application and says so when the card does not know it.
+   * @private
+   * @param {unknown} status
+   * @param {ApprovalStatus} [current='pending'] What the card shows now.
+   * @returns {ApprovalStatus}
+   */
+  _readStatus(status, current = 'pending') {
+    const known = normalizeApprovalStatus(status);
+    if (status == null || known === status) return known;
+    const next = current === 'pending' ? known : current;
+    console.warn(`[zx.ApprovalCard] Unknown status "${String(status)}", shown as "${next}". `
+      + `The statuses are ${Object.keys(APPROVAL_STATES).join(', ')}.`);
+    return next;
   }
 
   /** @returns {Record<string, unknown>} A copy of the values, edits included. */
@@ -1043,14 +1061,16 @@ export class ApprovalCard extends Component {
 /* ------------------------------------------------------------------ helpers -- */
 
 /**
- * Reads a request status, falling back to `pending` for anything unknown.
+ * Reads a request status. None means `pending`. A status that is not one of the four says the
+ * request has moved on, so it reads as `expired`, never as `pending`, which would offer the answer.
  * @param {unknown} status
  * @returns {ApprovalStatus}
  */
 export function normalizeApprovalStatus(status) {
+  if (status == null) return 'pending';
   return typeof status === 'string' && Object.hasOwn(APPROVAL_STATES, status)
     ? /** @type {ApprovalStatus} */ (status)
-    : 'pending';
+    : 'expired';
 }
 
 /**

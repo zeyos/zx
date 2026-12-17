@@ -79,6 +79,8 @@ const TABLE_MOTION_ROWS = 500;
  * this preserves a single aligned header/body table without measuring layout in JavaScript. The
  * `fr` columns share what the columns with a CSS length leave over, and never less than their
  * `minWidth`: a container too narrow for that scrolls the table inline instead of squeezing them.
+ * A value the table cannot use, such as grid track syntax (`minmax()`), counts as `auto`, with a
+ * warning in the console.
  * @property {string|number} [minWidth='5rem'] Narrowest an `fr` column gets, as a CSS length or a
  * number of pixels; `0` lifts the floor. Also honoured on an `auto` column of a table with a fixed
  * layout (one with `fr` columns, or `virtual`), where it has no default. The table takes a minimum
@@ -412,6 +414,9 @@ export class Table extends Component {
     this._createdRoot = created;
     this._original = created ? null : snapshotTarget(root);
     this._columns = normalizeTableColumns(this.options.columns);
+    /** @type {Set<string>} The column widths already reported as unusable. */
+    this._reportedWidths = new Set();
+    this._reportWidths();
     this._data = Array.isArray(this.options.data) ? [...this.options.data] : [];
     // Row kinds resolve before the first sort: `_sortData()` refuses to run while the data holds a
     // spanning row, and the initial `sort` option reaches it before anything is rendered.
@@ -725,6 +730,7 @@ export class Table extends Component {
     const previousSort = this.getSort();
     this._abortEdit({ focus: false });
     this._columns = next;
+    this._reportWidths();
     this._hiddenColumns = new Set(previousHidden.filter((id) =>
       next.some((column) => column.id === id)));
     if (this._hiddenColumns.size >= next.length && next[0]) this._hiddenColumns.delete(next[0].id);
@@ -1425,6 +1431,18 @@ export class Table extends Component {
     this._more.textContent = label;
     // Announced as a count rather than a bare "show more", so the size of what is left is audible.
     this._more.setAttribute('aria-label', label);
+  }
+
+  /** Says once which column widths the table cannot use, and what it takes instead. @returns {void} */
+  _reportWidths() {
+    for (const { id, width } of this._columns) {
+      const key = `${id}\n${String(width)}`;
+      if (isTableColumnWidth(width) || this._reportedWidths.has(key)) continue;
+      this._reportedWidths.add(key);
+      console.warn(`[zx.Table] Column "${id}": the width ${JSON.stringify(width)} is not one the table can use, `
+        + 'so the column is sized as "auto". Use a CSS length, a percentage, "auto" or an fr proportion; '
+        + 'minWidth sets the floor of an fr column.');
+    }
   }
 
   /**
@@ -4234,6 +4252,21 @@ function isCssLength(value) {
 }
 
 /**
+ * Whether the table can size a column by a `width`: nothing, `auto`, an `fr` proportion, a CSS
+ * length or function, a percentage, or one of the content keywords. Grid track syntax such as
+ * `minmax(14rem, 3fr)` is none of them; any other function is left to the browser.
+ * @param {unknown} value Column `width`.
+ * @returns {boolean}
+ */
+export function isTableColumnWidth(value) {
+  if (value == null || value === '' || value === 'auto') return true;
+  if (typeof value !== 'string') return false;
+  const text = value.trim();
+  return parseFraction(text) > 0 || isCssLength(text) || /^\d*\.?\d+%$/.test(text) || text === '0'
+    || /^(?!(?:minmax|repeat|fit-content)\()[a-z-]+\(.*\)$/i.test(text) || /^(?:auto|(?:min|max|fit)-content)$/i.test(text);
+}
+
+/**
  * Reads a column's `minWidth`.
  * @param {unknown} value Configured value.
  * @returns {string|null|undefined} A CSS length; null when the column asks for no floor (`0`);
@@ -4269,7 +4302,7 @@ export function tableColumnSizing(columns, options = {}) {
   const layout = total > 0 || options.virtual ? 'fixed' : 'auto';
   const widths = list.map((column, index) => {
     if (fractions[index] > 0) return `${fractions[index] / total * 100}%`;
-    return column?.width && column.width !== 'auto' ? String(column.width) : null;
+    return column?.width && column.width !== 'auto' && isTableColumnWidth(column.width) ? String(column.width) : null;
   });
   if (layout !== 'fixed') return { layout, widths, minInlineSize: null };
 
@@ -4289,7 +4322,7 @@ export function tableColumnSizing(columns, options = {}) {
       floors.set(floor, Math.max(floors.get(floor) ?? 0, total / fractions[index]));
     } else if (isCssLength(column?.width)) {
       lengths.push(String(column.width).trim());
-    } else if (min && (!column?.width || column.width === 'auto')) {
+    } else if (min && widths[index] === null) {
       guarded = true;
       lengths.push(min);
     }

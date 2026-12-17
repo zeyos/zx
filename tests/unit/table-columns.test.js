@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
-  TABLE_FR_MIN_WIDTH, TABLE_INTERACTIVE_SELECTOR, editorSelectsOnEntry, normalizeTableColumns,
+  TABLE_FR_MIN_WIDTH, TABLE_INTERACTIVE_SELECTOR, editorSelectsOnEntry, isTableColumnWidth, normalizeTableColumns,
   tableColumnName, tableColumnPin, tableColumnSizing, tableHeaderGroups, tableHeaderName, tablePinLayout
 } from '../../src/components/table/table.js';
 
@@ -268,4 +268,18 @@ test('sortable and plain headers share the header type, and no gutter is reserve
   const scroll = rule('.zx-table__scroll');
   assert.match(scroll, /scrollbar-gutter:\s*auto/);
   assert.doesNotMatch(css, /scrollbar-gutter:\s*stable/);
+});
+
+test('a width the table cannot use counts as auto', () => {
+  for (const width of [undefined, null, '', 'auto', '2fr', '.5fr', '120px', '14rem', '0', '25%', 'calc(100% - 4rem)',
+    'calc(2 * var(--zx-space-4))', 'var(--column)', 'env(--column, 4rem)', 'round(up, 20%, 1rem)', 'min-content', 'fit-content']) {
+    assert.equal(isTableColumnWidth(width), true, `${width} is usable`);
+  }
+  for (const width of ['minmax(14rem, 3fr)', 'fit-content(20ch)', 'repeat(2, 1fr)', 'minmax(4rem, 1fr) minmax(2rem, calc(1rem))', '2fr 1fr', '0fr', '120', 120, 'wide', {}]) {
+    assert.equal(isTableColumnWidth(width), false, `${JSON.stringify(width)} is not`);
+  }
+  assert.deepEqual(tableColumnSizing([{ id: 'a', width: 'minmax(14rem, 3fr)' }, { id: 'b', width: '25%' }]),
+    { layout: 'auto', widths: [null, '25%'], minInlineSize: null });
+  assert.equal(tableColumnSizing([{ id: 'a', width: 'minmax(1px, 1fr)', minWidth: '10rem' }, { id: 'b', width: '1fr', minWidth: 0 }]).minInlineSize,
+    '10rem', 'its minWidth counts as on any auto column');
 });

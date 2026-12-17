@@ -79,8 +79,10 @@ inline; every rail state opens descendants toward the workspace in anchored flyo
   primary action), or `content` (a node below it, such as a tree or a history) is a panel module:
   choosing its tile shows its panel and fires a cancelable `modulechange`; any other module is a
   destination and fires `select`. The panel starts on `module`, else the module holding `active`,
-  and follows `setActive()` into another module. A `section` at the top level heads its modules on
-  the strip.
+  and follows `setActive()` into another module. While the active route is a destination there is no
+  panel: the strip stands alone, the destination's tile takes the current fill, and `getModule()` is
+  null. Choosing a panel module, `setModule()` or `reveal()` brings it back. A `section` at the top
+  level heads its modules on the strip.
 - **Presentations** — the modules layout shows `'expanded'` (both menus: the strip names its
   modules beside their tiles, and the side menu shows), `'compact'` (the module menu collapsed to
   icons beside the side menu), or `'collapsed'` (the icon strip alone; every module's menu opens as
@@ -123,7 +125,8 @@ inline; every rail state opens descendants toward the workspace in anchored flyo
   semibold label or the text colour, never the accent. Nothing is docked to an edge.
 - **Pointer and focus** — hover or focus reveals rail descendants without stealing focus. Click,
   Enter, Space, and the arrow toward the workspace also open a flyout; Escape, outside activation,
-  or selection closes it. Expanded navigation supports arrows plus Home/End across visible rows.
+  or selection closes it. Choosing a destination in a flyout returns focus to its tile, unless a
+  `select` listener has moved focus already. Expanded navigation supports arrows plus Home/End across visible rows.
 - **Semantics** — persistent navigation uses `<nav>` and nested lists with native links and
   disclosure buttons, not menu or menubar roles. The `<nav>` is the only landmark: a root the
   sidebar creates is a plain `<div>`, and a caller's own root keeps its element and attributes.

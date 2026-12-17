@@ -762,7 +762,8 @@ accept.
   'default'|'primary'|'danger'|'ghost'`, `size: 'md'|'sm'`, `disabled`, `title`, `onclick`.
 - **Shortcut hints** — `shortcut: {label:'N', keys:'N'}` adds a visible key hint, hover text and
   `aria-keyshortcuts`. The host binds the action and owns editing/modality/permission guards;
-  a hint never installs a global handler. Dialog and Sheet footer descriptors accept it too.
+  a hint never installs a global handler. A string, `shortcut: 'N'`, is the visible hint and hover
+  text alone. Dialog and Sheet footer descriptors accept it too.
 - **`buttonGroup([button(…), …])`** → a container that joins the buttons into one control.
 - **Press** — a held button shrinks to `--zx-press-scale` (`.97`) over `--zx-dur-fast` and eases
   back; a disabled one does not move, and under reduced motion the scale is `1`. Icon buttons,
@@ -2076,7 +2077,9 @@ A button that opens a `role="menu"`.
     Choosing one updates it in place — a checkbox toggles, a radio is checked and the other radio
     items of its section (between separators or headings) are unchecked — and `select` reports the
     new state as `detail.checked`. Preventing `select` leaves the state as it was; the item objects
-    passed in are not modified, so call `setItems()` to keep the model in step.
+    passed in are not modified, so call `setItems()` to keep the model in step. A checked action may
+    have an `icon` too: the mark and the icon then each get a column, and every label of the menu
+    starts after both.
   - `{type: 'choice', label, value, options: [{value, label, icon|glyph}], onselect(value, entry,
     menu)}` draws a setting chosen in place — a theme, a layout: the label, then a small segmented
     group of `menuitemradio` options named by it. Choosing an option checks it and calls
@@ -2102,7 +2105,8 @@ A button that opens a `role="menu"`.
   through the overlay stack, so inside a Sheet or Dialog it closes the menu and leaves the sheet
   open; a menu opened inside a modal Dialog is hosted by it and stays usable.
 - **Appearance** — the highlighted item is a neutral step, a checked item keeps its accent check
-  mark, and section headings are sentence-case captions. ContextMenu shares the same rules.
+  mark, and section headings are sentence-case captions. In a menu narrower than its text a
+  `description` wraps and a label ends in an ellipsis. ContextMenu shares the same rules.
 <!-- /doc -->
 
 <!-- doc:context-menu -->
@@ -2202,7 +2206,9 @@ range select.
   scrolls the table inline instead of squeezing the `fr` columns to nothing — in a windowed table
   as well. `minWidth` is also honoured on an `auto` column of a table with a fixed layout (one
   with `fr` columns, or `virtual`), where it has no default; a column with a CSS length `width`
-  ignores it.
+  ignores it. `width` takes a CSS length, a percentage, `'auto'` or an `fr` proportion. Anything
+  else — a number, grid track syntax such as `minmax(14rem, 3fr)` — counts as `auto`, with a warning
+  in the console: write that one as `width: '3fr', minWidth: '14rem'`.
 - **Sticky header** — `stickyHeader: true` sticks the column headers to the top of the table's
   **own scroll region** while its rows scroll. That takes a bounded region: set `height`, or use
   `virtual`, which caps the region at the window height. A table without one grows to the height
@@ -2840,6 +2846,10 @@ adapter to compile into its own backend query language.
   the exported `filterOperators` matrix; applications may explicitly override/add operator IDs. The
   labels in that matrix are English data. `Filter` shows a built-in operator through its
   `filter.op.<id>` message, and an operator the `operators` option supplies through its own `label`.
+- **Choice values** — a choice's `value` is a scalar or a JSON object or array, such as
+  `{ $me: true }` for a value the server resolves. Objects are compared by content, so a value read
+  back from storage finds its choice, and the AST carries it unchanged. A searchable many-valued
+  editor shows a value that no choice has as its JSON.
 - **Relative dates** — `withinLast` and `withinNext` take a span, not two dates: the editor is a
   whole-number amount and a unit select, and the value is the pair `[amount, unit]` with `unit` one
   of `RELATIVE_DATE_UNITS` (`'days'|'weeks'|'months'`), e.g. `[7, 'days']`. `validate()` requires a
@@ -2958,7 +2968,8 @@ starts over, loading again.
 - **Events** — `change {path, nodes, node}`, `activate {node, id}`.
 - **Keyboard** — ↑/↓ move within the active column, → steps into the selected branch and lands on
   its first row, ← returns to the parent column and truncates the path, Home/End, Enter opens a
-  leaf, typing jumps to the next match.
+  leaf, typing jumps to the next match. With nothing selected the first ↓ selects the first row. A
+  key with Ctrl, Meta or Alt held is left to the application and the browser.
 - **Appearance** — the selected row of each column is the path you are on: the neutral
   `--zx-color-bg-current` fill, the text colour and a semibold label, with subtle icons and
   column dividers.
@@ -3292,7 +3303,8 @@ Multi-select combobox that renders its selection as removable tags inside the co
 plus multi-selectable listbox). Use it when the catalogue is too large to show in full: `Checklist`
 shows a fixed set, and `ValueList` takes free text with no catalogue. Unknown IDs passed to
 `setValues` still render as tags, so a stored selection survives a catalogue that has not loaded
-yet. Field type: `tagpicker`.
+yet. An ID may be a JSON object or array: it is compared by content, and shows as JSON while no item
+has it. Field type: `tagpicker`.
 
 - **Options** — `items`, `values: []`, `valueKey: 'ID'`, `labelKey: 'name'`, `iconKey: 'icon'`,
   `colorKey: 'color'`, `toneKey: 'tone'`, `searchKeys`,
@@ -3902,8 +3914,10 @@ inline; every rail state opens descendants toward the workspace in anchored flyo
   primary action), or `content` (a node below it, such as a tree or a history) is a panel module:
   choosing its tile shows its panel and fires a cancelable `modulechange`; any other module is a
   destination and fires `select`. The panel starts on `module`, else the module holding `active`,
-  and follows `setActive()` into another module. A `section` at the top level heads its modules on
-  the strip.
+  and follows `setActive()` into another module. While the active route is a destination there is no
+  panel: the strip stands alone, the destination's tile takes the current fill, and `getModule()` is
+  null. Choosing a panel module, `setModule()` or `reveal()` brings it back. A `section` at the top
+  level heads its modules on the strip.
 - **Presentations** — the modules layout shows `'expanded'` (both menus: the strip names its
   modules beside their tiles, and the side menu shows), `'compact'` (the module menu collapsed to
   icons beside the side menu), or `'collapsed'` (the icon strip alone; every module's menu opens as
@@ -3946,7 +3960,8 @@ inline; every rail state opens descendants toward the workspace in anchored flyo
   semibold label or the text colour, never the accent. Nothing is docked to an edge.
 - **Pointer and focus** — hover or focus reveals rail descendants without stealing focus. Click,
   Enter, Space, and the arrow toward the workspace also open a flyout; Escape, outside activation,
-  or selection closes it. Expanded navigation supports arrows plus Home/End across visible rows.
+  or selection closes it. Choosing a destination in a flyout returns focus to its tile, unless a
+  `select` listener has moved focus already. Expanded navigation supports arrows plus Home/End across visible rows.
 - **Semantics** — persistent navigation uses `<nav>` and nested lists with native links and
   disclosure buttons, not menu or menubar roles. The `<nav>` is the only landmark: a root the
   sidebar creates is a plain `<div>`, and a caller's own root keeps its element and attributes.
@@ -4120,7 +4135,7 @@ agents' answers as they stream (`BlockView` with a `SourceList`), the steps a ru
   `followOutput: true`, `scroller: null` (the element that scrolls; the nearest scrolling ancestor
   when null), `answerActions: ['copy', 'regenerate', 'branch']` (add `'rate'` for helpful / not
   helpful), `userActions: []` (`'edit'`, `'copy'` on the reader's own messages, revealed while the
-  message is pointed at or holds focus), `icons` (glyphs for `regenerate`, `branch`, `rateUp`,
+  message is pointed at or holds focus; a message of files alone has no bubble and no Copy), `icons` (glyphs for `regenerate`, `branch`, `rateUp`,
   `rateDown`, `edit`), `traceIcons` (handed to every `RunTrace` it draws), `now: null` (the clock
   "today" is measured against, for a world on fixed dates), `formatTime`, `locale`, `msg`.
 - **Surfaces** — a `{type: 'surface', id, document?, token?, catalog?, reply?}` item draws a
@@ -4703,7 +4718,8 @@ the application, which owns the conversation and the transport.
   in the bar opens the same list for pointer and touch.
 - **Files** — the Attach button, pasting files, and dropping files on the composer (the root shows
   `data-state="dropping"` and a drop label meanwhile) add attachments, filtered by `accept` and
-  capped by `maxFiles`.
+  capped by `maxFiles`. Files that either one refuses are named in place of the hint, with the
+  reason, and announced; the message goes with the next input, files, removal or sent message.
 - **Focus** — the box is a tray on the chrome tone; the text inside it is a field with the control
   edge and fill, and it alone draws the focus ring while it is typed into. The box, the chips, the
   queue and the bar never light up; Attach, Commands, the tools and Send ring only when they hold
@@ -4795,7 +4811,9 @@ the answer, and the application carries it out.
 - **Methods** — `update(partial)` changes any of `title`, `description`, `icon`, `tone`, `agent`,
   `details`, `preview`, `fields`, `values`, `confirmText`, `reason`, `edited`, `editedKeys` in
   place (see below); `setStatus(status, {by?, at?, reason?})` (emits nothing; `at` defaults to
-  now; closes any of the card's open dialogs), `getStatus()`, `getValues()` (a copy, edits
+  now; closes any of the card's open dialogs; a status that is not one of the four never offers the
+  answer again — an answered card keeps its answer, a pending one shows `expired`, and the console
+  names the status), `getStatus()`, `getValues()` (a copy, edits
   included), `getEditedKeys()` (`[]` when not edited, `null` when every field is listed),
   `focus()` (the root is `tabindex="-1"`, so a thread can move focus to a request when a run
   starts waiting; it is a container and draws no focus ring), `handleKey(event)` → `boolean`, and

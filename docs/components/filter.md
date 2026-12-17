@@ -17,6 +17,10 @@ adapter to compile into its own backend query language.
   the exported `filterOperators` matrix; applications may explicitly override/add operator IDs. The
   labels in that matrix are English data. `Filter` shows a built-in operator through its
   `filter.op.<id>` message, and an operator the `operators` option supplies through its own `label`.
+- **Choice values** — a choice's `value` is a scalar or a JSON object or array, such as
+  `{ $me: true }` for a value the server resolves. Objects are compared by content, so a value read
+  back from storage finds its choice, and the AST carries it unchanged. A searchable many-valued
+  editor shows a value that no choice has as its JSON.
 - **Relative dates** — `withinLast` and `withinNext` take a span, not two dates: the editor is a
   whole-number amount and a unit select, and the value is the pair `[amount, unit]` with `unit` one
   of `RELATIVE_DATE_UNITS` (`'days'|'weeks'|'months'`), e.g. `[7, 'days']`. `validate()` requires a

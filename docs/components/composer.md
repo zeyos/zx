@@ -122,7 +122,8 @@ the application, which owns the conversation and the transport.
   in the bar opens the same list for pointer and touch.
 - **Files** — the Attach button, pasting files, and dropping files on the composer (the root shows
   `data-state="dropping"` and a drop label meanwhile) add attachments, filtered by `accept` and
-  capped by `maxFiles`.
+  capped by `maxFiles`. Files that either one refuses are named in place of the hint, with the
+  reason, and announced; the message goes with the next input, files, removal or sent message.
 - **Focus** — the box is a tray on the chrome tone; the text inside it is a field with the control
   edge and fill, and it alone draws the focus ring while it is typed into. The box, the chips, the
   queue and the bar never light up; Attach, Commands, the tools and Send ring only when they hold

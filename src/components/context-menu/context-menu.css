@@ -67,18 +67,29 @@
   inline-size: var(--zx-space-4);
 }
 
+/* A menu with a marked row that has an icon too gives both a column of their own, in every row: the
+   marks line up at the start, the icons beside them, and the labels after both. */
+.zx-context-menu:has(.zx-context-menu__check + .zx-icon) .zx-context-menu__leading {
+  justify-content: flex-end;
+  inline-size: calc(var(--zx-space-3) + var(--zx-space-2) + var(--zx-space-4));
+}
+
+.zx-context-menu:has(.zx-context-menu__check + .zx-icon) .zx-context-menu__check:only-child { margin-inline-end: auto; }
+
 .zx-context-menu__body {
   display: flex;
   min-inline-size: 0;
   flex-direction: column;
 }
 
-.zx-context-menu__label,
-.zx-context-menu__description {
+.zx-context-menu__label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* A description says what choosing the row does, so a narrow menu wraps it rather than cut it. */
+.zx-context-menu__description { overflow-wrap: break-word; }
 
 .zx-context-menu__description,
 .zx-context-menu__shortcut,
@@ -111,6 +122,7 @@
 }
 
 .zx-context-menu__check {
+  flex: none;
   inline-size: var(--zx-space-3);
   block-size: var(--zx-space-3);
   border: 1px solid var(--zx-color-border-strong);

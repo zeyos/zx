@@ -18,7 +18,9 @@ A button that opens a `role="menu"`.
     Choosing one updates it in place — a checkbox toggles, a radio is checked and the other radio
     items of its section (between separators or headings) are unchecked — and `select` reports the
     new state as `detail.checked`. Preventing `select` leaves the state as it was; the item objects
-    passed in are not modified, so call `setItems()` to keep the model in step.
+    passed in are not modified, so call `setItems()` to keep the model in step. A checked action may
+    have an `icon` too: the mark and the icon then each get a column, and every label of the menu
+    starts after both.
   - `{type: 'choice', label, value, options: [{value, label, icon|glyph}], onselect(value, entry,
     menu)}` draws a setting chosen in place — a theme, a layout: the label, then a small segmented
     group of `menuitemradio` options named by it. Choosing an option checks it and calls
@@ -44,4 +46,5 @@ A button that opens a `role="menu"`.
   through the overlay stack, so inside a Sheet or Dialog it closes the menu and leaves the sheet
   open; a menu opened inside a modal Dialog is hosted by it and stays usable.
 - **Appearance** — the highlighted item is a neutral step, a checked item keeps its accent check
-  mark, and section headings are sentence-case captions. ContextMenu shares the same rules.
+  mark, and section headings are sentence-case captions. In a menu narrower than its text a
+  `description` wraps and a label ends in an ellipsis. ContextMenu shares the same rules.

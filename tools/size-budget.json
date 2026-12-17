@@ -5,10 +5,10 @@
   "zx.core.min.css": 10000,
   "zx.layered.css": 67000,
   "zx.layered.min.css": 61500,
-  "zx.esm.js": 645000,
-  "zx.esm.min.js": 394500,
-  "zx.global.js": 656000,
-  "zx.global.min.js": 394500,
-  "zx-zeyos.esm.js": 260000,
-  "zx-zeyos.esm.min.js": 162000
+  "zx.esm.js": 648000,
+  "zx.esm.min.js": 396000,
+  "zx.global.js": 659000,
+  "zx.global.min.js": 396000,
+  "zx-zeyos.esm.js": 262000,
+  "zx-zeyos.esm.min.js": 163000
 }

@@ -810,8 +810,11 @@ export class AgentThread extends Component {
     switch (item.type === 'surface' && AgentThread.#renderers.has('surface') ? '' : item.type) {
       case 'user': {
         const user = /** @type {Extract<ThreadItem, {type: 'user'}>} */ (item);
-        body.append(h('div', { class: 'zx-agent-thread__bubble' },
-          h('p', { class: 'zx-agent-thread__text' }, withMentions(String(user.text ?? ''), user.mentions))));
+        // Files sent without a word are drawn alone, not under an empty bubble.
+        if (hasText(user.text)) {
+          body.append(h('div', { class: 'zx-agent-thread__bubble' },
+            h('p', { class: 'zx-agent-thread__text' }, withMentions(String(user.text), user.mentions))));
+        }
         if (Array.isArray(user.files) && user.files.length) body.append(this._files(user.files));
         const actions = this._userActions(user);
         if (actions) {
@@ -938,7 +941,7 @@ export class AgentThread extends Component {
     const icons = { ...DEFAULT_ICONS, ...(this.options.icons ?? {}) };
     /** @type {Node[]} */
     const controls = [];
-    if (wanted.has('copy')) controls.push(copyButton({ text: String(user.text ?? ''), title: this.msg('agentThread.copyMessage'), size: 'sm' }));
+    if (wanted.has('copy') && hasText(user.text)) controls.push(copyButton({ text: String(user.text), title: this.msg('agentThread.copyMessage'), size: 'sm' }));
     if (wanted.has('edit')) controls.push(actionButton(icons.edit, this.msg('agentThread.edit'), { action: 'edit' }));
     return controls.length ? h('div', { class: 'zx-agent-thread__actions', 'data-zx-reveal': '' }, controls) : null;
   }
@@ -1611,6 +1614,15 @@ export class AgentThread extends Component {
 
 /** Item types the thread draws itself. */
 const BUILT_IN = new Set(['user', 'text', 'answer', 'trace', 'approval', 'notice', 'zx-placeholder']);
+
+/**
+ * Whether a message says anything.
+ * @param {unknown} text
+ * @returns {boolean}
+ */
+function hasText(text) {
+  return String(text ?? '').trim() !== '';
+}
 
 /**
  * Whether a surface of this intent waits for the person's answer.

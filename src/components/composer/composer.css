@@ -98,6 +98,13 @@
   white-space: nowrap;
 }
 
+/* Files that were not attached: the reader needs all of it, so it takes the lines it needs. */
+.zx-composer__hint[data-refused] {
+  color: var(--zx-color-text);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 /* The tools are quiet glyphs until they are pointed at. */
 .zx-composer .zx-composer__tool > .zx-icon {
   color: var(--zx-color-text-subtle);

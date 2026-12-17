@@ -39,7 +39,9 @@ range select.
   scrolls the table inline instead of squeezing the `fr` columns to nothing — in a windowed table
   as well. `minWidth` is also honoured on an `auto` column of a table with a fixed layout (one
   with `fr` columns, or `virtual`), where it has no default; a column with a CSS length `width`
-  ignores it.
+  ignores it. `width` takes a CSS length, a percentage, `'auto'` or an `fr` proportion. Anything
+  else — a number, grid track syntax such as `minmax(14rem, 3fr)` — counts as `auto`, with a warning
+  in the console: write that one as `width: '3fr', minWidth: '14rem'`.
 - **Sticky header** — `stickyHeader: true` sticks the column headers to the top of the table's
   **own scroll region** while its rows scroll. That takes a bounded region: set `height`, or use
   `virtual`, which caps the region at the window height. A table without one grows to the height

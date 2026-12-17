@@ -333,18 +333,23 @@ export class Finder extends Component {
 
   /** @param {KeyboardEvent} event @returns {void} */
   _onKeydown(event) {
+    // A chord is the application's or the browser's: Mod+Enter for a dialog's main button, Alt+Left
+    // for back.
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     // The preview pane holds arbitrary application markup; its own controls keep their keys.
     if (/** @type {Element} */ (event.target).closest('.zx-finder__preview')) return;
     const column = this._activeColumn;
     const nodes = this._columnNodes(column);
     if (nodes.length === 0 && !['ArrowLeft'].includes(event.key)) return;
-    const current = Math.max(0, nodes.findIndex(
-      (node) => Object.is(this._readers.value(node), this._columns[column]?.selectedId)));
+    const selected = nodes.findIndex(
+      (node) => Object.is(this._readers.value(node), this._columns[column]?.selectedId));
+    const current = Math.max(0, selected);
 
     switch (event.key) {
       case 'ArrowDown':
         event.preventDefault();
-        void this._selectAt(column, Math.min(nodes.length - 1, current + 1), { focus: true });
+        // With nothing selected yet this is -1 + 1: the first row.
+        void this._selectAt(column, Math.min(nodes.length - 1, selected + 1), { focus: true });
         return;
       case 'ArrowUp':
         event.preventDefault();

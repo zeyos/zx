@@ -4,9 +4,10 @@ import { kbd } from '../kbd/kbd.js';
 import { spinner } from '../loading/spinner.js';
 
 /**
- * @typedef {{label:string,keys:string}} ButtonShortcut Visible hint and ARIA key combination; the
- *   host binds the action. `label` is drawn as keycaps by `kbd()` — a chord such as `'Mod+K'`
- *   shows the platform's glyphs — and `keys` goes to `aria-keyshortcuts` as written.
+ * @typedef {{label:string,keys?:string}|{label?:string,keys:string}} ButtonShortcut Visible hint
+ *   and ARIA key combination; the host binds the action. `label` is drawn as keycaps by `kbd()` — a
+ *   chord such as `'Mod+K'` shows the platform's glyphs — and `keys` goes to `aria-keyshortcuts` as
+ *   written. Without a `label` the hint shows `keys`.
  */
 
 /**
@@ -19,7 +20,8 @@ import { spinner } from '../loading/spinner.js';
  * @property {boolean} [busy=false] Whether the button is working on its action — see
  *   `setButtonBusy()`.
  * @property {string} [title] Native title text.
- * @property {ButtonShortcut} [shortcut] Keyboard hint; does not register a keyboard handler.
+ * @property {ButtonShortcut|string} [shortcut] Keyboard hint; does not register a keyboard handler.
+ *   A string is the visible hint alone.
  * @property {(event: MouseEvent) => void} [onclick] Click callback.
  */
 
@@ -39,12 +41,13 @@ const defaults = Object.freeze({
  */
 export function button(opts = {}) {
   const options = { ...defaults, ...opts };
+  const shortcut = readShortcut(options.shortcut);
   const element = /** @type {HTMLButtonElement} */ (h('button', {
     class: 'zx-btn',
     type: 'button',
     disabled: Boolean(options.disabled),
-    title: options.title ?? (options.shortcut ? `${options.label} (${options.shortcut.label})` : undefined),
-    ariaKeyshortcuts: options.shortcut?.keys,
+    title: options.title ?? (shortcut ? `${options.label} (${shortcut.label})` : undefined),
+    ariaKeyshortcuts: shortcut?.keys,
     dataset: {
       kind: normalizeKind(options.kind),
       size: normalizeSize(options.size)
@@ -57,7 +60,7 @@ export function button(opts = {}) {
   if (options.label !== '') {
     element.append(h('span', { class: 'zx-btn__label' }, String(options.label)));
   }
-  if (options.shortcut) element.append(shortcutHint(options.shortcut.label));
+  if (shortcut) element.append(shortcutHint(shortcut.label));
   if (!options.label && options.title) element.setAttribute('aria-label', options.title);
   if (typeof options.onclick === 'function') element.onclick = options.onclick;
   if (options.busy) setButtonBusy(element, true);
@@ -110,6 +113,19 @@ export function setButtonBusy(element, busy) {
     element.removeAttribute('aria-disabled');
   }
   return element;
+}
+
+/**
+ * Reads a shortcut as given: a string is what to show, and either half of the object stands in for
+ * a missing label. Null when there is nothing to show.
+ * @param {ButtonShortcut|string|null|undefined} shortcut
+ * @returns {{label: string, keys: string|undefined}|null}
+ */
+function readShortcut(shortcut) {
+  const given = typeof shortcut === 'string' ? { label: shortcut } : shortcut;
+  const keys = /** @type {{keys?: string}|null|undefined} */ (given)?.keys || undefined;
+  const label = given?.label || keys;
+  return label ? { label: String(label), keys } : null;
 }
 
 /**

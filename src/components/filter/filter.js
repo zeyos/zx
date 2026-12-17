@@ -2,6 +2,7 @@ import { Component } from '../../core/component.js';
 import { h, restoreTarget, snapshotTarget } from '../../core/dom.js';
 import { icon } from '../../core/icons.js';
 import { printf } from '../../core/i18n.js';
+import { sameValue } from '../../internal/collections.js';
 import { Select } from '../select/select.js';
 import { TagPicker } from '../tag-picker/tag-picker.js';
 import {
@@ -19,8 +20,9 @@ import {
  * @property {string} [defaultOperator] Initial operator ID.
  * @property {string|Node} [icon] Glyph beside the field's name in a `searchable` field picker, an
  *   icon name or a node; a native `<select>` cannot show one.
- * @property {Array<{value:string|number|boolean,label:string,icon?:Node|string,color?:string}>} [choices] Static choices; a
- *   choice's `icon` shows beside it in a `searchable` value picker.
+ * @property {Array<{value:import('./filter-model.js').FilterJson,label:string,icon?:Node|string,color?:string}>} [choices] Static choices; a
+ *   choice's `icon` shows beside it in a `searchable` value picker. A value may be a JSON object,
+ *   such as `{ $me: true }`; it is compared by content.
  * @property {(context:{query:string,signal:AbortSignal,conditionId:string,field:FilterField})=>Promise<Array<{value:string|number|boolean,label:string}>>|Array<{value:string|number|boolean,label:string}>} [loadChoices] Async choices.
  * @property {(target:Element, context:{value:unknown,setValue:(value:unknown)=>void,field:FilterField,conditionId:string})=>({destroy?:()=>void}|void)} [editor] Custom editor.
  * @property {number} [minQuery=0] Async minimum query length.
@@ -490,8 +492,9 @@ export class Filter extends Component {
     const controls = values.map((value, index) => this.options.searchable && choices
       ? this._searchSelect(choices, value, operator.arity === 'pair' ? messages.valueAt(field.label, index + 1) : messages.value(field.label), node.id, 'value', (selected) => {
         const next = operator.arity === 'pair' ? (Array.isArray(node.value) ? [...node.value] : [null, null]) : null;
-        if (next) next[index] = selected;
-        this._setNodeValue(node.id, next ?? selected);
+        const chosen = parseValueJson(selected);
+        if (next) next[index] = chosen;
+        this._setNodeValue(node.id, next ?? chosen);
       }) : choiceSelect(field, node, value, false, this._blocked(), index, messages)
       ?? valueInput(field, node.id, value, index, this._blocked(), false, messages));
     return h('div', { class: 'zx-filter__value', dataset: { arity: operator.arity } }, controls);
@@ -544,8 +547,10 @@ export class Filter extends Component {
         h('span', { class: 'zx-filter__choice-label' }, String(item.label ?? ''))),
       renderValueAdornment: (item) => choiceGlyph(item)
     } : {};
+    // An object would be read as an item, so the choice it stands for is handed over instead.
+    const current = isObjectValue(value) ? items.find((item) => sameValue(item.value, value)) ?? null : value;
     const select = new Select(null, {
-      items, valueKey: 'value', labelKey: 'label', value, label, filter: 'local',
+      items, valueKey: 'value', labelKey: 'label', value: current, label, filter: 'local',
       disabled: this._blocked(), placeholder: this._message(PART_PROMPTS[part].key, PART_PROMPTS[part].fallback),
       ...glyphs,
       onchange: ({detail}) => queueMicrotask(() => {
@@ -647,14 +652,14 @@ export class Filter extends Component {
       const unit = /** @type {HTMLSelectElement|null} */ (row?.querySelector('[data-filter-relative="unit"]') ?? null);
       value = relativeDateValue(amount?.value ?? '', unit?.value ?? RELATIVE_DATE_UNITS[0]);
     } else if (target instanceof HTMLSelectElement && target.multiple) {
-      value = Array.from(target.selectedOptions, (option) => parseScalar(option.value, field.type));
+      value = Array.from(target.selectedOptions, (option) => choiceValue(option.value, field));
     } else if (operator.arity === 'many') {
       value = target.value.split(',').map((item) => item.trim()).filter(Boolean).map((item) => parseScalar(item, field.type));
     } else if (operator.arity === 'pair') {
       const pair = Array.isArray(node.value) ? [...node.value] : [null, null];
-      pair[Number(target.dataset.valueIndex) || 0] = parseScalar(target.value, field.type);
+      pair[Number(target.dataset.valueIndex) || 0] = choiceValue(target.value, field);
       value = pair;
-    } else value = parseScalar(target.value, field.type);
+    } else value = choiceValue(target.value, field);
     this._setNodeValue(node.id, /** @type {any} */ (value));
   }
 
@@ -892,7 +897,7 @@ export function relativeDateValueError(value) {
  * Static choices as `TagPicker` items: the raw value — a number stays a number — the label, and
  * the icon as given, a name or a node (the picker copies a node).
  * @param {FilterField['choices']} choices
- * @returns {Array<{value: string|number|boolean, label: string, icon?: Node|string, color?: string}>}
+ * @returns {Array<{value: import('./filter-model.js').FilterJson, label: string, icon?: Node|string, color?: string}>}
  */
 export function filterTagItems(choices) {
   return (Array.isArray(choices) ? choices : []).map((choice) => ({
@@ -950,12 +955,34 @@ function choiceSelect(field, node, value, multiple, disabled, index = 0, message
       ? [{ value: true, label: messages.yes }, { value: false, label: messages.no }]
       : null;
   if (!choices) return null;
-  const values = new Set(Array.isArray(value) ? value.map(String) : [String(value ?? '')]);
+  const list = Array.isArray(value) ? value : [value ?? ''];
+  const chosen = (candidate) => isObjectValue(candidate)
+    ? sameValue(value, candidate) || list.some((entry) => sameValue(entry, candidate))
+    : list.some((entry) => !isObjectValue(entry) && String(entry) === String(candidate));
   return /** @type {HTMLSelectElement} */ (h('select', {
     dataset: { filterValue: '', nodeId: node.id, valueIndex: String(index) },
     ariaLabel: messages.value(field.label), multiple, disabled
-  }, !multiple ? h('option', { value: '', selected: !values.has(String(value)) || value == null }, messages.choose) : null,
-  choices.map((choice) => h('option', { value: choice.value, selected: values.has(String(choice.value)) }, choice.label))));
+  }, !multiple ? h('option', { value: '', selected: value == null || !choices.some((choice) => chosen(choice.value)) }, messages.choose) : null,
+  choices.map((choice) => h('option', { value: choiceKey(choice.value), selected: chosen(choice.value) }, choice.label))));
+}
+
+/** @param {unknown} value @returns {boolean} Whether a value is a JSON object or array. */
+function isObjectValue(value) { return value !== null && typeof value === 'object'; }
+
+/** @param {unknown} value @returns {any} What a native option carries for a choice's value. */
+function choiceKey(value) { return isObjectValue(value) ? JSON.stringify(value) : value; }
+
+/**
+ * The value behind a native control's text: the object a choice stands for, else a scalar of the
+ * field's type.
+ * @param {string} text
+ * @param {FilterField} field
+ * @returns {any}
+ */
+function choiceValue(text, field) {
+  const choice = (Array.isArray(field.choices) ? field.choices : [])
+    .find((candidate) => isObjectValue(candidate.value) && choiceKey(candidate.value) === text);
+  return choice ? cloneFilterValue(choice.value) : parseScalar(text, field.type);
 }
 
 /** @param {FilterField} field @param {string} id @param {any} value @param {number} index @param {boolean} disabled @param {boolean} [many=false] @param {FilterValueMessages} [messages=BUILT_IN_VALUE_MESSAGES] @returns {HTMLElement} */

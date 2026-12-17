@@ -21,7 +21,8 @@ starts over, loading again.
 - **Events** — `change {path, nodes, node}`, `activate {node, id}`.
 - **Keyboard** — ↑/↓ move within the active column, → steps into the selected branch and lands on
   its first row, ← returns to the parent column and truncates the path, Home/End, Enter opens a
-  leaf, typing jumps to the next match.
+  leaf, typing jumps to the next match. With nothing selected the first ↓ selects the first row. A
+  key with Ctrl, Meta or Alt held is left to the application and the browser.
 - **Appearance** — the selected row of each column is the path you are on: the neutral
   `--zx-color-bg-current` fill, the text colour and a semibold label, with subtle icons and
   column dividers.

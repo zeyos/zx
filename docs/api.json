@@ -1155,7 +1155,7 @@
         "name": "module",
         "type": "string|number|null",
         "default": "null",
-        "description": "Modules layout: the module the panel shows first. Defaults to the module containing `active`, else the first module with a panel.",
+        "description": "Modules layout: the module the panel shows first. Defaults to the module containing `active` — no panel when that is a destination, a module without a menu, header or content — else the first module with a panel.",
         "update": {
           "methods": [
             "setModule()"
@@ -1300,7 +1300,7 @@
         "name": "setActive",
         "signature": "setActive(id)",
         "returns": "this",
-        "description": "Sets the active id without routing. In the modules layout the panel follows the active route into its module."
+        "description": "Sets the active id without routing. In the modules layout the panel follows the active route into its module; while the route is a destination module — one without a menu, header or content — there is no panel, and the strip stands alone."
       },
       {
         "name": "setBadge",
@@ -1318,7 +1318,7 @@
         "name": "getModule",
         "signature": "getModule()",
         "returns": "string|number|null",
-        "description": "Modules layout: the module whose menu the panel shows."
+        "description": "Modules layout: the module whose menu the panel shows, or null when there is no panel because a destination module is active."
       },
       {
         "name": "setModuleLabels",
@@ -1756,7 +1756,7 @@
         "name": "setStatus",
         "signature": "setStatus(status, [answer])",
         "returns": "this",
-        "description": "Settles the request from outside: an answer the application received elsewhere, a request that timed out, or a prevented answer the application has now carried out. Emits nothing."
+        "description": "Settles the request from outside: an answer the application received elsewhere, a request that timed out, or a prevented answer the application has now carried out. Emits nothing. A status the card does not know never offers the answer again: an answered card keeps its answer, a pending one shows `expired`, and the console names the status."
       },
       {
         "name": "getStatus",
@@ -2450,9 +2450,9 @@
       },
       {
         "name": "shortcut",
-        "type": "ButtonShortcut",
+        "type": "ButtonShortcut|string",
         "default": null,
-        "description": "Keyboard hint; does not register a keyboard handler."
+        "description": "Keyboard hint; does not register a keyboard handler. A string is the visible hint alone."
       }
     ],
     "events": [
@@ -4513,7 +4513,7 @@
         "name": "addFiles",
         "signature": "addFiles(files)",
         "returns": "this",
-        "description": "Attaches files, as far as `accept` and `maxFiles` allow. Emits `attach` with the files taken."
+        "description": "Attaches files, as far as `accept` and `maxFiles` allow. Emits `attach` with the files taken; the hint names the ones that were not, and why."
       },
       {
         "name": "getFiles",

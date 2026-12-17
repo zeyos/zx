@@ -227,6 +227,8 @@ export const de = Object.freeze({
   'composer.recordFile': 'Sprachnachricht %1',
   'composer.recorded': 'Sprachnachricht angehängt',
   'composer.recording': 'Aufnahme läuft',
+  'composer.refusedLimit': 'Dateilimit erreicht (%1), nicht angehängt: %2',
+  'composer.refusedType': 'Dateityp nicht zulässig: %1',
   'composer.remove': '%1 entfernen',
   'composer.send': 'Senden',
   'composer.stop': 'Stoppen',

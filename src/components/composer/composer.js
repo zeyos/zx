@@ -233,7 +233,9 @@ const MESSAGES = Object.freeze({
   'composer.recordFailed': 'The microphone is not available',
   'composer.recordFile': 'Voice message %1',
   'composer.recorded': 'Voice message attached',
-  'composer.recording': 'Recording'
+  'composer.recording': 'Recording',
+  'composer.refusedLimit': 'File limit reached (%1), not attached: %2',
+  'composer.refusedType': 'File type not accepted: %1'
 });
 
 /** The file extension of each type a recorder may produce; anything else is saved as `.webm`. */
@@ -247,6 +249,9 @@ const RECORDING_EXTENSIONS = Object.freeze({
 
 /** How often the elapsed time of a recording is redrawn, in milliseconds. */
 const RECORDING_TICK = 250;
+
+/** The most files a message about files names; more are counted. */
+const NAMED_FILES = 3;
 
 /** Namespace the drafts are stored under. */
 const DRAFT_NAMESPACE = 'composer';
@@ -538,6 +543,8 @@ export class Composer extends Component {
     this._queueLimit = queueLimit(options.queueLimit);
     /** Whether the send key was refused at the limit, which the hint then says. */
     this._queueRefused = false;
+    /** Which files were not attached, and why, while the hint says so. */
+    this._refused = '';
     /** @type {{destroy: () => void}[]} The keyboard of each queued row. */
     this._queueRoving = [];
     /** Whether a queued message is being sent, and whether busy ended again meanwhile. */
@@ -547,7 +554,7 @@ export class Composer extends Component {
     this._sendOwed = false;
     /** @type {Dialog|null} The question before a queued message replaces the text, while it is open. */
     this._confirm = null;
-    /** The application's hint, which `_syncHint()` shows unless the queue has something to say. */
+    /** The application's hint, which `_syncHint()` shows unless the composer has something to say. */
     this._hint = String(options.hint ?? '');
     this._mentionSource = normalizeMentionSource(options.mentions);
     this._commands = Array.isArray(options.commands) && options.commands.length ? options.commands : null;
@@ -789,6 +796,7 @@ export class Composer extends Component {
     this._mentions = [];
     this._files = [];
     this._renderFiles();
+    this._showRefused('');
     this._closeMentions();
     this._afterTextChange();
     return this;
@@ -952,7 +960,8 @@ export class Composer extends Component {
   }
 
   /**
-   * Attaches files, as far as `accept` and `maxFiles` allow. Emits `attach` with the files taken.
+   * Attaches files, as far as `accept` and `maxFiles` allow. Emits `attach` with the files taken;
+   * the hint names the ones that were not, and why.
    * @param {FileList|File[]} files
    * @returns {this}
    */
@@ -1062,6 +1071,7 @@ export class Composer extends Component {
 
   /** @private @returns {void} */
   _onInput() {
+    this._showRefused('');
     if (this._recordFailed) {
       this._recordFailed = false;
       this._syncHint();
@@ -1226,17 +1236,31 @@ export class Composer extends Component {
   }
 
   /**
-   * The quiet text beside Send: why the queue refused, else that the microphone is not available,
-   * else the application's.
+   * The quiet text beside Send: the files that were not attached, else why the queue refused, else
+   * that the microphone is not available, else the application's.
    * @private
    * @returns {void}
    */
   _syncHint() {
     const hint = /** @type {HTMLElement} */ (this.refs.hint);
-    hint.textContent = this._queueRefused
+    hint.textContent = this._refused || (this._queueRefused
       ? this.msg('composer.queueFull', this._queueLimit)
-      : (this._recordFailed ? this.msg('composer.recordFailed') : this._hint);
+      : (this._recordFailed ? this.msg('composer.recordFailed') : this._hint));
+    hint.toggleAttribute('data-refused', Boolean(this._refused));
     hint.hidden = !hint.textContent;
+  }
+
+  /**
+   * Says which files were not attached in place of the hint, and aloud; an empty text takes it back.
+   * @private
+   * @param {string} text
+   * @returns {void}
+   */
+  _showRefused(text) {
+    if (!text && !this._refused) return;
+    this._refused = text;
+    this._syncHint();
+    if (text) this._announce(text, true);
   }
 
   /** Disabled state on the text and the buttons. @private @returns {void} */
@@ -1539,6 +1563,7 @@ export class Composer extends Component {
     const { queue, item } = addToQueue(this._queue, { id: uid('zx-composer-queued'), ...message }, this._queueLimit);
     if (!item) {
       this._queueRefused = true;
+      this._refused = '';
       this._syncHint();
       this._announce(this.msg('composer.queueFull', this._queueLimit), true);
       return;
@@ -1641,6 +1666,7 @@ export class Composer extends Component {
     this._queue = queue;
     this._files = item.files.map((file) => ({ id: uid('zx-composer-file'), file }));
     this._renderFiles();
+    this._showRefused('');
     this.setValue(item.text);
     this._mentions = item.mentions.map((mention) => ({ ...mention }));
     this._renderQueue();
@@ -1794,17 +1820,39 @@ export class Composer extends Component {
    */
   _addFiles(files, fromPicker, voice = false) {
     if ((!this.options.attachments && !voice) || this._disabled) return;
-    const room = Math.max(0, (Number(this.options.maxFiles) || 0) - this._files.length);
-    const taken = files
-      .filter((file) => file && typeof file === 'object')
-      .filter((file) => fromPicker || voice || acceptsFile(file, this.options.accept))
-      .slice(0, room);
-    if (!taken.length) return;
-    const event = this.emit('attach', { files: [...taken] });
-    if (event.defaultPrevented || this._destroyed) return;
-    for (const file of taken) this._files.push({ id: uid('zx-composer-file'), file });
-    this._renderFiles();
-    this._syncSend();
+    const limit = Number(this.options.maxFiles) || 0;
+    const room = Math.max(0, limit - this._files.length);
+    const given = files.filter((file) => file && typeof file === 'object');
+    const accepted = given.filter((file) => fromPicker || voice || acceptsFile(file, this.options.accept));
+    const taken = accepted.slice(0, room);
+    const wrongType = given.filter((file) => !accepted.includes(file));
+    const tooMany = accepted.slice(room);
+    const refused = [
+      wrongType.length ? this.msg('composer.refusedType', this._fileNames(wrongType)) : '',
+      tooMany.length ? this.msg('composer.refusedLimit', limit, this._fileNames(tooMany)) : ''
+    ].filter(Boolean).join(' · ');
+    if (taken.length) {
+      const event = this.emit('attach', { files: [...taken] });
+      if (this._destroyed) return;
+      if (!event.defaultPrevented) {
+        for (const file of taken) this._files.push({ id: uid('zx-composer-file'), file });
+        this._renderFiles();
+        this._syncSend();
+      }
+    }
+    this._showRefused(refused);
+  }
+
+  /**
+   * Names a few files, or counts many.
+   * @private
+   * @param {File[]} files
+   * @returns {string}
+   */
+  _fileNames(files) {
+    const names = files.map((file) => String(file.name ?? '').trim()).filter(Boolean);
+    if (files.length <= NAMED_FILES && names.length === files.length) return names.join(', ');
+    return files.length === 1 ? this.msg('composer.queueFile') : this.msg('composer.queueFiles', files.length);
   }
 
   /**
@@ -1900,6 +1948,7 @@ export class Composer extends Component {
     /** @type {NonNullable<Composer['_recording']>} */
     const session = { stream: null, recorder: null, chunks: [], started: 0, timer: 0 };
     this._recording = session;
+    this._showRefused('');
     if (this._recordFailed) {
       this._recordFailed = false;
       this._syncHint();
@@ -2182,6 +2231,7 @@ export class Composer extends Component {
       if (!entry) return;
       this._files = this._files.filter((item) => item !== entry);
       this._renderFiles();
+      this._showRefused('');
       this._syncSend();
       detail = { kind, id, file: entry.file };
     } else {

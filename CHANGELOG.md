@@ -8,6 +8,45 @@ and friends remain the complete record.
 
 ## Unreleased
 
+## 5.13.0 — 2026-12-17
+
+Fixes found by an application in production: navigation trees of any depth, a module strip that can
+stand alone, an approval that never reopens by mistake, and a Composer that says which files it
+refused.
+
+### Changed
+
+- **AppSidebar, modules layout:** while the active route is a module without a menu, header or
+  content, the panel is hidden, the strip stands alone and `getModule()` returns null. The panel used
+  to keep the menu of the module shown before, whose tile stayed marked beside the current one.
+  Choosing a module with a panel brings it back.
+- **ApprovalCard, and `approval` items of AgentThread:** a status that is not one of the four no
+  longer counts as `pending`, which offered Approve and Reject again on a request that had been
+  answered. An answered card keeps its answer, any other shows `expired`, and the console names the
+  status.
+
+### Fixed
+
+- **AppSidebar:** rows below the third level step in from their parent. They used to fall back to
+  the start of the list.
+- **AppRail, AppSidebar and ModuleBar flyouts:** choosing a destination returns focus to the tile
+  that owns the flyout, unless a `select` listener has moved it. Focus used to fall to the page.
+- **AgentThread:** a message of files alone has no empty bubble and no Copy button.
+- **Composer:** files that `accept` or `maxFiles` refuse are named in place of the hint, with the
+  reason, and announced, through the new `composer.refusedType` and `composer.refusedLimit` messages.
+  They used to disappear without a word.
+- **Button, and the buttons of Dialog, Modal and Sheet:** a `shortcut` given as a string is the
+  visible hint. It used to read "undefined".
+- **MenuButton and ContextMenu:** a checkbox or radio item with an `icon` shows its mark at full
+  size, in a column of its own, and an item's `description` wraps in a narrow menu instead of being
+  cut.
+- **TagPicker and Filter:** a value that is a JSON object or array is compared by content. It used to
+  show as a blank tag, and the native selects wrote `[object Object]`.
+- **Table:** a column `width` the table cannot use, such as `minmax(14rem, 3fr)`, is reported in the
+  console and counts as `auto`.
+- **Finder:** with nothing selected the first ↓ selects the first row instead of the second, and a
+  key with Ctrl, Meta or Alt held is left to the application and the browser.
+
 ## 5.12.2 — 2026-12-01
 
 Two small fixes: `Http` states its own errors in the active language, and Enter in an empty

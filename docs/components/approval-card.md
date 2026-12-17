@@ -34,7 +34,9 @@ the answer, and the application carries it out.
 - **Methods** — `update(partial)` changes any of `title`, `description`, `icon`, `tone`, `agent`,
   `details`, `preview`, `fields`, `values`, `confirmText`, `reason`, `edited`, `editedKeys` in
   place (see below); `setStatus(status, {by?, at?, reason?})` (emits nothing; `at` defaults to
-  now; closes any of the card's open dialogs), `getStatus()`, `getValues()` (a copy, edits
+  now; closes any of the card's open dialogs; a status that is not one of the four never offers the
+  answer again — an answered card keeps its answer, a pending one shows `expired`, and the console
+  names the status), `getStatus()`, `getValues()` (a copy, edits
   included), `getEditedKeys()` (`[]` when not edited, `null` when every field is listed),
   `focus()` (the root is `tabindex="-1"`, so a thread can move focus to a request when a run
   starts waiting; it is a container and draws no focus ring), `handleKey(event)` → `boolean`, and

@@ -4,6 +4,7 @@ import { ICON_SIZE, icon } from '../../core/icons.js';
 import { afterMotion } from '../../core/motion.js';
 import { position } from '../../core/position.js';
 import { uid } from '../../core/util.js';
+import { sameValue } from '../../internal/collections.js';
 import { badge, normalizeBadgeTone } from '../badge/badge.js';
 import { itemColor } from '../select/color.js';
 import { matchItems } from '../select/filter.js';
@@ -302,7 +303,7 @@ export class TagPicker extends Component {
    */
   removeValue(value, { silent = false } = {}) {
     const id = this._valueOf(this._resolve(value) ?? value);
-    const index = this._selected.findIndex((item) => Object.is(this._valueOf(item), id));
+    const index = this._selected.findIndex((item) => sameValue(this._valueOf(item), id));
     if (index < 0) return this;
     const [item] = this._selected.splice(index, 1);
     this._renderTags();
@@ -550,7 +551,7 @@ export class TagPicker extends Component {
    * @returns {string}
    */
   _entryId(entry) {
-    return entry.create ? '\u0000create' : String(this._valueOf(entry.item));
+    return entry.create ? '\u0000create' : valueText(this._valueOf(entry.item));
   }
 
   /** @returns {void} */
@@ -789,7 +790,7 @@ export class TagPicker extends Component {
    * @returns {boolean}
    */
   _isSelected(value) {
-    return this._selected.some((item) => Object.is(this._valueOf(item), value));
+    return this._selected.some((item) => sameValue(this._valueOf(item), value));
   }
 
   /* --------------------------------------------------------------------- items -- */
@@ -815,28 +816,45 @@ export class TagPicker extends Component {
   }
 
   /**
-   * Resolves an ID or an item to a catalogue item, falling back to a bare value.
+   * Resolves an ID or an item to a catalogue item, falling back to a bare value. An ID may be a
+   * JSON object or array, such as a token the server understands; it is compared by content.
    * @param {unknown} value ID or item.
    * @returns {TagItem|null}
    */
   _resolve(value) {
     if (value === null || value === undefined) return null;
-    const id = this._valueOf(value);
     // `find` results are compared against undefined, not truthiness: an item whose ID is 0 or ''
     // is a real item.
-    const known = this._items.find((item) => Object.is(this._valueOf(item), id));
-    if (known !== undefined) return known;
-    const selected = this._selected.find((item) => Object.is(this._valueOf(item), id));
-    if (selected !== undefined) return selected;
-    if (typeof value === 'object') return /** @type {TagItem} */ (value);
+    const find = (id) => {
+      const known = this._items.find((item) => sameValue(this._valueOf(item), id));
+      return known !== undefined ? known : this._selected.find((item) => sameValue(this._valueOf(item), id));
+    };
+    const byId = find(value);
+    if (byId !== undefined) return byId;
+    if (this._isItem(value)) {
+      const known = find(this._valueOf(value));
+      return known !== undefined ? known : /** @type {TagItem} */ (value);
+    }
     // Unknown IDs still become tags so a stored selection survives a catalogue that has not
     // loaded yet — keeping the original ID, so a later numeric 7 matches the placeholder 7.
-    return this._createItem(String(value), value);
+    return this._createItem(valueText(value), value);
+  }
+
+  /**
+   * Whether an object is an item rather than an ID that happens to be one: it has the item's ID or
+   * label. A reader function says nothing about the shape, so any object passes for an item there.
+   * @param {unknown} value
+   * @returns {boolean}
+   */
+  _isItem(value) {
+    if (value === null || typeof value !== 'object') return false;
+    const keys = [this.options.valueKey, this.options.labelKey];
+    return keys.some((key) => typeof key === 'function' || String(key) in value);
   }
 
   /** @param {TagItem} a @param {TagItem} b @returns {boolean} */
   _sameValue(a, b) {
-    return Object.is(this._valueOf(a), this._valueOf(b));
+    return sameValue(this._valueOf(a), this._valueOf(b));
   }
 
   /** @param {unknown} item @returns {unknown} */
@@ -949,5 +967,14 @@ function normalizeLabel(value) {
  */
 function sameSelection(a, b, read) {
   if (a.length !== b.length) return false;
-  return a.every((item, index) => Object.is(read(item), read(b[index])));
+  return a.every((item, index) => sameValue(read(item), read(b[index])));
+}
+
+/**
+ * An ID as text: JSON for an object or an array, which would read "[object Object]".
+ * @param {unknown} value
+ * @returns {string}
+ */
+function valueText(value) {
+  return value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value);
 }

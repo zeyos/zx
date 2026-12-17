@@ -14,7 +14,7 @@ agents' answers as they stream (`BlockView` with a `SourceList`), the steps a ru
   `followOutput: true`, `scroller: null` (the element that scrolls; the nearest scrolling ancestor
   when null), `answerActions: ['copy', 'regenerate', 'branch']` (add `'rate'` for helpful / not
   helpful), `userActions: []` (`'edit'`, `'copy'` on the reader's own messages, revealed while the
-  message is pointed at or holds focus), `icons` (glyphs for `regenerate`, `branch`, `rateUp`,
+  message is pointed at or holds focus; a message of files alone has no bubble and no Copy), `icons` (glyphs for `regenerate`, `branch`, `rateUp`,
   `rateDown`, `edit`), `traceIcons` (handed to every `RunTrace` it draws), `now: null` (the clock
   "today" is measured against, for a world on fixed dates), `formatTime`, `locale`, `msg`.
 - **Surfaces** — a `{type: 'surface', id, document?, token?, catalog?, reply?}` item draws a

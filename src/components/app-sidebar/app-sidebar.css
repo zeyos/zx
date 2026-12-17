@@ -36,6 +36,8 @@
   /* The indent of a child list that brings icons of its own: enough for them to clear the guide,
      not a whole icon column, so a deep branch never walks across the sidebar. */
   --zx-app-sidebar-icon-indent: var(--zx-space-4);
+  /* Where the rows of a list start, past their own padding. Each open branch moves it in. */
+  --zx-app-sidebar-base: 0px;
   --zx-app-sidebar-radius: var(--zx-radius-md);
   /* Three steps of one overlay: hover, the current row, and press. The hover and current roles
      mix the *text* colour into whatever sits behind, which moves the fill away from the page in
@@ -125,27 +127,21 @@
    them runs. Both are resolved on the parent row — where the parent's own icon column is still
    the one in force — and inherited from there, so a child list that drops its column cannot pull
    the indent or the guide back with it. A row's step is its icon column, or the text indent when
-   it has none; level 3 adds its own step to the one level 2 already sits at. */
-.zx-app-sidebar__row[data-level="1"] {
-  --zx-app-sidebar-step-1: max(var(--zx-app-sidebar-indent), var(--zx-app-sidebar-icon) + var(--zx-app-sidebar-item-gap));
-  --zx-app-sidebar-guide: calc(var(--zx-app-sidebar-pad-x) + max(var(--zx-app-sidebar-indent), var(--zx-app-sidebar-icon)) / 2);
-}
-
-.zx-app-sidebar__row[data-level="2"] {
-  --zx-app-sidebar-step-2: calc(var(--zx-app-sidebar-step-1) + max(var(--zx-app-sidebar-indent), var(--zx-app-sidebar-icon) + var(--zx-app-sidebar-item-gap)));
-  --zx-app-sidebar-guide: calc(var(--zx-app-sidebar-pad-x) + var(--zx-app-sidebar-step-1) + max(var(--zx-app-sidebar-indent), var(--zx-app-sidebar-icon)) / 2);
+   it has none, added to where the row itself starts: its list hands that down as the base of the
+   rows in it, so a tree can be as deep as its data. */
+.zx-app-sidebar__row {
+  --zx-app-sidebar-step: calc(var(--zx-app-sidebar-base) + max(var(--zx-app-sidebar-indent), var(--zx-app-sidebar-icon) + var(--zx-app-sidebar-item-gap)));
+  --zx-app-sidebar-guide: calc(var(--zx-app-sidebar-pad-x) + var(--zx-app-sidebar-base) + max(var(--zx-app-sidebar-indent), var(--zx-app-sidebar-icon)) / 2);
 }
 
 /* Children with icons of their own step in by the shorter icon indent instead: their icons sit
    just past the guide rather than under the parent's label. Text-only children keep lining up
    with the words above them. */
-.zx-app-sidebar__row[data-level="1"]:has(> .zx-app-sidebar__sublist > .zx-app-sidebar__row > :is(.zx-app-sidebar__item, .zx-app-sidebar__line) .zx-app-sidebar__item-icon) {
-  --zx-app-sidebar-step-1: max(var(--zx-app-sidebar-indent), var(--zx-app-sidebar-icon-indent));
+.zx-app-sidebar__row:has(> .zx-app-sidebar__sublist > .zx-app-sidebar__row > :is(.zx-app-sidebar__item, .zx-app-sidebar__line) .zx-app-sidebar__item-icon) {
+  --zx-app-sidebar-step: calc(var(--zx-app-sidebar-base) + max(var(--zx-app-sidebar-indent), var(--zx-app-sidebar-icon-indent)));
 }
 
-.zx-app-sidebar__row[data-level="2"]:has(> .zx-app-sidebar__sublist > .zx-app-sidebar__row > :is(.zx-app-sidebar__item, .zx-app-sidebar__line) .zx-app-sidebar__item-icon) {
-  --zx-app-sidebar-step-2: calc(var(--zx-app-sidebar-step-1) + max(var(--zx-app-sidebar-indent), var(--zx-app-sidebar-icon-indent)));
-}
+.zx-app-sidebar__sublist { --zx-app-sidebar-base: var(--zx-app-sidebar-step); }
 
 .zx-app-sidebar__sublist { position: relative; margin-block-start: var(--zx-app-sidebar-row-gap); }
 .zx-app-sidebar__sublist[hidden] { display: none; }
@@ -284,7 +280,7 @@
   /* The icon column fills the row exactly; a row without one keeps a space-1 margin round its
      label. Either way a single-line row is one control tall, and a wrapped one grows. */
   padding-block: min(var(--zx-space-1), (var(--zx-app-sidebar-item-height) - var(--zx-app-sidebar-icon)) / 2);
-  padding-inline: var(--zx-app-sidebar-pad-x);
+  padding-inline: calc(var(--zx-app-sidebar-pad-x) + var(--zx-app-sidebar-base)) var(--zx-app-sidebar-pad-x);
   /* Navigation rests one ink step under the content, so the eye lands on the page beside it; the
      row comes up to the full text colour when pointed at, focused, or current. */
   color: var(--zx-color-text-chrome);
@@ -300,11 +296,6 @@
 @media (pointer: coarse) {
   .zx-app-sidebar__item { min-block-size: 40px; }
 }
-
-.zx-app-sidebar__row[data-level="2"] > .zx-app-sidebar__line > .zx-app-sidebar__item,
-.zx-app-sidebar__row[data-level="2"] > .zx-app-sidebar__item { padding-inline-start: calc(var(--zx-app-sidebar-pad-x) + var(--zx-app-sidebar-step-1)); }
-.zx-app-sidebar__row[data-level="3"] > .zx-app-sidebar__line > .zx-app-sidebar__item,
-.zx-app-sidebar__row[data-level="3"] > .zx-app-sidebar__item { padding-inline-start: calc(var(--zx-app-sidebar-pad-x) + var(--zx-app-sidebar-step-2)); }
 
 /* The icon is drawn in the label's ink, so the row reads as one thing at rest and comes up as one. */
 .zx-app-sidebar__item-icon {
@@ -589,6 +580,10 @@
   inline-size: min(14rem, 100vw - var(--zx-control-height) * 3);
   min-block-size: 0;
 }
+
+/* No module to show: a destination is active, and the strip stands alone. */
+.zx-app-sidebar__panel[hidden] { display: none; }
+.zx-app-sidebar__modules:has(> .zx-app-sidebar__panel[hidden]) > .zx-app-sidebar__strip { border-inline: 0; }
 
 .zx-app-sidebar__panel-title {
   color: var(--zx-color-text);

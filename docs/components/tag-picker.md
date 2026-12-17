@@ -8,7 +8,8 @@ Multi-select combobox that renders its selection as removable tags inside the co
 plus multi-selectable listbox). Use it when the catalogue is too large to show in full: `Checklist`
 shows a fixed set, and `ValueList` takes free text with no catalogue. Unknown IDs passed to
 `setValues` still render as tags, so a stored selection survives a catalogue that has not loaded
-yet. Field type: `tagpicker`.
+yet. An ID may be a JSON object or array: it is compared by content, and shows as JSON while no item
+has it. Field type: `tagpicker`.
 
 - **Options** — `items`, `values: []`, `valueKey: 'ID'`, `labelKey: 'name'`, `iconKey: 'icon'`,
   `colorKey: 'color'`, `toneKey: 'tone'`, `searchKeys`,

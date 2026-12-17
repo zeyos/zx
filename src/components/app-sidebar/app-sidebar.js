@@ -61,7 +61,8 @@ const PRESENTATIONS = Object.freeze(['expanded', 'compact', 'collapsed']);
  * @property {'tree'|'modules'} [layout='tree'] `'modules'` draws the top level as a module strip
  *   beside a panel showing one module's menu; minimized, the strip remains and menus open as flyouts.
  * @property {string|number|null} [module=null] Modules layout: the module the panel shows first.
- *   Defaults to the module containing `active`, else the first module with a panel.
+ *   Defaults to the module containing `active` — no panel when that is a destination, a module
+ *   without a menu, header or content — else the first module with a panel.
  * @property {AppSidebarModuleBarOptions} [moduleBar={}] Modules layout: strip presentation.
  * @property {'expanded'|'compact'|'collapsed'|null} [presentation=null] Modules layout: how much
  *   of the navigation shows — both menus expanded (module names beside the side menu), the module
@@ -207,8 +208,7 @@ export class AppSidebar extends Component {
     if (this._modules) {
       this._shownId = this._resolveShown(this._shownId);
       this._rail?.setItems(this._items);
-      if (this._rail instanceof ModuleBar && !this.isCollapsed()) this._rail.setExpanded(this._shownId);
-      if (this.refs.list) this._renderPanelContent();
+      this._syncPanel();
     } else if (this._rail) {
       this._rail.setItems(this._items);
       this._decorateRail();
@@ -227,7 +227,8 @@ export class AppSidebar extends Component {
 
   /**
    * Sets the active id without routing. In the modules layout the panel follows the active route
-   * into its module.
+   * into its module; while the route is a destination module — one without a menu, header or
+   * content — there is no panel, and the strip stands alone.
    * @param {string|number|null} id
    * @returns {this}
    */
@@ -236,10 +237,10 @@ export class AppSidebar extends Component {
     if (this._rail) this._rail.setActive(id);
     if (this._modules) {
       const owner = moduleOf(this._moduleList(), id);
-      if (owner && isPanelModule(owner) && String(owner.id) !== String(this._shownId)) {
-        this._shownId = owner.id;
-        if (this._rail instanceof ModuleBar && !this.isCollapsed()) this._rail.setExpanded(owner.id);
-        if (this.refs.list) this._renderPanelContent();
+      const shown = owner ? (isPanelModule(owner) ? owner.id : null) : this._shownId;
+      if (String(shown) !== String(this._shownId)) {
+        this._shownId = shown;
+        this._syncPanel();
         return this;
       }
     }
@@ -278,7 +279,11 @@ export class AppSidebar extends Component {
     return this;
   }
 
-  /** Modules layout: the module whose menu the panel shows. @returns {string|number|null} */
+  /**
+   * Modules layout: the module whose menu the panel shows, or null when there is no panel because
+   * a destination module is active.
+   * @returns {string|number|null}
+   */
   getModule() {
     return this._shownId;
   }
@@ -666,8 +671,7 @@ export class AppSidebar extends Component {
       const owner = moduleOf(this._moduleList(), id);
       if (owner && isPanelModule(owner) && String(owner.id) !== String(this._shownId)) {
         this._shownId = owner.id;
-        if (this._rail instanceof ModuleBar && !this.isCollapsed()) this._rail.setExpanded(owner.id);
-        if (this.refs.list) this._renderPanelContent();
+        this._syncPanel();
       }
     }
     let opened = false;
@@ -1046,11 +1050,34 @@ export class AppSidebar extends Component {
     return panel;
   }
 
+  /**
+   * Brings the strip and the panel beside it to the module shown. Without one the panel is hidden,
+   * and focus it held goes to the active module's tile.
+   * @returns {void}
+   */
+  _syncPanel() {
+    const strip = this._rail instanceof ModuleBar && !this.isCollapsed() ? this._rail : null;
+    strip?.setExpanded(this._shownId);
+    if (!this.refs.list) return;
+    const held = this._shownId === null && this.refs.expanded?.contains(document.activeElement);
+    this._renderPanelContent();
+    if (held) this._focusTile(moduleOf(this._moduleList(), this._active)?.id);
+  }
+
+  /** Moves focus to a module's tile on the strip. @param {string|number|null|undefined} id @returns {boolean} Whether there is one. */
+  _focusTile(id) {
+    const tile = this._rail instanceof ModuleBar ? this._rail._tiles().find((control) =>
+      control.getAttribute('data-app-nav-value-id') === String(id)) : null;
+    tile?.focus();
+    return Boolean(tile);
+  }
+
   /** Puts the shown module's title, header, menu, and content into the panel. @returns {void} */
   _renderPanelContent() {
     const module = this._shownModule();
-    const { panelTitle, panelLead, panelContent, panelNav } = this.refs;
+    const { expanded, panelTitle, panelLead, panelContent, panelNav } = this.refs;
     if (!panelTitle) return;
+    if (expanded) expanded.hidden = module === null;
     panelTitle.textContent = module?.label ?? '';
     // Slot nodes already in place stay put, so a menu refresh never takes focus out of them.
     placeSlots(panelLead, [this.options.header, module?.header]);
@@ -1074,13 +1101,13 @@ export class AppSidebar extends Component {
     const previous = this._shownId;
     if (!silent && this.emit('modulechange', { item: module, id: module.id, previous }).defaultPrevented) return false;
     this._shownId = module.id;
-    if (this._rail instanceof ModuleBar && !this.isCollapsed()) this._rail.setExpanded(module.id);
+    this._syncPanel();
     if (this.refs.list) {
-      this._renderPanelContent();
-      // Only the panel that just changed animates; a re-render for any other reason does not.
+      // Only the panel that just changed animates; a re-render for any other reason does not, and
+      // a panel that was not there comes in as a whole.
       const body = this.refs.expanded?.querySelector('.zx-app-sidebar__panel-body');
-      if (body instanceof HTMLElement) {
-        delete body.dataset.moduleMotion;
+      if (body instanceof HTMLElement) delete body.dataset.moduleMotion;
+      if (body instanceof HTMLElement && previous !== null) {
         void body.offsetWidth;
         body.dataset.moduleMotion = 'enter';
       }
@@ -1124,17 +1151,23 @@ export class AppSidebar extends Component {
     return this._moduleList().find((item) => String(item.id) === String(this._shownId)) ?? null;
   }
 
-  /** @param {string|number|null|undefined} preferred @returns {string|number|null} */
+  /**
+   * The module whose panel to start with: `preferred`, else the one holding the active route — none
+   * when that is a destination — else the first that has a panel.
+   * @param {string|number|null|undefined} preferred
+   * @returns {string|number|null}
+   */
   _resolveShown(preferred) {
     const panel = (id) => {
       if (id == null) return null;
       const module = this._moduleList().find((item) => String(item.id) === String(id));
       return module && isPanelModule(module) ? module : null;
     };
-    return panel(preferred)?.id
-      ?? panel(moduleOf(this._moduleList(), this._active)?.id)?.id
-      ?? this._moduleList().find(isPanelModule)?.id
-      ?? null;
+    const wanted = panel(preferred);
+    if (wanted) return wanted.id;
+    const owner = moduleOf(this._moduleList(), this._active);
+    if (owner) return isPanelModule(owner) ? owner.id : null;
+    return this._moduleList().find(isPanelModule)?.id ?? null;
   }
 
   /** @returns {AppNavItem[]} The items the tree draws: the shown module's menu in the modules layout. */
@@ -1422,12 +1455,7 @@ export class AppSidebar extends Component {
       }
       // A top-level row of a module's menu: back out to that module's tile on the strip.
       if (this._modules && this._side === 'left' && this._rail instanceof ModuleBar) {
-        const tile = this._rail._tiles().find((control) =>
-          control.getAttribute('data-app-nav-value-id') === String(this._shownId));
-        if (tile) {
-          event.preventDefault();
-          tile.focus();
-        }
+        if (this._focusTile(this._shownId)) event.preventDefault();
       }
       return;
     }

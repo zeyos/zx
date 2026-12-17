@@ -231,6 +231,8 @@ export const defaultMessages = Object.freeze({
   'composer.recordFile': 'Voice message %1',
   'composer.recorded': 'Voice message attached',
   'composer.recording': 'Recording',
+  'composer.refusedLimit': 'File limit reached (%1), not attached: %2',
+  'composer.refusedType': 'File type not accepted: %1',
   'composer.remove': 'Remove %1',
   'composer.send': 'Send',
   'composer.stop': 'Stop',
