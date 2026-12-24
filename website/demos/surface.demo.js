@@ -180,6 +180,26 @@ function brokenSummary() {
   };
 }
 
+// A surface whose chart has no figures yet. `empty` is what the chart says in their place.
+function decemberTravel() {
+  return {
+    zx: 'surface/1',
+    surface: 'travel',
+    intent: 'show',
+    title: 'Travel in December',
+    author: 'finance',
+    root: ['chart'],
+    nodes: [{
+      id: 'chart',
+      type: 'chart',
+      kind: 'bar',
+      label: 'Travel expenses by week',
+      data: { labels: [], datasets: [{ label: 'EUR', data: [] }] },
+      empty: 'Nothing is booked for December yet'
+    }]
+  };
+}
+
 // An answer as the model writes it: prose, then operation lines inside a zx-surface fence, then
 // more prose.
 const INLINE_ANSWER = [
@@ -407,6 +427,18 @@ export default {
           surface.getErrors().map((error) => h('li', { class: 'demo-caption' },
             `${error.repaired ? 'repaired' : error.code}${error.path ? ` ${error.path}` : ''}: ${error.message}`)));
         return [surface.toElement(), h('p', { class: 'demo-caption' }, 'errors[]'), errors];
+      }
+    },
+    {
+      title: 'A chart without figures',
+      blurb: 'A `chart` node says its `empty` text while there is nothing to draw. `byline: false` leaves '
+        + 'out “Composed by …” where the author is named already, as beside an avatar.',
+      layout: 'stack',
+      width: '640px',
+      render: ({ cleanup }) => {
+        const surface = new Surface(null, { document: decemberTravel(), authors: AUTHORS, byline: false });
+        cleanup(() => surface.destroy());
+        return surface.toElement();
       }
     },
     {

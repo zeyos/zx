@@ -118,6 +118,63 @@
   background: var(--zx-color-bg-raised);
 }
 
+/*
+ * A badge, on Avatar and AgentAvatar: a solid disc with a glyph at the lower end corner. It is cut
+ * out of the picture with a mask rather than ringed in a surface colour, so it reads on a hovered
+ * row, a coloured card or glass, and it hangs out a little to leave more of the face.
+ */
+:is(.zx-avatar, .zx-agent-avatar)[data-badge] {
+  --zx-avatar-badge: max(14px, calc(var(--zx-agent-avatar-size, var(--zx-avatar-size)) * .45));
+  --zx-avatar-badge-out: calc(var(--zx-avatar-badge) * .25);
+  --zx-avatar-badge-y: calc(100% - var(--zx-avatar-badge) / 2 + var(--zx-avatar-badge-out));
+  --zx-avatar-badge-x: var(--zx-avatar-badge-y);
+}
+
+:is(.zx-avatar, .zx-agent-avatar)[data-badge]:dir(rtl) {
+  --zx-avatar-badge-x: calc(var(--zx-avatar-badge) / 2 - var(--zx-avatar-badge-out));
+}
+
+[data-badge] > :is(.zx-avatar__image, .zx-avatar__fallback, .zx-agent-avatar__face) {
+  --zx-avatar-badge-notch: calc(var(--zx-avatar-badge) / 2 + 2px);
+  mask-image: radial-gradient(circle at var(--zx-avatar-badge-x) var(--zx-avatar-badge-y),
+    transparent var(--zx-avatar-badge-notch), var(--zx-color-agent-pupil) calc(var(--zx-avatar-badge-notch) + .5px));
+}
+
+/* The initials move into the part of the disc that is left. */
+[data-badge] > .zx-avatar__fallback {
+  box-sizing: border-box;
+  padding-block-end: 10%;
+  padding-inline-end: 10%;
+}
+
+.zx-avatar__badge {
+  position: absolute;
+  inset-inline-end: calc(var(--zx-avatar-badge-out) * -1);
+  inset-block-end: calc(var(--zx-avatar-badge-out) * -1);
+  display: grid;
+  place-items: center;
+  inline-size: var(--zx-avatar-badge);
+  block-size: var(--zx-avatar-badge);
+  border-radius: 50%;
+  background: var(--zx-color-text-muted);
+  color: var(--zx-color-bg-surface);
+  font-size: calc(var(--zx-avatar-badge) * .66);
+}
+
+/* A glyph this small needs a heavier pen. */
+.zx-avatar__badge > .zx-icon {
+  inline-size: 1em;
+  block-size: 1em;
+  stroke-width: 3;
+}
+
+.zx-avatar__badge:not([data-kind="neutral"]) { color: var(--zx-color-on-accent); }
+.zx-avatar__badge[data-kind="accent"] { background: var(--zx-color-accent); }
+.zx-avatar__badge[data-kind="success"] { background: var(--zx-color-success); }
+.zx-avatar__badge[data-kind="warning"] { background: var(--zx-color-warning); }
+.zx-avatar__badge[data-kind="danger"] { background: var(--zx-color-danger); }
+.zx-avatar__badge[data-kind="info"] { background: var(--zx-color-info); }
+
 /* An animated avatar pivots low, the way a head nods; the shared loop writes only `transform`. */
 .zx-avatar[data-animate] {
   transform-origin: 50% 75%;
@@ -133,6 +190,7 @@
 @media (forced-colors: active) {
   .zx-avatar__fallback { border: 1px solid CanvasText; }
   .zx-avatar[data-activity] > .zx-avatar__activity { background: CanvasText; }
+  .zx-avatar__badge[data-kind] { background: CanvasText; color: Canvas; }
 
   .zx-avatar:is([data-activity="idle"], [data-activity="offline"]) > .zx-avatar__activity {
     border-color: CanvasText;

@@ -1,14 +1,14 @@
 {
-  "zx.css": 67000,
-  "zx.min.css": 61500,
+  "zx.css": 69500,
+  "zx.min.css": 65000,
   "zx.core.css": 10000,
   "zx.core.min.css": 10000,
-  "zx.layered.css": 67000,
-  "zx.layered.min.css": 61500,
-  "zx.esm.js": 648000,
-  "zx.esm.min.js": 396000,
-  "zx.global.js": 659000,
-  "zx.global.min.js": 396000,
-  "zx-zeyos.esm.js": 262000,
-  "zx-zeyos.esm.min.js": 163000
+  "zx.layered.css": 71000,
+  "zx.layered.min.css": 65000,
+  "zx.esm.js": 675000,
+  "zx.esm.min.js": 410000,
+  "zx.global.js": 685000,
+  "zx.global.min.js": 410000,
+  "zx-zeyos.esm.js": 267000,
+  "zx-zeyos.esm.min.js": 166000
 }

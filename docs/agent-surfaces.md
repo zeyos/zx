@@ -118,12 +118,13 @@ An external link. Use it for a page on the web the person may want to open, such
 
 ### `chart`
 
-A chart; its data table is always offered. `data` is `{"labels": […], "datasets": [{"label", "data": […]}]}`. Use it for a trend or a comparison across many values, where the shape matters more than each number. Avoid it for a few values the person reads exactly; use `figures`.
+A chart; its data table is always offered. `data` is `{"labels": […], "datasets": [{"label", "data": […]}]}`; `empty` is what it says without any figures. Use it for a trend or a comparison across many values, where the shape matters more than each number. Avoid it for a few values the person reads exactly; use `figures`.
 
 - `kind`: one of `"bar"`, `"line"`, `"pie"`, `"doughnut"`, required
 - `data`: chart data, required
 - `label`: text, at most 200 characters, required
 - `description`: text, at most 2,000 characters
+- `empty`: text, at most 200 characters
 
 ### `empty`
 

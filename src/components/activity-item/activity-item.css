@@ -37,9 +37,6 @@
 }
 
 .zx-activity-item__heading {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--zx-space-1);
   min-inline-size: 0;
   margin: 0;
   font-size: var(--zx-text-md);
@@ -71,6 +68,64 @@
   color: var(--zx-color-text-muted);
   font-size: var(--zx-text-xs);
   white-space: nowrap;
+}
+
+/*
+ * `actionsPlacement: 'end'`: the time and the actions close the first line together. The heading
+ * wraps beside them, and the pair is one line of it high whatever its buttons measure, which stand
+ * out evenly above and below: an entry with actions is no taller than one without.
+ */
+.zx-activity-item__header:has(> .zx-activity-item__end) {
+  flex-wrap: nowrap;
+}
+
+.zx-activity-item__header:has(> .zx-activity-item__end) > .zx-activity-item__heading {
+  flex: 1 1 auto;
+}
+
+.zx-activity-item__end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--zx-space-2);
+  block-size: calc(var(--zx-text-md) * 1.45);
+  margin-inline-start: auto;
+}
+
+.zx-activity-item__state + .zx-activity-item__end {
+  margin-inline-start: 0;
+}
+
+/* `revealActions: 'hover'`: one place, held by the time and lent to the actions. Where nothing
+   hovers, or more contrast is asked for, both stand side by side. */
+@media (hover: hover) and (prefers-contrast: no-preference) and (forced-colors: none) {
+  .zx-activity-item__end[data-reveal] {
+    display: grid;
+    grid-template-rows: 100%;
+    justify-items: end;
+  }
+
+  .zx-activity-item__end[data-reveal] > :is(.zx-activity-item__time, .zx-activity-item__actions) {
+    grid-area: 1 / 1;
+    transition: opacity var(--zx-dur-fast) var(--zx-ease);
+  }
+
+  .zx-activity-item__end[data-reveal] > .zx-activity-item__actions {
+    opacity: 0;
+  }
+
+  :where(.zx-activity-item:is(:hover, :focus-within) > .zx-activity-item__article > .zx-activity-item__main
+    > .zx-activity-item__header) > .zx-activity-item__end[data-reveal] > .zx-activity-item__time,
+  .zx-activity-item__end[data-reveal]:has([aria-expanded="true"]) > .zx-activity-item__time {
+    opacity: 0;
+  }
+
+  :where(.zx-activity-item:is(:hover, :focus-within) > .zx-activity-item__article > .zx-activity-item__main
+    > .zx-activity-item__header) > .zx-activity-item__end[data-reveal] > .zx-activity-item__actions,
+  .zx-activity-item__end[data-reveal]:has([aria-expanded="true"]) > .zx-activity-item__actions {
+    opacity: 1;
+  }
 }
 
 .zx-activity-item__body {
@@ -119,6 +174,10 @@
   gap: var(--zx-space-1);
 }
 
+.zx-activity-item__end > .zx-activity-item__actions {
+  flex-wrap: nowrap;
+}
+
 .zx-activity-item__action {
   text-decoration: none;
 }
@@ -133,5 +192,32 @@
   .zx-activity-item__state {
     margin-inline-start: 0;
     justify-self: start;
+  }
+
+  /* Actions at the end keep their place on the first line, in view, and the time goes under the
+     heading as it always does here. A compact list is one line at any width and keeps the pair. */
+  .zx-activity-item:not(.zx-activity-list[data-variant="compact"] *) .zx-activity-item__header:has(> .zx-activity-item__end) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .zx-activity-item:not(.zx-activity-list[data-variant="compact"] *) .zx-activity-item__header:has(> .zx-activity-item__end)
+    > :is(.zx-activity-item__heading, .zx-activity-item__state) {
+    grid-column: 1;
+  }
+
+  .zx-activity-item:not(.zx-activity-list[data-variant="compact"] *) .zx-activity-item__end {
+    display: contents;
+  }
+
+  .zx-activity-item:not(.zx-activity-list[data-variant="compact"] *) .zx-activity-item__end > .zx-activity-item__time {
+    grid-area: auto / 1;
+    justify-self: start;
+    opacity: 1;
+  }
+
+  .zx-activity-item:not(.zx-activity-list[data-variant="compact"] *) .zx-activity-item__end > .zx-activity-item__actions {
+    grid-area: 1 / 2;
+    block-size: calc(var(--zx-text-md) * 1.45);
+    opacity: 1;
   }
 }

@@ -225,7 +225,7 @@
 .chat .chat__system {
   inline-size: 100%;
   padding-block: var(--zx-space-2);
-  font-size: var(--zx-text-sm);
+  font-size: var(--zx-input-font-size, var(--zx-text-sm));
   line-height: 1.5;
   resize: vertical;
 }

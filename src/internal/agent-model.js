@@ -63,6 +63,12 @@ import { escapeRegExp } from '../core/util.js';
  * @property {string} label What the link says.
  * @property {string} [icon] Glyph name.
  * @property {string} [entity] What kind of thing it is, for the application: `task`, `file`, …
+ * @property {boolean} [disabled] Draws it as text, for a thing the reader may not open.
+ */
+
+/**
+ * A reference drawn as text. It leads nowhere, so it needs no `id`.
+ * @typedef {{label: string, disabled: true, id?: string, icon?: string, entity?: string}} PlainRef
  */
 
 /**
@@ -89,7 +95,7 @@ import { escapeRegExp } from '../core/util.js';
  * @property {string} [to] Author key a `handoff` hands over to.
  * @property {string} [at] Local ISO date-time it started; a running step's clock counts from it.
  * @property {number} [tokens] Tokens the step used.
- * @property {ItemRef[]} [refs] Links to what the step touched — a file it wrote, a record it read.
+ * @property {Array<ItemRef|PlainRef>} [refs] Links to what the step touched — a file it wrote, a record it read.
  */
 
 /**
@@ -122,7 +128,19 @@ import { escapeRegExp } from '../core/util.js';
  * @typedef {AuthorFace & {name?: string}} AgentFace
  */
 
-/** @typedef {{name: string, size?: number, type?: string}} Attachment */
+/**
+ * A file sent with a message.
+ * @typedef {Object} Attachment
+ * @property {string} name Its name.
+ * @property {number} [size] Its size in bytes.
+ * @property {string} [type] Its media type.
+ * @property {string} [id] The application's own id for it, handed back when it is opened.
+ * @property {string|null} [href] Its address, which makes it a link that opens in a new tab.
+ * @property {boolean|string} [download] Saves the file instead of showing it; a text is the name it
+ *   is saved under. For an address of the application's own origin; a browser opens any other.
+ * @property {string|null} [thumbnail] The address of a small picture of it, or a `data:image/`
+ *   address: the file is drawn as a tile, the picture over its name.
+ */
 
 /**
  * One version of a regenerated answer.
@@ -134,25 +152,30 @@ import { escapeRegExp } from '../core/util.js';
  * One item in a conversation thread.
  * `refs` on any item draws links to the application's own things after its content; `mentions` on a
  * person's message marks each `@name` in the text; an answer's `steps` show the work it did inline,
- * above its text, and change with its version.
- * @typedef {{id: string, type: 'user', at?: string, author?: string, text: string, files?: Attachment[],
- *       mentions?: Array<string|{name: string, tone?: string}>, refs?: ItemRef[]}
- *   | {id: string, type: 'text', at?: string, author?: string, text: string, refs?: ItemRef[]}
+ * above its text, and change with its version; `pinned: 'end'` keeps any item last.
+ * @typedef {({id: string, type: 'user', at?: string, author?: string, text: string, files?: Attachment[],
+ *       mentions?: Array<string|{name: string, tone?: string}>, refs?: Array<ItemRef|PlainRef>}
+ *   | {id: string, type: 'text', at?: string, author?: string, text: string, refs?: Array<ItemRef|PlainRef>}
  *   | {id: string, type: 'answer', at?: string, author?: string, blocks: Block[], sources?: Source[],
  *       steps?: TraceStep[], stepsOpen?: boolean, streaming?: boolean, stopped?: boolean, versions?: AnswerVersion[],
- *       version?: number, rating?: 'up'|'down'|null, refs?: ItemRef[]}
+ *       version?: number, rating?: 'up'|'down'|null, refs?: Array<ItemRef|PlainRef>}
  *   | {id: string, type: 'trace', at?: string, author?: string, steps: TraceStep[], open?: boolean,
- *       title?: string, refs?: ItemRef[]}
+ *       title?: string, refs?: Array<ItemRef|PlainRef>}
  *   | {id: string, type: 'approval', at?: string, author?: string, title: string, description?: string,
  *       icon?: string|null, tone?: string,
- *       status?: 'pending'|'approved'|'rejected'|'expired', details?: Block[],
+ *       status?: 'pending'|'approved'|'applying'|'failed'|'rejected'|'expired', statusNote?: string|null,
+ *       link?: {label: string, id?: string, href?: string|null, icon?: string|null}|null, collapsible?: boolean,
+ *       details?: Block[],
  *       preview?: {label: string, blocks: Block[]}, fields?: Record<string, Record<string, unknown>>,
  *       values?: Record<string, unknown>, confirmText?: string|null, reason?: 'optional'|'required'|'none',
  *       edited?: boolean, editedKeys?: string[]|null, rejectReason?: string|null, answeredBy?: string,
  *       answeredAt?: string}
  *   | {id: string, type: 'notice', at?: string, author?: string, text: string,
- *       tone?: 'neutral'|'info'|'success'|'warning'|'danger', action?: {id: string, label: string}}
- *   | {id: string, type: string, at?: string, author?: string, [key: string]: unknown}} ThreadItem
+ *       tone?: 'neutral'|'info'|'success'|'warning'|'danger', icon?: string|null, action?: {id: string, label: string}}
+ *   | {id: string, type: 'working', at?: string, author?: string, text?: string,
+ *       activity?: 'working'|'thinking', since?: string|number|Date|null}
+ *   | {id: string, type: string, at?: string, author?: string, [key: string]: unknown})
+ *   & {pinned?: 'end'|null}} ThreadItem
  */
 
 /** @typedef {'neutral'|'info'|'success'|'warning'|'danger'|'muted'} StateTone */

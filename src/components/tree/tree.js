@@ -44,6 +44,11 @@ const TREE_MOTION_ROWS = 500;
  *   click selects, and a double click activates a leaf or opens and closes a branch. `'single'`, as
  *   in navigation: a click activates a leaf (selecting it first) and opens or closes a branch without
  *   selecting it, Enter on a branch opens or closes it too, and a double click adds nothing.
+ * @property {'toggle'|'navigate'|((node: TreeNode) => 'toggle'|'navigate')} [branches='toggle'] What
+ *   the pointer and Enter do on a branch. `'toggle'`: what `activation` says above. `'navigate'`, for
+ *   folders that are somewhere to go: a branch is selected and activated as a leaf is — by the click
+ *   or double click of `activation`, and by Enter — and only its twisty and the → and ← keys open and
+ *   close it. A function answers for one node, in a tree that holds both kinds.
  * @property {string|null} [label=null] Accessible name of the tree; null reads the `tree.label`
  *   message ("Tree").
  * @property {string|null} [emptyText] Text shown when the tree is empty, by default the
@@ -105,6 +110,7 @@ export class TreeView extends Component {
     load: null,
     filter: '',
     activation: 'double',
+    branches: 'toggle',
     label: null,
     // Undefined rather than null, which shows nothing.
     emptyText: undefined,
@@ -614,6 +620,7 @@ export class TreeView extends Component {
         element.setAttribute('aria-selected', String(this._selected.has(row.id)));
       }
       element.toggleAttribute('data-branch', branch);
+      element.toggleAttribute('data-navigate', branch && this._navigates(row.node));
       if (row.node.disabled) element.setAttribute('aria-disabled', 'true');
       else element.removeAttribute('aria-disabled');
       element.toggleAttribute('data-loading', this._loading.has(row.id));
@@ -677,7 +684,7 @@ export class TreeView extends Component {
       return;
     }
     const single = this.options.activation === 'single';
-    if (single && isBranch(row.node, this._readers)) {
+    if (single && this._togglesOnActivation(row.node)) {
       // A navigation tree opens a branch from anywhere on its row, as the twisty does.
       const generation = this._loadGeneration;
       void this.toggle(row.id).then(() => {
@@ -705,11 +712,29 @@ export class TreeView extends Component {
     if (!element) return;
     const row = this._rows[this._rowIndex(element)];
     if (!row) return;
-    if (isBranch(row.node, this._readers)) {
+    if (this._togglesOnActivation(row.node)) {
       void this.toggle(row.id).then(() => this._focusNodeId(row.id));
-    } else if (!row.node.disabled) {
+    } else if (!row.node.disabled
+      // Two clicks on the twisty of a branch that is somewhere to go opened and closed it.
+      && !(isBranch(row.node, this._readers) && /** @type {Element} */ (event.target).closest('[data-action="twisty"]'))) {
       this.emit('activate', { node: row.node, id: row.id });
     }
+  }
+
+  /**
+   * Whether activating a node opens or closes it instead: a branch, unless `branches` says that it
+   * is somewhere to go.
+   * @param {TreeNode} node Rendered node.
+   * @returns {boolean}
+   */
+  _togglesOnActivation(node) {
+    return isBranch(node, this._readers) && !this._navigates(node);
+  }
+
+  /** @param {TreeNode} node @returns {boolean} Whether `branches` makes this branch somewhere to go. */
+  _navigates(node) {
+    const { branches } = this.options;
+    return (typeof branches === 'function' ? branches(node) : branches) === 'navigate';
   }
 
   /** @param {KeyboardEvent} event @returns {void} */
@@ -765,7 +790,7 @@ export class TreeView extends Component {
         return;
       case 'Enter':
         event.preventDefault();
-        if (branch && this.options.activation === 'single') {
+        if (this.options.activation === 'single' && this._togglesOnActivation(row.node)) {
           const generation = this._loadGeneration;
           void this.toggle(row.id).then(() => {
             if (!this._destroyed && generation === this._loadGeneration && Object.is(this._focusId, row.id)) {

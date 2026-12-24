@@ -21,7 +21,10 @@
   border-block-end: 1px solid var(--zx-color-overlay-divider);
 }
 
+/* The title has the width beside the close button, for a node that wants to use it. */
 .zx-dialog__title {
+  flex: 1 1 auto;
+  min-inline-size: 0;
   margin: 0;
   font-size: var(--zx-text-xl);
   font-weight: 650;
@@ -46,9 +49,23 @@
   overflow: auto;
 }
 
+/* A footer too narrow for its buttons takes another row rather than breaking a label in two. */
 .zx-dialog__footer {
+  flex-wrap: wrap;
   justify-content: flex-end;
   border-block-start: 1px solid var(--zx-color-overlay-divider);
+}
+
+/* An action that is not the answer stands apart from the ones that are, at the start. */
+.zx-dialog__footer > [data-align="start"]:not(:has(+ [data-align="start"])) {
+  margin-inline-end: auto;
+}
+
+/* A phone has no room for the key hints, and rarely a keyboard for them. */
+@media (max-width: 480px) {
+  .zx-dialog__footer .zx-btn__shortcut {
+    display: none;
+  }
 }
 
 .zx-dialog__footer[hidden] {
@@ -90,6 +107,53 @@
 
 .zx-dialog__confirm-input {
   inline-size: 100%;
+}
+
+/* What to know before confirming: that it is final, and what goes with it. */
+.zx-dialog__warning,
+.zx-dialog__error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--zx-space-2);
+  margin: 0;
+  color: var(--zx-color-danger);
+}
+
+.zx-dialog__warning > .zx-icon,
+.zx-dialog__error > .zx-icon {
+  flex: none;
+  margin-block-start: calc((1lh - 1em) / 2);
+}
+
+.zx-dialog__warning {
+  font-weight: var(--zx-weight-medium);
+}
+
+.zx-dialog__consequences {
+  margin: 0 0 var(--zx-space-1);
+  border: 1px solid var(--zx-color-overlay-divider);
+  border-radius: var(--zx-radius-md);
+  padding: var(--zx-space-3);
+  color: var(--zx-color-text-muted);
+}
+
+ul.zx-dialog__consequences {
+  display: grid;
+  gap: var(--zx-space-1);
+  padding-inline-start: calc(var(--zx-space-3) + 1.25em);
+}
+
+/* The answer of a failed action, in the dialog that asked for it. */
+.zx-dialog__error {
+  margin-block-start: var(--zx-space-1);
+  border-radius: var(--zx-radius-md);
+  background: var(--zx-color-danger-bg);
+  padding: var(--zx-space-2) var(--zx-space-3);
+  overflow-wrap: anywhere;
+}
+
+.zx-dialog__error[hidden] {
+  display: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {

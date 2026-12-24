@@ -616,6 +616,31 @@ export default {
       }
     },
     {
+      title: 'The column chooser in your own toolbar',
+      blurb: 'mountColumnControls() moves the Columns button from above the table into a toolbar of the '
+        + 'page. It keeps driving this table, and destroy() takes it out again. Rows carry their '
+        + 'record as data-row-id, for a script or a test that has to find one.',
+      layout: 'stack',
+      render: ({ cleanup, log }) => {
+        const table = new Table(null, {
+          columns: [
+            { id: 'name', label: 'Customer' },
+            { id: 'category', label: 'Category', width: '8rem' },
+            { id: 'status', label: 'Status', width: '7rem' },
+            { id: 'amount', label: 'Amount', width: '8rem', align: 'right', render: (row) => money(row.amount) }
+          ],
+          data: makeRows(4),
+          rowId: 'id',
+          columnVisibility: true
+        });
+        const toolbar = h('div', { class: 'demo-row' },
+          button({ label: 'New customer', icon: 'plus', onclick: () => log('new customer') }));
+        table.mountColumnControls(toolbar);
+        cleanup(() => table.destroy());
+        return [toolbar, table.toElement()];
+      }
+    },
+    {
       title: 'Growing a large result set',
       blurb: 'growing renders a first batch and offers the next on demand. A query that returns ten '
         + 'thousand rows costs more to lay out than anyone will ever scroll through, and the control '

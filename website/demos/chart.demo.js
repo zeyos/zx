@@ -171,6 +171,26 @@ export default {
         cleanup(() => { disposed = true; chart?.destroy(); });
         return host;
       }
+    },
+    {
+      title: 'A description the page already gives',
+      blurb: 'Where the text above a chart says what it shows, descriptionVisibility: hidden leaves the '
+        + 'description to assistive technology: it still describes the canvas, and the page does not '
+        + 'say everything twice.',
+      width: '640px',
+      render: ({ cleanup }) => {
+        const chart = new Chart(null, {
+          adapter: new SvgChartAdapter(),
+          type: 'bar',
+          label: 'Revenue by quarter',
+          description: 'Revenue grew in every quarter, from 145 to 205 thousand euros.',
+          descriptionVisibility: 'hidden',
+          data: quarterlyData()
+        });
+        cleanup(() => chart.destroy());
+        return h('section', { style: { inlineSize: '100%' } },
+          h('p', {}, 'Revenue grew in every quarter of the year.'), chart.toElement());
+      }
     }
   ]
 };

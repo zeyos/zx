@@ -1,5 +1,14 @@
 import { Dialog, MenuButton, h } from '../../src/index.js';
 
+// Ways an agent may work, each with the glyph the trigger takes when it is chosen.
+function modes() {
+  return [
+    { label: 'Ask first', value: 'ask', icon: 'lock', description: 'Every change waits for you' },
+    { label: 'Edit on its own', value: 'edit', icon: 'pencil', description: 'Only calls to other systems wait' },
+    { label: 'Work alone', value: 'auto', icon: 'check', description: 'Nothing waits' }
+  ];
+}
+
 // Rows of a list that open one shared menu from the keyboard.
 function invoiceNumbers() {
   return ['INV-1041', 'INV-1042', 'INV-1043'];
@@ -61,6 +70,53 @@ export default {
         menu.on('select', ({ detail }) => log(`select: ${detail.value}`));
         cleanup(() => menu.destroy());
         return menu.toElement();
+      }
+    },
+    {
+      title: 'An icon that shows what is chosen',
+      blurb: 'setIcon() changes the glyph of the trigger and setLabel() its words, so a picker shows '
+        + 'its state while the menu is closed.',
+      render: ({ cleanup, log }) => {
+        const [first] = modes();
+        const menu = new MenuButton(null, {
+          label: first.label,
+          icon: first.icon,
+          kind: 'ghost',
+          items: modes().map((mode) => ({ ...mode, role: 'menuitemradio', checked: mode.value === first.value }))
+        });
+        menu.on('select', ({ detail }) => {
+          menu.setLabel(detail.item.label).setIcon(detail.item.icon);
+          log(`mode → ${detail.value}`);
+        });
+        cleanup(() => menu.destroy());
+        return menu.toElement();
+      }
+    },
+    {
+      title: 'A menu on a button of your own',
+      blurb: 'styled: false adds the menu, its keyboard and its semantics to an existing button and '
+        + 'leaves the look alone: here the operator inside a filter chip.',
+      render: ({ cleanup, log }) => {
+        const operator = h('button', {
+          type: 'button', 'data-zx-bare': '',
+          style: { paddingInline: 'var(--zx-space-2)', color: 'var(--zx-color-text-muted)' }
+        }, 'is');
+        const chip = h('span', {
+          style: {
+            display: 'inline-flex', alignItems: 'center', blockSize: '28px', paddingInline: 'var(--zx-space-2)',
+            border: '1px solid var(--zx-color-border)', borderRadius: 'var(--zx-radius-md)'
+          }
+        }, 'Status', operator, 'Open');
+        const menu = new MenuButton(operator, {
+          styled: false,
+          items: ['is', 'is not', 'is any of'].map((label) => ({ label, value: label }))
+        });
+        menu.on('select', ({ detail }) => {
+          operator.textContent = detail.value;
+          log(`operator → ${detail.value}`);
+        });
+        cleanup(() => menu.destroy());
+        return chip;
       }
     },
     {

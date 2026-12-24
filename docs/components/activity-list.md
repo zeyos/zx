@@ -10,7 +10,8 @@ whether a feed is newest- or oldest-first.
 
 - **Options** — `items`, `groupBy` (property, resolver, or null), `groupLabel`,
   `label`, `variant: 'default'|'compact'`, `loading`, `loadingCount: 3`, `loadingText`, `emptyText`,
-  `groupHeadingLevel`, and `itemHeadingLevel`. Unset, `label`, `loadingText` and `emptyText` read the
+  `groupHeadingLevel`, `itemHeadingLevel`, and `actionsPlacement`, `revealActions` and
+  `metadataPlacement`, which apply to every entry that does not set its own. Unset, `label`, `loadingText` and `emptyText` read the
   `activityList.*` messages; `loadingText` or `emptyText` set to `null` shows no text.
 - **Compact** — `variant: 'compact'` (reflected as `data-variant`) keeps every entry on one line at
   any width, for a summary card narrower than 30rem: actor and title read as one sentence that

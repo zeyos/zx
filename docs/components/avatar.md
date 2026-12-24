@@ -12,9 +12,16 @@ and the component is decorative by default so adjacent identity text is not anno
   40px at the default spacing unit), `shape: 'circle'|'rounded'|'square'`, `tone:
   'blue'|'teal'|'green'|'amber'|'orange'|'red'|'pink'|'violet'|'slate'|null`, `status:
   'online'|'away'|'busy'|'offline'|null`, `statusLabel`, `activity:
-  'idle'|'thinking'|'working'|'needs-you'|'blocked'|'offline'|null`, `activityLabel`, `animate: false`, and `phase: null|number`.
+  'idle'|'thinking'|'working'|'needs-you'|'blocked'|'offline'|null`, `activityLabel`, `badge`, `animate: false`, and `phase: null|number`.
+- **Badge** — `badge: {icon, kind?, label?}` puts a small solid disc with a glyph at the lower end
+  corner, for what the person did in a history: approved, uploaded, met. `kind` is Badge's
+  (`neutral`, `accent`, `success`, `warning`, `danger`, `info`). It is cut out of the picture, so it
+  reads on any background, and takes the place of the status or activity dot, whose word stays in the
+  accessible name. `label` joins that name and is the tooltip; beside a decorative avatar the text
+  next to it says what happened. `set({badge: null})` takes it away.
 - **Fallback** — no ring; the `--zx-color-tone-*-bg` fill with its `-fg` ink, initials at 0.4× the
-  size (never under 10px), weight 600, one initial below 24px. `tone: null` derives the tone with
+  size (never under 10px), weight 600, one initial below 24px (beside a
+  `badge`, below 32px). `tone: null` derives the tone with
   `avatarTone(name)` (exported from the module): FNV-1a over the trimmed, NFC-normalised,
   lower-cased name, mapped onto the eight chromatic tones, so a person keeps their colour on every
   screen. `slate`, the neutral, is reserved for an avatar with no name and can be set explicitly.

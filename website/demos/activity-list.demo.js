@@ -35,6 +35,20 @@ function teamFeed() {
   ];
 }
 
+/** What happened to one order: each entry says what it is on the avatar's badge. */
+function recordHistory() {
+  const actions = () => [{ id: 'edit', icon: 'edit', title: 'Edit' }, { id: 'delete', icon: 'trash', title: 'Delete' }];
+  return [
+    { id: 'h3', actor: 'Ada Lovelace', title: 'met Nordwind GmbH about the delivery date', timestamp: { start: '2026-08-31T10:00:00', end: '2026-08-31T10:35:00' },
+      avatar: { name: 'Ada Lovelace', badge: { icon: 'calendar', kind: 'info', label: 'Meeting' } }, metadata: ['Marta Hoffmann', 'Purchasing'],
+      content: 'They need the desks before the move on 14 September and accept two deliveries.', actions: actions() },
+    { id: 'h2', actor: 'Ledger', title: 'found a difference in the freight costs', timestamp: '2026-08-31T09:12:00',
+      avatar: { name: 'Ledger', face: { seed: 'agt-ledger' }, badge: { icon: 'warning', kind: 'warning', label: 'Difference' } }, metadata: ['84.50 €'], actions: actions() },
+    { id: 'h1', actor: 'Grace Hopper', title: 'approved the order', timestamp: '2026-08-30T16:40:00',
+      avatar: { name: 'Grace Hopper', badge: { icon: 'check', kind: 'success', label: 'Approval' } }, actions: actions() }
+  ];
+}
+
 export default {
   title: 'Activity list',
   group: 'Data',
@@ -113,6 +127,28 @@ export default {
         });
         cleanup(() => list.destroy());
         return h('div', { class: 'demo-card' }, list.toElement());
+      }
+    },
+    {
+      title: 'The history of a record',
+      blurb: 'A badge on the avatar says what kind of entry it is. actionsPlacement: end puts the actions '
+        + 'at the end of the first line and revealActions: hover lends them the place of the time '
+        + 'while an entry is pointed at or holds focus, so a long history stays quiet and no taller. '
+        + 'metadataPlacement: before-content puts metadata under the heading, and a timestamp with a '
+        + 'start and an end reads as a range.',
+      layout: 'stack',
+      width: '700px',
+      render: ({ cleanup, log }) => {
+        const list = new ActivityList(null, {
+          items: recordHistory(),
+          label: 'History of the order',
+          actionsPlacement: 'end',
+          revealActions: 'hover',
+          metadataPlacement: 'before-content'
+        });
+        list.toElement().addEventListener('zx-action', ({ detail }) => log(`action: ${detail.id}`));
+        cleanup(() => list.destroy());
+        return list.toElement();
       }
     }
   ]

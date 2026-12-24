@@ -329,6 +329,14 @@ override on `:root` reaches nested light and dark regions alike — and colours 
 :root { --zx-space-unit: 3.5px; --zx-control-height: 28px; }
 ```
 
+**Fields on touch screens.** A phone browser zooms the page into a field whose text is smaller than
+16px and does not zoom back out. So on a touch screen (`pointer: coarse`) `--zx-input-font-size` is
+16px, or the control size where that is larger, and every text input, text area and native select reads
+it, those inside components included; buttons, labels and rows keep their size. Elsewhere it is not set
+and a field has the control size. Set it on `:root` to choose a size of your own for all devices, or to
+`initial` to have the control size on touch screens too. A field with its own `font-size` in your CSS
+takes it as `font-size: var(--zx-input-font-size, <your size>)`.
+
 **Override once.** Every colour role is declared once, on `:root`; a theme element sets only
 `color-scheme`, which picks the half of each `light-dark()` pair it reads. So a colour override
 belongs on `:root` as well, written as `light-dark(<light>, <dark>)` where the two appearances
@@ -428,8 +436,8 @@ tiles, avatars — neither the accent nor a status) and `-solid` (a solid identi
 module tile, that the white icon glyph reads on at 3:1 in both themes), the chart series
 `--zx-color-chart-1…8`,
 `--zx-color-ring` with `--zx-focus-ring` (keyboard focus; see **Focus** below),
-`--zx-control-height/-radius`, `--zx-space-*`, `--zx-radius-*`, `--zx-text-*`
-(`-3xl` for document titles), `--zx-weight-medium/-semibold`, `--zx-tracking-tight/-title`. Never
+`--zx-control-height/-radius`, `--zx-input-font-size` (fields; 16px on touch screens),
+`--zx-space-*`, `--zx-radius-*`, `--zx-text-*` (`-3xl` for document titles), `--zx-weight-medium/-semibold`, `--zx-tracking-tight/-title`. Never
 use tier-1 palette tokens (`--zx-gray-*`, `--zx-green-*`, `--zx-emerald-*`, `--zx-tone-*`) or raw
 color literals in application/component CSS. Prefer the least-specific override that works (global
 token → then, if needed, a component style).
@@ -764,6 +772,12 @@ accept.
   `aria-keyshortcuts`. The host binds the action and owns editing/modality/permission guards;
   a hint never installs a global handler. A string, `shortcut: 'N'`, is the visible hint and hover
   text alone. Dialog and Sheet footer descriptors accept it too.
+- **`setButtonLabel(element, label, { icon })`** changes the words, and with `icon` the glyph, of a
+  button in place: focus, listeners, the shortcut hint and a busy state stay. An icon-only button stays
+  icon-only and takes the label as its accessible name and tooltip. Leave `icon` out to keep the glyph;
+  `null` removes it. It works on any `.zx-btn`; a MenuButton has `setLabel()` and `setIcon()`.
+- **`truncate: true`** keeps a button within its container: a label that does not fit ends in an
+  ellipsis and is the tooltip while it is cut. A `title` or shortcut hint of its own stays.
 - **`buttonGroup([button(…), …])`** → a container that joins the buttons into one control.
 - **Press** — a held button shrinks to `--zx-press-scale` (`.97`) over `--zx-dur-fast` and eases
   back; a disabled one does not move, and under reduced motion the scale is `1`. Icon buttons,
@@ -796,7 +810,9 @@ through `role="img"`; everything else is plain text and needs no ARIA.
   accent nor the status set, so a project tagged red never reads as an error. When `tone` is set it
   decides the colour and `kind` is ignored for it; every `variant` still applies (soft: tinted,
   borderless; solid: filled with the tone's ink; outline). The badge carries `data-tone`. Badges
-  are sentence case.
+  are sentence case. `data-kind`, `data-tone`, `data-variant` and `data-size` belong to the badge: any
+  `data-tone`, a word like `success` included, turns a status pill into a tag, so mark a state of the
+  application with an attribute of its own.
 - **Two shapes, one construction** — a status is a pill (`--zx-radius-full`); give a workflow state
   `dot: true`, a 6px dot centred in the pill's round end. A tag (any badge with a `tone`) has small
   corners (`--zx-radius-md`). Both are one fill and no line, 12px at weight 500 at either size,
@@ -1018,10 +1034,10 @@ permissions, recent-history/cache policy, and the route or command ultimately in
   opening starts on the root. Pages nest. `open({page})` opens straight into a page — a local page
   id (at any depth of array pages, the path becoming the back stack) or a page item. A polite
   status line announces each change ("Agents, 7 results").
-- **Navigation trees** — `appNavLauncherItems(items, {active, separator})` turns AppSidebar items
-  (or any subtree) into Launcher items: folders as pages, destinations with their folder path, the
-  nav id as `value` for `AppSidebar.activate()` — for an application that puts its navigation in its
-  own Launcher.
+- **Navigation trees** — `appNavLauncherItems(items, {active, separator})` turns AppSidebar items (or
+  any subtree) into Launcher items: folders as pages, a folder with `destination: true` as the first
+  entry of its own page, destinations with their folder path and `keywords`, the nav id as `value` for
+  `AppSidebar.activate()` — for an application that puts its navigation in its own Launcher.
 - **Methods** — `open({page}?)`, `close()`, `toggle()`, `isOpen()`, `focus()`, `setQuery()`,
   `getQuery()`, `back()`, `getPage()`, `setItems()` (the root's items), `setCurrent()`,
   `setSources()`, `destroy()`.
@@ -1089,9 +1105,16 @@ and the component is decorative by default so adjacent identity text is not anno
   40px at the default spacing unit), `shape: 'circle'|'rounded'|'square'`, `tone:
   'blue'|'teal'|'green'|'amber'|'orange'|'red'|'pink'|'violet'|'slate'|null`, `status:
   'online'|'away'|'busy'|'offline'|null`, `statusLabel`, `activity:
-  'idle'|'thinking'|'working'|'needs-you'|'blocked'|'offline'|null`, `activityLabel`, `animate: false`, and `phase: null|number`.
+  'idle'|'thinking'|'working'|'needs-you'|'blocked'|'offline'|null`, `activityLabel`, `badge`, `animate: false`, and `phase: null|number`.
+- **Badge** — `badge: {icon, kind?, label?}` puts a small solid disc with a glyph at the lower end
+  corner, for what the person did in a history: approved, uploaded, met. `kind` is Badge's
+  (`neutral`, `accent`, `success`, `warning`, `danger`, `info`). It is cut out of the picture, so it
+  reads on any background, and takes the place of the status or activity dot, whose word stays in the
+  accessible name. `label` joins that name and is the tooltip; beside a decorative avatar the text
+  next to it says what happened. `set({badge: null})` takes it away.
 - **Fallback** — no ring; the `--zx-color-tone-*-bg` fill with its `-fg` ink, initials at 0.4× the
-  size (never under 10px), weight 600, one initial below 24px. `tone: null` derives the tone with
+  size (never under 10px), weight 600, one initial below 24px (beside a
+  `badge`, below 32px). `tone: null` derives the tone with
   `avatarTone(name)` (exported from the module): FNV-1a over the trimmed, NFC-normalised,
   lower-cased name, mapped onto the eight chromatic tones, so a person keeps their colour on every
   screen. `slate`, the neutral, is reserved for an avatar with no name and can be set explicitly.
@@ -1128,7 +1151,8 @@ Avatar.
   `material: 'flat'|'soft'`, `size: 'sm'|'md'|'lg'|<pixels>` (24 / 32 / 40px at the default
   spacing unit), `label`, `activity: 'idle'|'thinking'|'working'|'needs-you'|'blocked'|'offline'|null`,
   `activityLabel`, `expression: null|'calm'|'happy'|'listening'|'thinking'|'focused'|'alert'|'worried'|'asleep'`,
-  `indicator: true`, `animate: false`, and `phase: null|number`.
+  `indicator: true`, `badge` (as on Avatar, in the place of the activity dot), `animate: false`, and
+  `phase: null|number`.
 - **Silhouettes** — fourteen, filled with the tone's `-solid`: circle, squircle, hexagon,
   triangle, drop, tilted pill, clover, dome, wedge, pentagon, trapezoid, cross, diamond and
   octagon; polygons round their corners.
@@ -1274,9 +1298,20 @@ persistence, and sanitization before any rich content becomes a Node.
 
 - **Options** — `id`, `actor`, `avatar` (Avatar options or Element; with `face` — `{seed, tone,
   body, eyes, material}` or `true` — an agent's `AgentAvatar`, taking `name`, `label`, `size`,
-  `tone`, `activity`, `activityLabel`, `animate` and `phase`), `title`, `content`,
-  `timestamp`, `timeLabel`, `metadata`, `attachments`, `actions`, `kind`, and
-  `headingLevel: 1..6`. Content slots accept text, Nodes, or Components and never parse HTML.
+  `tone`, `activity`, `activityLabel`, `badge`, `animate` and `phase`), `title`, `content`,
+  `timestamp`, `timeLabel`, `metadata`, `attachments`, `actions`, `kind`,
+  `actionsPlacement: 'below'|'end'`, `revealActions: 'always'|'hover'`,
+  `metadataPlacement: 'after-content'|'before-content'`, and `headingLevel: 1..6`. Content slots accept
+  text, Nodes, or Components and never parse HTML. Actor and title read and wrap as one sentence.
+- **Time** — `timestamp` is a point in time, or `{start, end}` for something that took a while: a
+  range written for the page's language, with a `<time datetime>` for each end. A day that both ends
+  share is written once. `timeLabel` replaces the text; a pair, `[start, end]`, labels the two ends.
+  With one end missing it is a point in time, and an end before its start is swapped.
+- **Where actions stand** — `'below'` the entry, or at the `'end'` of its first line beside the time,
+  where icon buttons make the entry no taller. There `revealActions: 'hover'` gives them the place of
+  the time while the entry is pointed at or holds focus. They always show on touch screens, under
+  `prefers-contrast` and forced colours, and in an entry narrower than 30rem, where the time stands
+  under the heading. A badge on the avatar (`avatar: {name, badge}`) says what kind of entry it is.
 - **Actions** — Elements pass through; descriptors accept
   `{id,label?,icon?,href?,target?,rel?,title?,disabled?,kind?,onselect?}`. Unsafe links and unnamed
   icon-only controls are omitted.
@@ -1284,7 +1319,8 @@ persistence, and sanitization before any rich content becomes a Node.
 - **Events** — cancelable `action {id,action,event}` before a callback or native navigation; its
   bubbling `zx-action` mirror can cancel the same boundary.
 - **Accessibility** — an entry is a native list item containing an article and semantic heading;
-  valid timestamps use `<time datetime>`, while display-only labels remain ordinary text.
+  valid timestamps use `<time datetime>`, while display-only labels remain ordinary text. Hidden
+  actions stay in the Tab order, and focus shows them.
 <!-- /doc -->
 
 <!-- doc:activity-list -->
@@ -1296,7 +1332,8 @@ whether a feed is newest- or oldest-first.
 
 - **Options** — `items`, `groupBy` (property, resolver, or null), `groupLabel`,
   `label`, `variant: 'default'|'compact'`, `loading`, `loadingCount: 3`, `loadingText`, `emptyText`,
-  `groupHeadingLevel`, and `itemHeadingLevel`. Unset, `label`, `loadingText` and `emptyText` read the
+  `groupHeadingLevel`, `itemHeadingLevel`, and `actionsPlacement`, `revealActions` and
+  `metadataPlacement`, which apply to every entry that does not set its own. Unset, `label`, `loadingText` and `emptyText` read the
   `activityList.*` messages; `loadingText` or `emptyText` set to `null` shows no text.
 - **Compact** — `variant: 'compact'` (reflected as `data-variant`) keeps every entry on one line at
   any width, for a summary card narrower than 30rem: actor and title read as one sentence that
@@ -1844,12 +1881,22 @@ or a press (see **Stack**).
 Thin overlay on the native `<dialog>` element. The surface uses the shared, reading-sized overlay
 panel material; the backdrop uses `--zx-color-overlay-backdrop`, and focus returns to the opener on close.
 
-- **Options** — `content`, `width: 'auto'`, `closable: true`, `lightDismiss: false`,
-  `destroyOnClose: false`, `scope: null` (the opener's nearest Zx theme scope by default). The
-  scope is resolved again on every `open()`; a `scope` element not yet in the document leaves the
-  dialog detached until then, rather than parking it on `<body>` outside the theme.
-- **Methods** — `open()`, `close(result?)`, `setContent()`, `isOpen()`.
-- **Events** — `open`, `close {result}`, `cancel {reason}`.
+- **Options** — `content`, `width: 'auto'`, `fullscreen: false`, `closable: true`,
+  `lightDismiss: false`, `destroyOnClose: false`, `scope: null` (the opener's nearest Zx theme scope
+  by default). The scope is resolved again on every `open()`; a `scope` element not yet in the
+  document leaves the dialog detached until then, rather than parking it on `<body>` outside the theme.
+- **Methods** — `open()`, `close(result?)`, `setContent()`, `setSize(width)` (what `width` takes, open
+  or closed), `isOpen()`.
+- **Small screens** — `fullscreen: 'auto'` fills the screen while the viewport is narrower than 640px
+  and floats above that, also when it changes while the panel is open; `'always'` fills any screen.
+  Filled, the panel is opaque, has no frame, and keeps clear of a phone's notch and home bar; the root
+  carries `data-fullscreen`. Use `'auto'` for a form or a long read, and leave a short question
+  floating. A Sheet has sizes of its own and takes no `fullscreen`.
+- **Events** — `open`, `close {result}`, `closed {result}`, `cancel {reason}`. `close` says what was
+  decided, while the panel is still leaving the screen; `closed` follows every `close` once the exit is
+  over — at once where nothing moves — unless the dialog was opened again meanwhile. Empty the panel, or
+  free what it held, on `closed`. It comes before `destroyOnClose` removes the dialog, and `destroy()`
+  during the exit, or on an open dialog, fires it first.
 - **Motion** — a dialog rises a little and settles: a fade on `--zx-dur-fast`, a move and scale on
   `--zx-dur-slow` with `--zx-ease-enter`, the backdrop on `--zx-dur-base`. It leaves on
   `--zx-dur-base` and takes no pointer input on its way out; `close` is emitted as before, and
@@ -1877,12 +1924,22 @@ panel material; the backdrop uses `--zx-color-overlay-backdrop`, and focus retur
 
 Structured modal: a header with title and close button, a body, and footer buttons.
 
-- **Options** — `title`, `size: 'sm'|'md'|'lg'|number`,
-  `buttons: [{ label, kind, action: 'close'|'cancel'|fn(dialog), autofocus, shortcut }]`, `closable: true`.
+- **Options** — `title` (text, a node, or an object with `toElement()`), `size: 'sm'|'md'|'lg'|number`,
+  `fullscreen: false|'auto'|'always'` (see Modal: `'auto'` for a form on a phone),
+  `buttons: [{ label, kind, action: 'close'|'cancel'|fn(dialog), align, busy, disabled, autofocus, shortcut }]`,
+  `closable: true`.
   `closable: false` refuses Escape and takes the header ✕ away entirely: it is not displayed, not
   focusable, and closes nothing. Close such a dialog from a footer button or with `close()`.
-- **Methods** — `setTitle()`, `setContent()`, `setButtons()`,
-  `addView(key, { content, buttons? })`, `showView(key)`.
+- **Methods** — `setTitle()`, `setContent()`, `setSize(size)`, `setButtons()`,
+  `updateButton(index, partial)`, `addView(key, { title?, content, buttons? })`, `showView(key)`.
+- **Footer** — `align: 'start'` sets a button apart at the start of the footer, for an action that is
+  not the dialog's answer ("Copy link", "Save draft"); it comes first for Tab too. `busy: true` shows a
+  button at work: it keeps focus and does nothing. `updateButton(1, { busy: true })` changes one button
+  by its place in the list you gave, without drawing the others again, so focus stays; the change is
+  still there when a view comes back, and an index the footer does not have throws a `RangeError`. On a
+  phone the footer wraps, and below 480px it leaves out the drawn key hints.
+- **Events** — Modal's: `open`, `close {result}`, `closed {result}` when the exit is over, and
+  `cancel {reason}`.
 - **Motion** — Modal's: it rises a little and settles on `--zx-dur-slow`, and leaves on
   `--zx-dur-base` where `overlay` is supported.
 - **Statics returning Promises** — `Dialog.alert({ title, message, okLabel })`,
@@ -1890,6 +1947,15 @@ Structured modal: a header with title and close button, a body, and footer butto
   `Dialog.prompt({ title, message, value, placeholder, okLabel, cancelLabel })` → string|null.
   The labels default to the translated "OK" and "Cancel"; name the action instead where you can
   ("Delete", "Rename").
+- **Confirm and do it** — `Dialog.confirm({ ..., action: () => api.remove(id) })` runs the function
+  when the reader confirms and keeps the dialog open while its promise is pending: the confirm button
+  is busy, and Cancel, the ✕ and Escape are off, since closing would not stop the work. It closes and
+  resolves `true` when that worked. When it throws or rejects, the dialog stays, says the error's
+  `message` (or "That did not work. Try again.") as an alert, and the reader tries again or cancels:
+  throw errors whose message a reader understands. `warning: 'This cannot be undone.'` is one line in
+  the danger colour, `consequences: ['48 tasks', '112 files']` what goes with it (text or a node; an
+  array is a list), and `keys: true` confirms with Mod+Enter from anywhere in the dialog and shows the
+  keys on both buttons.
 - **Type to confirm** — `Dialog.confirm({ ..., confirmText: 'Website Redesign' })` adds an input
   labelled "Type **Website Redesign** to confirm" (a real `<label>`; message
   `dialog.typeToConfirm`, `'Type %1 to confirm'`). Focus starts in the input; the confirm button
@@ -1916,7 +1982,8 @@ When a Dock adopts it, the Sheet becomes an opaque layout surface instead.
 - **Methods** — `open()`, `close(result?)`, `setSide(side)`, `getSide()`, `setSize(size)`,
   `isModal()`, `isDocked()`, `isOpen()`, `getSize()`, `snapTo(target)`, plus Dialog's `setTitle()`, `setContent()`,
   `setButtons()`, `addView()`, `showView()`.
-- **Events** — `open`, `close {result}`, `cancel {reason}` (preventable; raised by Escape, the ✕,
+- **Events** — `open`, `close {result}`, `closed {result}` (when the exit is over, as in Modal),
+  `cancel {reason}` (preventable; raised by Escape, the ✕,
   a backdrop click or outside press, and a dismissing drag — see Modal's **Dismissal**),
   `resize {size, ratio}`, `dockchange {docked, dock}`.
 - **Docked** — a sheet has two lives, and it does not choose between them: `Dock.adopt(sheet)`
@@ -2065,7 +2132,8 @@ DOM child of the anchor's nearest Zx theme scope while the browser lifts it into
 
 A button that opens a `role="menu"`.
 
-- **Options** — `label`, `icon`, `kind`, `placement`, and a shared `items` entry model:
+- **Options** — `label`, `icon`, `kind`, `placement`, `styled: true` (`false` gives an existing button
+  the menu and its semantics and leaves its look alone), and a shared `items` entry model:
   - `'-'` or `{type: 'separator'}` draws a separator; `{type: 'heading', label}` draws a visible,
     non-interactive heading.
   - Actions keep `label`, `icon`, `value`, `disabled`, `danger`, and `onselect`, and may add
@@ -2088,8 +2156,9 @@ A button that opens a `role="menu"`.
     `AccountMenu` takes the same entries; `ContextMenu`, which closes on every activation, leaves
     them out.
 - **Methods** — `setItems()`, `open({returnFocus})`, `close()`, `toggle()` (opens when closed,
-  closes when open, moves no focus), `isOpen()`, `setLabel()`, `getTrigger()`, `getPanel()`,
-  `focusFirst({returnFocus})`, `focusLast({returnFocus})`.
+  closes when open, moves no focus), `isOpen()`, `setLabel()`, `setIcon(name|null)` (for a menu whose
+  glyph shows what is chosen), `getTrigger()`, `getPanel()`, `focusFirst({returnFocus})`,
+  `focusLast({returnFocus})`.
 - **Events** — `select {value, item}`, `open`, `close`.
 - **Focus return** — choosing an item closes the menu and returns focus to the trigger before the
   `select` event and the item's `onselect` run, so a dialog they open returns to the trigger when
@@ -2398,7 +2467,11 @@ range select.
   the sticky header; pinned cells travel with their rows.
   A sort, `setData()`, `growBy()`, column changes and `expandAll()`/`collapseAll()` land at once, as
   do `virtual` tables, tables with more than 500 drawn rows, and reduced motion.
+- **Rows in the DOM** — every drawn row whose id is a string or a number carries it as `data-row-id`,
+  for a script, a test or a style that has to find one. With `virtual`, call `reveal(id)` first.
 - **Column visibility** — `columnVisibility: true` renders a chooser; `hiddenColumns` seeds it.
+  `mountColumnControls(target)` moves it into a toolbar of the page and `null` brings it back;
+  `getColumnControls()` returns it. It keeps driving the table, which removes it on `destroy()`.
   `getVisibleColumns()`, `getHiddenColumns()`, `setColumnVisible()`, and `toggleColumn()` preserve
   caller column order and never allow the final visible column to disappear. Each change emits
   `columnvisibilitychange {visible, hidden}` unless `silent`.
@@ -2622,11 +2695,12 @@ const chart = new Chart(null, {
 ```
 
 - **Options** — `adapter`, `type: 'bar'`, `data`, engine-specific `chartOptions`, `label`,
-  `description`, `summary: 'hidden'|'visible'`, `summaryFormat: null`, `loading`,
-  loading/empty/error text, `aspectRatio: '16 / 9'`, and `fill: false`.
+  `description`, `descriptionVisibility: 'visible'|'hidden'` (`'hidden'` leaves the description to
+  assistive technology, where the page says the same above the chart), `summary: 'hidden'|'visible'`,
+  `summaryFormat: null`, `loading`, loading/empty/error text, `aspectRatio: '16 / 9'`, and `fill: false`.
 - **Methods** — `setData()`, `setType()`, `update(chartOptions)`, `setAdapter()`, `setLoading()`,
-  `setError()`, `clearError()`, `setLabel()`, `setDescription()`, `setSummary()`,
-  `setAspectRatio()`, `setFill()`, `resize()`, `refreshTheme()`, `getInstance()`, `destroy()`.
+  `setError()`, `clearError()`, `setLabel()`, `setDescription()`, `setDescriptionVisibility()`,
+  `setSummary()`, `setAspectRatio()`, `setFill()`, `resize()`, `refreshTheme()`, `getInstance()`, `destroy()`.
 - **Events** — `ready {instance}`, `update {data, type}`, `select {datasetIndex, index, dataset,
   label, value, nativeEvent}`, and `error {error}`.
 - **When the engine exists** — the engine is created once the chart is in a document, its
@@ -2855,6 +2929,10 @@ adapter to compile into its own backend query language.
   of `RELATIVE_DATE_UNITS` (`'days'|'weeks'|'months'`), e.g. `[7, 'days']`. `validate()` requires a
   positive whole amount and a known unit; `relativeDateValueError(value)` is the same check for an
   adapter. A value that is not such a pair (two dates) shows as an empty amount.
+- **Calendar dates** — pass `operators: filterCalendarOperators` to offer `isToday`, `isYesterday`,
+  `isThisWeek`, `isThisMonth` and `isBeforeToday` on date fields. They take no value and are translated
+  like the built-in ones. They are not offered by default, because the adapter has to compile them, in
+  the time zone and with the first day of the week of the person who filters.
 - **Options** — `fields`, `value`, `operators`, `allowGroups: true`, `maxDepth: 3`,
   `maxConditions: 50`, `autoApply: false`, `readonly`, `disabled`, `applyLabel`, `clearLabel`,
   `searchable: false`, `layout: 'standard'|'compact'`, `rootLogic: null|'and'|'or'`,
@@ -2890,20 +2968,24 @@ loaded children never mutate the caller's data.
 
 - **Options** — `items` (nested), `valueKey: 'ID'`, `labelKey: 'name'`, `childrenKey: 'children'`,
   `expanded: []`, `selection: 'single'|'multi'|false`, `selected: []`, `checkboxes: false`
-  (tri-state), `checked: []`, `icons: true`, `renderLabel`, `load: (node)=>Promise<children>`
-  (lazy children; mark a branch with `hasChildren: true` — it counts as open only once its
-  children are loaded, so → and `toggle()` load it, `*` loads and opens lazy siblings, and
-  `expandAll()`, filtering and `expanded` leave unloaded branches closed), `filter`, `emptyText`, `height`,
-  `indent: 'normal'|'narrow'|'auto'|<pixels>|<CSS length>` (`auto` follows the tree's own width: the
-  normal 12px step from 750px wide, less as it narrows, down to 4px; the tree then takes its width
-  from its container, never from its rows), `rowActions: (node) => actions`, `moreLabel`,
-  `activation: 'double'|'single'`. Unset, `label`, `emptyText` and `moreLabel` read the
-  `tree.label`, `tree.noItems` and `tree.more` messages; `tree.empty` still wins over `emptyText`, and
-  `emptyText: null` shows no text.
+  (tri-state), `checked: []`, `icons: true`, `renderLabel`, `load: (node)=>Promise<children>` (lazy
+  children; mark a branch with `hasChildren: true` — it counts as open only once its children are
+  loaded, so → and `toggle()` load it, `*` loads and opens lazy siblings, and `expandAll()`, filtering
+  and `expanded` leave unloaded branches closed), `filter`, `emptyText`, `height`, `indent:
+  'normal'|'narrow'|'auto'|<pixels>|<CSS length>` (`auto` follows the tree's own width: the normal
+  12px step from 750px wide, less as it narrows, down to 4px; the tree then takes its width from its
+  container, never from its rows), `rowActions: (node) => actions`, `moreLabel`, `activation:
+  'double'|'single'`, `branches: 'toggle'|'navigate'|(node) => 'toggle'|'navigate'`. Unset, `label`,
+  `emptyText` and `moreLabel` read the `tree.label`, `tree.noItems` and `tree.more` messages;
+  `tree.empty` still wins over `emptyText`, and `emptyText: null` shows no text.
 - **Activation** — `activation: 'double'` (the default) selects on a click and activates a leaf, or
   opens and closes a branch, on a double click. `activation: 'single'` is for navigation: a click
   activates a leaf (selecting it first) and opens or closes a branch without selecting it, Enter on
   a branch opens or closes it too, and a double click adds nothing.
+- **Branches that go somewhere** — `branches: 'navigate'` treats a branch as a leaf, for folders that
+  have a page of their own: the click or double click of `activation`, and Enter, select and activate
+  it, and only its twisty and → ← open and close it. A function decides per node, in a tree that holds
+  both kinds. On `<zx-tree>` the attribute takes the two words, and the property a function too.
 - **Disabled nodes** — `disabled: true` on a node mutes its row and sets `aria-disabled`. It stays
   focusable and a disabled branch still opens and closes, but no click or key selects, checks or
   activates it — checking a branch above it leaves it as it is. `check()` and `setChecked()` still
@@ -2961,11 +3043,13 @@ starts over, loading again.
 - **Options** — `items` (the same nested shape as `TreeView`), `valueKey`, `labelKey`,
   `childrenKey`, `path: []` (initial selection, root first), `load: (node)=>Promise<children>`,
   `preview: (node)=>Node|null` (renders a pane after the last column for a selected leaf),
-  `rootLabel`, `columnWidth: 220`, `height: 320`, `icons: true`, `renderItem`, `emptyText` (unset, the
-  `finder.noItems` message; `null` shows no text).
+  `rootLabel`, `columnWidth: 220`, `height: 320`, `icons: true`, `renderItem`, `activation:
+  'double'|'single'` (`'single'` activates a leaf with the click that selects it), `emptyText` (unset,
+  the `finder.noItems` message; `null` shows no text).
 - **Methods** — `getPath()`, `getNodes()`, `getSelection()`, `setPath(ids, {silent, focus})`
   (async — loads every branch along the way), `reveal(id)`, `setItems()`, `focus()`.
-- **Events** — `change {path, nodes, node}`, `activate {node, id}`.
+- **Events** — `change {path, nodes, node}`, `activate {node, id, source}`, where `source` is `click`,
+  `dblclick` or `keyboard`.
 - **Keyboard** — ↑/↓ move within the active column, → steps into the selected branch and lands on
   its first row, ← returns to the parent column and truncates the path, Home/End, Enter opens a
   leaf, typing jumps to the next match. With nothing selected the first ↓ selects the first row. A
@@ -2992,6 +3076,7 @@ starts over, loading again.
 
 - **Options** — `title` (the legend: a quiet sentence-case caption, small, medium weight, muted —
   the fields are the content), `columns: 1|2|3`, `fields: { id: Field-options }`,
+  `variant: 'box'|'plain'` (`'plain'` draws no box, for a form inside a card or a dialog),
   `idPrefix: null`.
 - **Keys and ids** — a field key names the value, not an element: it is the field's `name` (and
   a native control's `name`) and its `data-field-id`, never a DOM id by itself. Control ids are
@@ -3021,7 +3106,14 @@ starts over, loading again.
   native control `name`; defaults to `id` on a standalone field), `type: 'text'`, `label`,
   `description`, `value`, `placeholder`, `required`, `disabled`, `readonly` (shown and focusable,
   not editable; ignored by types whose control has no read-only state, such as `checkbox`,
-  `select`, `zxselect`, `date`, `time`), `options`, `layout: 'stack'|'inline'`, `props: {}`.
+  `select`, `zxselect`, `date`, `time`), `options`, `layout: 'stack'|'inline'`, `reveal: false`,
+  `adornment: null`, `props: {}`.
+- **Passwords** — `reveal: true` on a `password` field adds a button that shows what is typed. It keeps
+  the caret where it was, and sending or resetting the form hides the text again.
+- **Beside the value** — `adornment: {start?, end?}` puts text or a node inside a single-line control: a
+  protocol, a currency, a unit, an icon. It is never part of the value. Text joins the control's
+  description; a node names itself or is `aria-hidden`. Other controls ignore it, and a `number` field
+  has its own `props.unit`.
 - **Properties** — `controlId` (the control's DOM id), `name`.
 - **Built-in types** — `text`, `password`, `textarea`, `checkbox`, `int`, `float`, `select`,
   `optionlist`, `hidden`, `html` (display content as text: no input frame, a control's height,
@@ -3589,12 +3681,15 @@ for the surrounding layout to frame. The boxed variants read `--zx-tabbox-radius
 from the component root, so `el.style.setProperty('--zx-tabbox-radius', 'var(--zx-radius-lg)')`
 restores rounded corners without forking the stylesheet.
 
-- **Options** — `tabs: [{ name, title, content, icon?, closable?, disabled? }]`, `active`,
+- **Options** — `tabs: [{ name, title, content, icon?, closable?, disabled?, hidden? }]`, `active`,
   `variant: 'divided'|'bracket'|'line'|'segmented'`, `keepAlive: true`, `label` (the tab list's
   accessible name — give one whenever a page has more than one tab list).
 - **Methods** — `addTab()`, `removeTab()`, `openTab(name)`, `getActive()`, `setTitle()`,
-  `setBadge(name, text|null)`, `enableTab()`/`disableTab()`.
+  `setBadge(name, text|null)`, `enableTab()`/`disableTab()`, `showTab()`/`hideTab()`.
 - **Events** — `change {name, previous}` (preventable), `close {name}`.
+- **Hidden tabs** — for a part that only some records have: `hidden: true` leaves a tab out until
+  `showTab(name)` brings it back to its place, with its badge and content as they were. Hiding the
+  active tab activates another through `change`, and preventing that keeps the tab.
 - **Behaviour** — a `closable` tab renders a × that closes it on click, and `close` fires for that
   gesture just as it does for Delete. `removeTab()` is the silent programmatic path. Closing the
   active tab activates its neighbour through the usual `change` event, so a `preventDefault()` on
@@ -3630,7 +3725,12 @@ step: no connector runs on from it to the container's edge. The component marks 
 - **Options** — `steps: [{name, title, description?, optional?, disabled?}]`, `active` (defaults to
   the first enabled step), `orientation: 'horizontal'|'vertical'`, `clickable:
   'completed'|'all'|false` (default `'completed'`, so users can go back but not skip ahead),
-  `showNumbers: true`, `counter: false` (adds a "Step 2 of 4" line).
+  `showNumbers: true`, `counter: false` (adds a "Step 2 of 4" line), `compact: false`.
+- **Little room** — `compact: 'auto'` shows the markers alone, on one row under the active step's title
+  and "Step 2 of 4", while the steps do not fit side by side in the container, and opens again as soon
+  as they do; `'always'` keeps that form, `false` wraps. Horizontal rails only. The titles stay the
+  names of the steps for assistive technology and are the tooltips of the markers; the root carries
+  `data-compact`. Use `'auto'` for any wizard that is also used on a phone.
 - **Methods** — `setSteps()`, `goTo(name)`, `next()`, `previous()`, `getActive()`, `getIndex()`,
   `complete(name)`/`uncomplete(name)`, `setError(name, boolean)`, `setDisabled(name, boolean)`,
   `getState()` → `{active, index, completed, errored}`, `destroy()`.
@@ -3788,11 +3888,13 @@ pager.on('change', async ({ detail }) => {
 
 - **Options** — `page: 1`, `pageSize: 25` (or `'auto'`), `total: 0`, `pageSizes: [25, 50, 100]`
   (may include `'auto'`), `siblings: 1`, `boundaries: 1`, `showPageSize: true`, `showSummary: true`
-  (renders "26–50 of 312"), `mode: 'pages'|'loadmore'`, `autoLoad: false`, `showAutoLoad: false`,
+  (renders "26–50 of 312"), `controls: null` (nodes or components of the application, placed after the
+  page size and Auto-load), `mode: 'pages'|'loadmore'`, `autoLoad: false`, `showAutoLoad: false`,
   `viewport: null` (element, selector, or function), `rowHeight`, `perRow: 1`, `reserve`,
   `minPageSize: 5`, `maxPageSize: 200`, `autoLoadMargin: null`, `disabled: false`.
 - **Methods** — `setPage(n)`, `setTotal(n)`, `setPageSize(n|'auto')`, `setState({page, pageSize,
-  total}, {silent})`, `setAutoLoad(on, {silent})`, `refit()`, `getState()` → `{page, pageSize,
+  total}, {silent})`, `setAutoLoad(on, {silent})`, `setControls(nodes|null)` (they stay the
+  application's: the pager neither disables nor destroys them), `refit()`, `getState()` → `{page, pageSize,
   total, pages, offset, auto, autoLoad, mode}`, `enable()`/`disable()`, `destroy()`.
 - **Events** — `change {page, pageSize, offset, total, pages, auto, autoLoad, mode, reason,
   append}`, where `reason` is `page`, `pageSize`, `fit`, `more`, `scroll`, `mode`, or `state`, and
@@ -3850,8 +3952,39 @@ inline; every rail state opens descendants toward the workspace in anchored flyo
   (`{appearance, labels: 'auto'|'beside'|'below'|'hidden', allModules, label}` for the module
   strip), `label`,
   `header`, `footer`, `railHeader`, `railFooter`, `openDelay: 80`, `closeDelay: 160`,
-  `moreLabel` (by default the `appSidebar.more` message), and `renderIcon(item, context)`. Icon values may also be names,
+  `moreLabel` (by default the `appSidebar.more` message), `droppable(item, event)` (see **Drop
+  targets**), and `renderIcon(item, context)`. Icon values may also be names,
   nodes, components, or factories.
+- **Items** — `{id, label, icon?, badge?, href?, target?, invoke?(event), value?, children?,
+  disabled?, keywords?}` plus the flags below. `invoke` is called with the event that chose the item:
+  the click, or the one given to `activate()`. `keywords` (a string or an array) find an item by
+  words its label does not say — in the navigation search, where a folder's words find what it holds,
+  in the filter of the "All modules" catalogue, and in `appNavLauncherItems()` — and are never shown.
+- **Folders that are destinations** — a parent with `children` only opens and closes them, whatever
+  its `href`. With `destination: true` it also goes somewhere, by its `href` or by `select` and
+  `invoke()`, as an item without children does. Its row goes and does not open the folder; a button
+  at the end of the row, in place of the chevron, opens and closes it, and is a Tab stop after the
+  row. → opens the folder, ← closes it, from either. The row takes `aria-current` when `active` is
+  the folder. In a minimized flyout the folder is the first row, above a rule; in the navigation
+  search a click or Enter goes to it and the twisty or → ← open it; `activate(id)` accepts it, and in
+  a Launcher it is the first entry of its own page. The flag says nothing on a section, or on a
+  module of the strip, whose tile shows its panel or menu.
+- **Drop targets** — `droppable: (item, event) => boolean` says which rows of the expanded menu take
+  what is dragged over them, and `itemdrop {item, id, event}` hands over the drop, `event` being the
+  native one: `droppable: (item, event) => item.id in folders &&
+  event.dataTransfer.types.includes('application/x-record')`. Destinations and folders can be
+  targets; section headings and disabled rows cannot. The one row that would take the drop is marked
+  (`data-state="dropping"`). A drag that rests on a closed folder or section opens it when the folder
+  or anything inside would take the drop. `droppable` is asked several times a second, so keep it
+  quick; it may set `event.dataTransfer.dropEffect`. Until the drop a browser shows a page only the
+  *types* of what is dragged, never the data: name the kind of record in a type of your own. The
+  sidebar moves nothing itself. Dragging works with a pointer only, so it must not be the only way:
+  offer the same as a command, such as "Move to…" among the row's or the record's actions.
+- **Rows that toggle** — `pressed: true|false` on an item without an `href` makes its row a toggle, a
+  filter for example: `aria-pressed`, and the `--zx-color-bg-selected` fill while it is on, whatever
+  `active` says, on as many rows as say so — in the tree, the rail and the flyouts. Choosing the row
+  fires `select` and changes nothing by itself; `setPressed(id, pressed)` changes one row in place,
+  and `null` makes it a plain row again. Links, plain folders, sections and modules do not read it.
 - **Agents** — an item's `agent` (AgentAvatar options, or `true`) draws the destination as an
   agent: an `AgentAvatar` in place of its icon, in the tree, on the rail and in flyouts, sized by
   the icon slot, `name` defaulting to the label. It is drawn at rest and flat, at the small level of
@@ -3896,7 +4029,7 @@ inline; every rail state opens descendants toward the workspace in anchored flyo
   diacritics — with those folders open, the matches marked and the count announced. ↓ moves from
   the field into the tree; Enter in the field goes to the first destination that is shown — the
   first match while a query is typed; one inside a closed folder is not shown; a click or Enter
-  goes to a destination and opens or closes a folder; typing on a row returns to the field; Esc
+  goes to a destination and opens or closes a plain folder; typing on a row returns to the field; Esc
   closes. Clearing the field brings the
   tree back as it was browsed, the folders that were closed still closed.
   `openSearch(id?)` opens the same dialog over a section or folder, or over the whole navigation
@@ -3908,16 +4041,19 @@ inline; every rail state opens descendants toward the workspace in anchored flyo
   `sectionchange`. Focus goes back to the
   search button; neither method changes `active`. Give the section an `id` so the application can
   address it.
-- **Modules layout** — `layout: 'modules'` reads the top level as modules (`ModuleItem`s: `tone`
-  or `color`, `badge`, `pinned`, `group`) and draws them as a `ModuleBar` strip beside a panel
-  with one module's menu. A module with `children`, `header` (a node above its menu, such as its
-  primary action), or `content` (a node below it, such as a tree or a history) is a panel module:
-  choosing its tile shows its panel and fires a cancelable `modulechange`; any other module is a
-  destination and fires `select`. The panel starts on `module`, else the module holding `active`,
-  and follows `setActive()` into another module. While the active route is a destination there is no
-  panel: the strip stands alone, the destination's tile takes the current fill, and `getModule()` is
-  null. Choosing a panel module, `setModule()` or `reveal()` brings it back. A `section` at the top
-  level heads its modules on the strip.
+- **Modules layout** — `layout: 'modules'` reads the top level as modules (`ModuleItem`s: `tone` or
+  `color`, `badge`, `pinned`, `group`) and draws them as a `ModuleBar` strip beside a panel with one
+  module's menu. A module with `children`, `header` (a node above its menu, such as its primary
+  action), or `content` (a node below it, such as a tree or a history) is a panel module — its
+  `footer`, a node, then stays at the bottom of the panel, above the sidebar's own, while the menu
+  scrolls; a `footer` alone makes no panel. Choosing its tile shows its panel and fires a cancelable
+  `modulechange`; any other module is a destination and fires `select`. The panel starts on `module`,
+  else the module holding `active`, and follows `setActive()` into another module. While the active
+  route is a destination there is no panel: the strip stands alone, the destination's tile takes the
+  current fill, and `getModule()` is null. Choosing a panel module, `setModule()` or `reveal()` brings
+  it back. A `section` at the top level heads its modules on the strip, and its `search: true` (or
+  `{label, placeholder}`) puts a button into that heading, while the strip prints the names, that
+  opens the navigation search over those modules and their menus.
 - **Presentations** — the modules layout shows `'expanded'` (both menus: the strip names its
   modules beside their tiles, and the side menu shows), `'compact'` (the module menu collapsed to
   icons beside the side menu), or `'collapsed'` (the icon strip alone; every module's menu opens as
@@ -3934,20 +4070,21 @@ inline; every rail state opens descendants toward the workspace in anchored flyo
   names the modules. `railHeader`/`railFooter` are the strip's head and foot in every
   presentation. The arrow toward the panel moves from a tile into its menu, and Left Arrow on a
   top-level row of the menu returns to the tile.
-- **Methods** — `setItems()`, `getItems()`, `setActive()`, `setBadge(id, badge)`, `setExpanded()`,
-  `getExpanded()`, `toggleBranch()`, `toggleSection(id, {silent})`,
+- **Methods** — `setItems()`, `getItems()`, `setActive()`, `setBadge(id, badge)`, `setPressed(id,
+  pressed)`, `setExpanded()`, `getExpanded()`, `toggleBranch()`, `toggleSection(id, {silent})`,
   `setCollapsedSections(ids, {silent})`, `getCollapsedSections()`, `expand()`, `collapse()`,
-  `setCollapsed()`, `isCollapsed()`,
-  `setModule(id, {silent})`, `getModule()`, `setModuleLabels(labels)`, `getPresentation()`,
-  `setPresentation(presentation, {silent})`, `togglePresentation()`, `presentationChoice({label})`,
-  `setLayout({orientation, side})`, `openFlyout(id, {focus})`, `closeFlyout()`,
-  `closeAllFlyouts()`, `isFlyoutOpen()`, `openSearch(id?)`, `activate(id, {event})` (returns
-  whether it ran unprevented), `reveal(id, {focus, silent})`, `focus()`, `destroy()`. `getItems()` returns copies of
-  the normalized tree; a leaf carries no `children` property.
+  `setCollapsed()`, `isCollapsed()`, `setModule(id, {silent})`, `getModule()`,
+  `setModuleLabels(labels)`, `getPresentation()`, `setPresentation(presentation, {silent})`,
+  `togglePresentation()`, `presentationChoice({label})`, `setLayout({orientation, side})`,
+  `openFlyout(id, {focus})`, `closeFlyout()`, `closeAllFlyouts()`, `isFlyoutOpen()`,
+  `openSearch(id?)`, `activate(id, {event})` (returns whether it ran unprevented), `reveal(id, {focus,
+  silent})`, `focus()`, `destroy()`. `getItems()` returns copies of the normalized tree; a leaf
+  carries no `children` property.
 - **Events** — cancelable `select {item, id, value, href, event}`,
   `branchchange {item, id, expanded, ids}`, `sectionchange {item, id, collapsed, ids}`,
   `collapsechange {collapsed}`,
-  `flyoutchange {item, id, open}`, cancelable `modulechange {item, id, previous}`, and
+  `flyoutchange {item, id, open}`, `itemdrop {item, id, event}`, cancelable
+  `modulechange {item, id, previous}`, and
   `presentationchange {presentation, previous}`.
 - **Presentation state** — horizontal navigation is always effectively minimized and never exposes
   an expand control. Switching layouts does not erase the saved vertical collapsed preference or
@@ -3962,12 +4099,16 @@ inline; every rail state opens descendants toward the workspace in anchored flyo
   Enter, Space, and the arrow toward the workspace also open a flyout; Escape, outside activation,
   or selection closes it. Choosing a destination in a flyout returns focus to its tile, unless a
   `select` listener has moved focus already. Expanded navigation supports arrows plus Home/End across visible rows.
+- **Refreshing** — `setItems()` may come at any time, for new counts as for new folders: focus stays on
+  the control it was on, in the flyout it was in, and nothing is reported as opened or closed. When
+  that control is gone, focus goes to the one in its place. Focus elsewhere on the page is never moved.
 - **Semantics** — persistent navigation uses `<nav>` and nested lists with native links and
   disclosure buttons, not menu or menubar roles. The `<nav>` is the only landmark: a root the
   sidebar creates is a plain `<div>`, and a caller's own root keeps its element and attributes.
   Icon-only destinations retain an accessible name
-  and Tooltip. A parent with children is disclosure-only; add an Overview child when it also needs
-  a destination. Malformed and executable URL schemes are stripped; an item with no remaining
+  and Tooltip. A parent with children is disclosure-only unless it says `destination: true`,
+  which gives it two controls: the destination, and a button named "<folder> sub-navigation" that
+  carries `aria-expanded`. Malformed and executable URL schemes are stripped; an item with no remaining
   link or callback is disabled in every presentation.
 <!-- /doc -->
 
@@ -3994,15 +4135,19 @@ const bar = new ModuleBar(null, {
 bar.setBadge('mail', 8);
 ```
 
-- **Items** (`ModuleItem`) — the `AppNavItem` shape plus `tone` (a categorical tone that follows
-  the theme) or `color` (any CSS colour; it wins), `pinned: true|number` (when any module is
-  pinned, unpinned ones are under "All modules" only), `group` (the catalogue heading), and
-  `description`. Children are the module's menu. A `section` at the top level heads its modules:
-  a caption over them while names are printed beside the tiles, a short rule between groups on an
-  icon strip or bar, and their group in the catalogue. `agent` (AgentAvatar options, or `true`)
-  draws the module as an agent: its `AgentAvatar` at the size of the tile in place of the tile,
-  whatever the `appearance`, at rest, with the activity's word in the tile's accessible name
-  ("Ledger, Needs you (2)"); `tone` and `color` then do not apply.
+- **Items** (`ModuleItem`) — the `AppNavItem` shape plus `tone` (a categorical tone that follows the
+  theme) or `color` (any CSS colour; it wins), `pinned: true|number` (when any module is pinned,
+  unpinned ones are under "All modules" only), `group` (the catalogue heading), and `description`.
+  Children are the module's menu; a folder in it may be a `destination`, and a row of it may be
+  `pressed`, as in AppSidebar. `keywords` find a module in the catalogue's filter. A `section` at the
+  top level heads its modules: a caption over them while names are printed beside the tiles, a short
+  rule between groups on an icon strip or bar, and their group in the catalogue. Its `search: true`
+  (or `{label}`) puts a search button into the printed caption, a Tab stop of its own: `AppSidebar`
+  opens its navigation search with it, and a bar on its own fires `search` and leaves the rest to the
+  application. `agent` (AgentAvatar options, or `true`) draws the module as an agent: its
+  `AgentAvatar` at the size of the tile in place of the tile, whatever the `appearance`, at rest, with
+  the activity's word in the tile's accessible name ("Ledger, Needs you (2)"); `tone` and `color` then
+  do not apply.
 - **Options** — `items`, `active` (a module or anything in a module's menu),
   `orientation: 'vertical'|'horizontal'`, `side`, `appearance: 'tint'|'solid'|'plain'` (the glyph
   on a tint of the module colour; the solid identity tile; monochrome glyphs),
@@ -4021,18 +4166,22 @@ bar.setBadge('mail', 8);
   keep, reserve)` is the pure function deciding what shows; `reserve` keeps the button's slot for
   `allModules: 'always'`.
 - **Methods** — `setItems()`, `getItems()`, `setActive()`, `setBadge(id, badge)` (in place, on the
-  tile, in its menu, and in the catalogue), `setExpanded(id)`, `setLabels(labels)` (how a column
+  tile, in its menu, and in the catalogue), `setPressed(id, pressed)` (a row in a menu),
+  `setExpanded(id)`, `setLabels(labels)` (how a column
   expands to names and collapses to icons), `setLayout({orientation, side})`,
   `openFlyout()`, `closeFlyout()`, `closeAllFlyouts()`, `isFlyoutOpen()`, `openAllModules()`,
   `closeAllModules()`, `isAllModulesOpen()`, `focus()`, `destroy()`.
 - **Events** — cancelable `select {item, id, value, href, event}`, `flyoutchange {item, id, open}`,
-  `overflowchange {visible, overflow}`, and `allmodules {open}`.
+  `overflowchange {visible, overflow}`, `allmodules {open}`, and `search {item, id}` (the search
+  button of a heading).
 - **Keyboard** — the bar is one Tab stop, on the current module. Arrow keys along the bar move
   between tiles and wrap; Home and End go to the first and last control; typing jumps to the next
   module whose name starts with the letters typed; the arrow toward the workspace opens a menu and
   moves into it; Escape, or the arrow back toward the strip, closes a menu onto its tile; Escape
   closes the catalogue onto its button, and so does tabbing out of it. In the catalogue, arrows
   move across the grid, typing goes to the filter field (past twelve modules), and Enter chooses.
+- **Refreshing** — `setItems()`, `setLayout()` and `setLabels()` keep focus where it was, as in
+  AppSidebar. A reader in the catalogue stays in it, with their query.
 - **Semantics** — a `<nav>` of native links and buttons, never a menu or menubar. The module that
   is or holds the current page carries `aria-current` (`page` or `true`); an icon-only tile's
   accessible name is its label, with its count ("Mail (7)"), and it has a tooltip. Current is
@@ -4137,7 +4286,9 @@ agents' answers as they stream (`BlockView` with a `SourceList`), the steps a ru
   helpful), `userActions: []` (`'edit'`, `'copy'` on the reader's own messages, revealed while the
   message is pointed at or holds focus; a message of files alone has no bubble and no Copy), `icons` (glyphs for `regenerate`, `branch`, `rateUp`,
   `rateDown`, `edit`), `traceIcons` (handed to every `RunTrace` it draws), `now: null` (the clock
-  "today" is measured against, for a world on fixed dates), `formatTime`, `locale`, `msg`.
+  "today" is measured against, for a world on fixed dates), `approvalOptions: {}` (`collapsible`,
+  `keys`, `msg` for every `ApprovalCard` it draws; an item's own `collapsible` wins), `context: null`
+  (handed to the application's own renderers), `formatTime`, `locale`, `msg`.
 - **Surfaces** — a `{type: 'surface', id, document?, token?, catalog?, reply?}` item draws a
   `Surface`. The item comes from the application, never from a model line, so its `token` and
   `catalog` are the application's. `surfaceOptions` (`policy`, `resolve`, `chartAdapter`, `msg`)
@@ -4148,17 +4299,32 @@ agents' answers as they stream (`BlockView` with a `SourceList`), the steps a ru
   thread dismisses it. A surface that waits for an answer is announced ("Finance agent needs your
   answer") when it arrives, or when a streamed one begins. When a run stops, the application calls
   `thread.surface(id).cancel('stopped')`.
-- **Item extras** — any item's `refs: [{id, label, icon?, entity?}]` draws links to the
-  application's own things after its content (`open {item, ref}`); a `user` item's `mentions`
+- **The agent at work** — a `{type: 'working', id, author?, text?, activity?, since?}` item is one
+  line: the agent's face, moving with its `activity` (`'working'` or `'thinking'`), the words
+  ("Finance agent is working…" without `text`), and the time since `since`, counted by `now`. No byline
+  is drawn; the name still names the article. `patch(id, {text, activity, since})`, or `upsert()` of the
+  same item, changes it without the face starting over. It is announced once, when it arrives. An
+  application's renderer registered for `working` replaces it. The stream adapters add none.
+- **Pinned items** — `pinned: 'end'` on any item keeps it last: what is added goes before it, also with
+  `after` naming it, and nothing redraws or moves it. `patch(id, {pinned: null})` lets go of it.
+- **Files** — a `user` item's `files: [{name, size?, type?, id?, href?, download?, thumbnail?}]`. With
+  `href` a file is a link that opens in a new tab; `download: true`, or a file name, saves it instead.
+  Activating it fires `open {item, file}`, preventable, for a viewer of the application's own; a click
+  with a modifier is the browser's alone. `thumbnail`, an image address or a `data:image/` one, draws
+  the file as a tile of a fixed size, and as a chip if the picture fails. An unsafe address is ignored.
+- **Item extras** — any item's `refs: [{id, label, icon?, entity?, disabled?}]` draws links to the
+  application's own things after its content (`open {item, ref}`); one with `disabled: true` is text,
+  for a thing this reader may not open, and needs no `id`; a `user` item's `mentions`
   (names, or `{name, tone}`) marks each `@name` in its text; an `answer`'s `steps` show the work it
   did inline above its text (`stepsOpen` opens them) and, like `stopped`, `rating` and `at`, follow
   its version (`versions[]`); a `trace`'s `title` replaces its summary (a plan:
   "Plan · 5 of 6 done"); a `notice` is named by its own text and may carry `action: {id, label}`
-  (`action {item, action: id}`); an author with an `icon` is drawn as a tinted tile instead of
+  (`action {item, action: id}`) and an `icon` in place of its tone's; an author with an `icon` is drawn as a tinted tile instead of
   initials (round for a `model`; `tone: 'accent'` for the accent's quiet fill); an agent author with
   `face` (`{seed, tone, body, eyes, material}` or `true`) is drawn as its generated `AgentAvatar`,
   with the author's `activity` — `face` wins over `icon`; an `approval`'s
-  `editedKeys` say which values the person changed. `setArtifactState()` is remembered for answers
+  `editedKeys` say which values the person changed, and its `statusNote`, `link` and `collapsible` are
+  the card's: `patch(id, {status: 'failed', statusNote})` changes it in place. `setArtifactState()` is remembered for answers
   drawn later; `sourceIcons` is handed to every `SourceList`.
 - **Placeholders** — a `{type: 'zx-placeholder', id, author?, lines?}` item stands for something
   still on its way, as a Skeleton under its author's byline; replace or remove it once the real
@@ -4179,15 +4345,22 @@ agents' answers as they stream (`BlockView` with a `SourceList`), the steps a ru
   artifact is open in an inspector, on every card naming it), `remove(id)`, `get(id)`,
   `getItems()`, `getComponent(id)`, `reveal(target)` (`item:<id>`, `step:<id>`, `source:<n>`,
   `source:<n>:<id>`, a source in the list of that answer),
-  `scrollToEnd()`, `surface(id)` (the `Surface` of a `surface` item, to stream into), `destroy()`. The static `AgentThread.register(type, render)` draws an item type
-  of the application's own; `render(item, {thread, author, own})` returns its content, and `own()`
-  hands a component to the thread to destroy with the item. An application's renderer for
-  `surface` replaces the library's drawing of that type, and `has('surface')` answers false until
-  it does; the other built-in types cannot be replaced.
+  `scrollToEnd()`, `surface(id)` (the `Surface` of a `surface` item, to stream into), `destroy()`.
+- **Item types of the application's own** — the static `AgentThread.register(type, render, {avatar?,
+  byline?})` draws them; `render(item, {thread, author, own, context})` returns the content, `own()`
+  hands a component to the thread to destroy with the item, and `context` is the thread's option of
+  that name, as it is: a client, an abort signal, callbacks. `avatar: false` or `byline: false` leaves
+  one out; `avatar: 'animate'` draws one that moves with the item's `activity`, inside a turn too. With
+  both false the item takes the full width and ends a turn, as a notice does. A control in it reports
+  through `thread.emit('action', {item, action, value})` or `thread.emit('open', {item, ref})`, so the
+  application listens in one place. A renderer for `surface` or `working` replaces the library's
+  drawing of that type, and `has()` answers false for the two until then; the other built-in types
+  cannot be replaced.
 - **Events** — `action {item, action, value?}` (`copy`, `regenerate`, `branch`, `rate` with
   `up`/`down`/null, `version` with an index — preventable for `rate` and `version`; `edit` on the
-  reader's message; a notice's action id), `open {item, ref, step?}` (an item's link, or a trace
-  step's),
+  reader's message; a notice's action id), `open {item, ref, step?}` (an item's link, a trace
+  step's, or an approval's `link`) or `open {item, file}` (a message's file; preventable for a file and
+  an approval's link),
   `reply {item, reply}` (a surface's one reply; the item keeps it as `reply`),
   `approve {item, values}`, `edit {item, values}`, `reject {item, reason}` (preventable: the card
   stays pending), `cite {item, n, source}` (preventable: by default the cited source is
@@ -4197,7 +4370,7 @@ agents' answers as they stream (`BlockView` with a `SourceList`), the steps a ru
   step in the trace.
 - **Turns** — consecutive items by the same agent read as one turn: the avatar and byline are drawn
   once, and the byline still names every article. The reader's own messages sit at the end as a
-  bubble without an avatar.
+  bubble without an avatar, close together when several follow each other.
 - **Following output** — while the reader is at the end, new output keeps the end in view;
   scrolled up, a "Jump to latest" button appears and the reader is never moved. While a streaming
   answer has nothing yet, a quiet line says who is writing.
@@ -4413,7 +4586,8 @@ in `src/components/surface/catalog.js` and `validate.js`, importable on a server
   the surface starts as its receipt), `labelledBy: null` (the id of a title shown by a host),
   `chartAdapter` (draws `chart` nodes: a shared `SvgChartAdapter` by default, offering each chart's
   data table behind a toggle; pass another adapter to draw with it, or `null` to draw none and show
-  each chart's data table instead), `msg`.
+  each chart's data table instead), `byline: true` (false leaves out "Composed by …" where the author is
+  named already; a surface without a title is still named by it), `msg`.
 - **Methods** — `apply(op)`, `write(chunk)` (operation lines in chunks), `end()` (the stream is
   over), `getValues()`, `getErrors()`, `cancel(reason)`, `supersede()`, `focus()`, `toDocument()`,
   `getReply()`, `destroy()`.
@@ -4533,7 +4707,8 @@ in `src/components/surface/catalog.js` and `validate.js`, importable on a server
   `EntityRef`; links are `https:` only, show their host, and pass `resolve.link`, which may refuse
   them; nothing is loaded from an address the surface gives.
 - **Accessibility** — a surface that asks is a `<form>` labelled by its title, any other a labelled
-  region; the title is at `headingLevel` and its `heading` nodes one and two below, up to h6; a chart offers its data table; the byline says
+  region; the title is at `headingLevel` and its `heading` nodes one and two below, up to h6; a chart offers its data table, unless it has no labels or no number at all: then it says the
+  node's `empty` text, or "No chart data"; the byline says
   "Composed by <author>".
 
 ```js
@@ -4563,7 +4738,8 @@ announces nothing itself; the thread the run belongs to announces its milestones
   `tokenBudget: number|null`, `cost: {amount, budget?, currency}|null`, `model`, `agent`
   (`{seed?, name?, tone?, body?, eyes?, material?}` or `true`: the agent's face before the state,
   working while it runs, looking up while it waits, blocked when blocked or failed, at rest
-  otherwise; the compact pill leaves it out), `actions: [{label, kind?, icon?, onclick?}]`, `ticking: true`, `compact: false|true|'icon'`,
+  otherwise; the compact pill leaves it out), `smile: true` (the face smiles once the run is done;
+  false leaves it at rest), `actions: [{label, kind?, icon?, onclick?}]`, `ticking: true`, `compact: false|true|'icon'`,
   `now: (() => Date)|null`, `locale`, and `msg` (the `agent.status.*` words and the `runStatus.*`
   labels).
 - **Rendering** — the state line; the summary; a `role="progressbar"` whose `aria-valuetext` reads
@@ -4611,10 +4787,14 @@ the application, which owns the conversation and the transport.
 - **Options** — `label` (accessible name of the text and of the `role="group"` root, English
   `Message`), `placeholder`, `value`, `submitKey: 'enter'|'mod+enter'`, `busy: false`,
   `queue: false`, `queueLimit: 10` (see Queue),
-  `disabled: false`, `attachments: false`, `accept: ''` (the `<input type="file">` syntax),
-  `maxFiles: 10`, `mentions: null|{trigger: '@', items}` where `items` is `[{id, label,
-  description?, icon?, agent?}]` (`agent`: AgentAvatar options or `true` draws the item as its still
-  face instead of the icon, with an activity's word in the option's name) or `(query) => items | Promise<items>`, `commands: null|LauncherItem[]`,
+  `stoppable: true` (`false`: a run the reader may not stop), `held: false`, `sendable: false` (see
+  When a message goes), `disabled: false`, `attachments: false`, `accept: ''` (the
+  `<input type="file">` syntax), `maxFiles: 10`, `maxFileSize: null` (bytes), `thumbnails: false`
+  (pictures drawn as themselves; see Files), `mentions: null|{trigger: '@', items, actions}` where
+  `items` is `[{id, label, description?, icon?, agent?}]` (`agent`: AgentAvatar options or `true`
+  draws the item as its still face instead of the icon, with an activity's word in the option's name)
+  or `(query) => items | Promise<items>`, and `actions` is `[{id, label, description?, icon?}]` (see
+  Mentions), `commands: null|LauncherItem[]`,
   `tools: []` (`[{id, label, icon, pressed?, expanded?, controls?, disabled?}]` — `pressed` makes a
   toggle, `expanded`/`controls` a disclosure; see Tools), `controls: []` (nodes the application
   owns, at the end of the bar; see Controls), `voice: false` (a Record button; see Voice),
@@ -4626,34 +4806,58 @@ the application, which owns the conversation and the transport.
   (it scrolls beyond), `msg`.
 - **Methods** — `focus()`, `getValue()`, `setValue(text)`, `insertText(text)` (types at the caret
   as the person would — text ending in `@` opens the suggestions), `clear()` (text, files and draft;
-  context stays), `setBusy(busy)`, `isBusy()`, `setDisabled(disabled)`, `setHint(text)`,
-  `setNote(text)` (an empty text hides either), `update(partial)`, `setTools(tools)`,
-  `setToolPressed(id, pressed)`, `setControls(nodes)`, `addFiles(files)`, `getFiles()`, `addContext(chip)` (replaces a
-  chip with the same id), `removeContext(id)`, `getContext()`, `getQueue()`, `clearQueue()`,
-  `removeQueued(id)`, `destroy()`. The setters emit nothing, except that `setBusy(false)` sends the
-  next queued message and `setDisabled(true)` discards a recording in progress (`record` with
-  `state: 'discarded'`); `clearQueue()` and `removeQueued(id)` emit `dequeue`.
+  context stays), `send()` (what the send key does), `setBusy(busy, {stoppable})`, `isBusy()`,
+  `setHeld(held, {hint})`, `isHeld()`, `setSendable(sendable)`, `setDisabled(disabled)`,
+  `setHint(text)`, `setNote(text)` (an empty text hides either), `update(partial)`,
+  `setTools(tools)`, `setToolPressed(id, pressed)`, `setControls(nodes)`,
+  `addControl(node, {order})`, `removeControl(node)`, `getControls()`, `addFiles(files)`,
+  `getFiles()`, `getAttachments()`, `setFile(id, partial)`, `removeFile(id)`, `isSuggesting()`
+  (whether the `@` list is open), `insertMention(item)`, `addContext(chip)` (replaces a chip with the
+  same id), `removeContext(id)`, `getContext()`, `getQueue()`, `clearQueue()`, `removeQueued(id)`,
+  `destroy()`. The setters emit nothing, except that ending what a message waited for — `setBusy(false)`,
+  `setHeld(false)`, `setDisabled(false)`, the last `setFile()` — sends it, and `setDisabled(true)`
+  discards a recording in progress (`record` with `state: 'discarded'`); `clearQueue()` and
+  `removeQueued(id)` emit `dequeue`, `insertMention(item)` emits `mention` and `input`.
 - **update(partial)** — changes `label`, `placeholder`, `hint`, `note`, `submitKey`, `sendLabel`,
-  `disabled` and `busy` in place; a key left out or `undefined` is kept, other keys are ignored.
+  `disabled`, `busy`, `stoppable`, `held` and `sendable` in place; a key left out or `undefined` is
+  kept, other keys are ignored. What holds a message back starts first and ends last, so nothing goes
+  between two changes of one call.
   The text, its caret and selection, the focus, the attachments, the context chips and the draft
   all stay, so a placeholder that names the chosen model follows the model picker without
   recreating the composer: `composer.update({placeholder: 'Message Halden 3 Deep'})`.
   `label: null` returns to `composer.label`; an empty `placeholder` removes it.
-- **Events** — `send {text, files, mentions, context}` is preventable: unless prevented, the text,
-  files and draft clear; it never fires with an empty text and no files, nor while busy. `text` is
+- **When a message goes** — `busy` and `disabled` are not the only answers to "not yet":
+  - `setHeld(true, {hint: 'Saving the mode'})` makes messages wait while the application gets
+    something ready. The text stays editable and focused. Send or the send key then keeps the message
+    in the box, Send shows a spinner (`aria-busy`), the hint reads "Waiting to send · Saving the
+    mode", and the message goes by itself, once, as a normal `send` when the hold ends. A message
+    sent while a file is on its way waits in the same way. Changing the message (its text, files or
+    context chips) or Escape takes it back. With `queue`, a message written while the agent works
+    still queues, and a queued one waits for the hold and goes first.
+  - `setBusy(true, {stoppable: false})` is a run the reader may not stop, another person's in a shared
+    conversation. Send stays Send and queues with `queue`; there is no Stop, `stop` never fires, and
+    Escape is left alone. The next `setBusy(true)` without it means what the `stoppable` option says.
+  - `setSendable(true)` says there is something to send though the text is empty and no file is
+    attached here, for an application that keeps the files itself: `send` then fires with an empty
+    `text`. Turn it off when that has gone.
+- **Events** — `send {text, files, attachments, mentions, context}` is preventable: unless prevented,
+  the text, files and draft clear; it never fires with an empty text and no files unless `sendable`,
+  nor while busy. `attachments` are the same files as `[{id, file, status, progress, statusLabel,
+  thumbnail}]`. `text` is
   trimmed; `mentions` are the picked items whose `@<label>` is still in the text. A message from the
   queue also carries `queued: true`. `queue {item, items}`, `dequeue {item, items, reason:
   'sent'|'removed'|'edited'|'cleared'}`; `items` is the queue as it then stands. `stop`,
-  `input {text}`, `attach {files}` (preventable, before the files are added), `remove {kind:
-  'file'|'context', id, file?, chip?}` (after the reader removes one), `mention {item}`,
-  `command {item}` (the application's own item), `tool {id, tool}` (a copy of the tool as it
+  `input {text}`, `attach {files, attachments}` (preventable, before the files are added; the ids
+  already work with `setFile()` and `removeFile()`), `retry {id, file, attachment}` (Retry on a file
+  that failed), `remove {kind: 'file'|'context', id, file?, chip?}` (after the reader removes one),
+  `mention {item}`, `mentionaction {id, query, action}` (see Mentions), `command {item}` (the application's own item), `tool {id, tool}` (a copy of the tool as it
   stands, `pressed` included), `historyprevious`, `record {state: 'started'|'stopped'|'discarded'|
   'failed', file?, duration?, error?}` (preventable when `stopped`; see Voice).
 - **Keyboard** — `submitKey: 'enter'`: Enter sends, Shift+Enter breaks the line;
   `'mod+enter'`: Cmd+Enter (Ctrl+Enter elsewhere) sends, Enter breaks the line. A key during an IME
-  composition never sends. Escape closes the suggestions, otherwise discards a recording (from
-  anywhere in the composer), otherwise emits `stop` while busy (and is left alone when idle, so a
-  surrounding dialog can close). ArrowUp on an empty text emits
+  composition never sends. Escape closes the suggestions, otherwise discards a recording or takes a
+  waiting message back (from anywhere in the composer), otherwise emits `stop` while busy (and is left
+  alone when idle or when the run is not the reader's to stop, so a surrounding dialog can close). ArrowUp on an empty text emits
   `historyprevious`; `/` on an empty text opens the commands. In the suggestions, Up and Down move,
   Enter or Tab picks, Escape closes. Tools are ordinary buttons in the tab order (Enter or Space).
   With `queue`, the send key queues while busy. Tab reaches each queued row, a toolbar of Edit and
@@ -4674,8 +4878,11 @@ the application, which owns the conversation and the transport.
   button among them is drawn as quietly as the tools, in the bar's small type and muted colour; a
   ghost `MenuButton` with `placement: 'top-end'` and `menuitemradio` items is the picker this is
   made for. The controls may shrink, so a label that truncates goes before Send would.
-  `setControls(nodes)` replaces them, keeping the focus on a control that stays (on the text when
-  it leaves).
+  `setControls(nodes)` replaces them all, keeping the focus on a control that stays (on the text when
+  it leaves). A feature that brings one control adds it with `addControl(node, {order})` and takes it
+  out with `removeControl(node)`, without knowing of the others: they stand in ascending `order` (0
+  when omitted, and for `controls` and `setControls()`), equal orders as they came. Adding a control
+  that is there moves it.
 - **Voice** — `voice: true` adds Record, between the controls and Send, named "Record a voice
   message" with `aria-pressed`. A press asks for the microphone and records with `MediaRecorder`;
   meanwhile the button shows a red stop square, the elapsed time and a pulsing dot stand beside it
@@ -4712,14 +4919,42 @@ the application, which owns the conversation and the transport.
 - **Mentions** — the query is the text after the trigger up to the caret, with no whitespace;
   picking writes `@<label> `. An array is filtered by label prefix, word prefix, label substring,
   then id prefix or a word of the description, ignoring case and accents. A function answers the
-  query itself; a stale Promise is ignored.
+  query itself; a stale Promise is ignored. `actions` are rows at the foot of the list, under a line,
+  that do something instead: "Find a record…". They stay in view while the matches scroll, and stand
+  alone when nothing matches; then none is highlighted until an arrow key moves to one, so Enter
+  still sends. Picking one takes the typed mention out of the text, leaves the caret there and emits
+  `mentionaction`; `insertMention({id, label})` then writes what was found as a mention, which `send`
+  lists.
 - **Commands** — opened in a `Launcher` the composer creates on first use and destroys with
   itself, which a press outside it closes (`lightDismiss`); an item with `items` opens a page. The commands keep the order given. A Commands button
   in the bar opens the same list for pointer and touch.
 - **Files** — the Attach button, pasting files, and dropping files on the composer (the root shows
   `data-state="dropping"` and a drop label meanwhile) add attachments, filtered by `accept` and
-  capped by `maxFiles`. Files that either one refuses are named in place of the hint, with the
-  reason, and announced; the message goes with the next input, files, removal or sent message.
+  capped by `maxFileSize` and `maxFiles`. Files that one of them refuses are named in place of the
+  hint, with the reason, and announced; that text goes with the next input, files, removal or sent
+  message. The composer uploads nothing. It shows what the application reports for a file's id:
+
+  ```js
+  composer.on('attach', ({ detail }) => {
+    for (const { id, file } of detail.attachments) {
+      composer.setFile(id, { status: 'uploading' });
+      upload(file, {
+        onprogress: (percent) => composer.setFile(id, { progress: percent }),
+        ondone: () => composer.setFile(id, { status: 'ready' }),
+        onerror: (error) => composer.setFile(id, { status: 'error', statusLabel: error.message })
+      });
+    }
+  });
+  ```
+
+  `status` is `waiting`, `uploading` or `processing` (the message waits; a spinner, or a line for
+  `progress` 0–100), `ready`, `success` or `temporary` (it goes), or `error` (it does not go: the
+  chip says `statusLabel` or "Failed" and offers Retry, unless `retry: false`). Keys left out are
+  kept; a new `status` drops the last one's `progress` and `statusLabel`. A file that fails while the
+  message waits takes it back and says so. An id that has gone changes nothing. `removeFile(id)`
+  emits nothing. `thumbnails: true` draws attached pictures through a `blob:` URL, which a
+  Content-Security-Policy has to allow for images; `setFile(id, {thumbnail: url})` sets one with or
+  without the option.
 - **Focus** — the box is a tray on the chrome tone; the text inside it is a field with the control
   edge and fill, and it alone draws the focus ring while it is typed into. The box, the chips, the
   queue and the bar never light up; Attach, Commands, the tools and Send ring only when they hold
@@ -4782,15 +5017,17 @@ const starters = new PromptStarters(null, {
 ### ApprovalCard
 
 A request that holds an agent's run until a person answers it: what the agent wants to do, what
-will happen, a preview of what it produces, and Approve, Edit, and Reject. Answered, it freezes
-into the record of what was decided, by whom, and when. The card never acts on its own — it emits
-the answer, and the application carries it out.
+will happen, a preview of what it produces, and Approve, Edit, and Reject. Answered, it is the
+record of what was decided, by whom, and when, and says what became of it. The card never acts on
+its own — it emits the answer, and the application carries it out.
 
 - **Options** — `title`, `description`, `icon: null` (an icon name for the tinted tile), `tone:
   'blue'` (`slate|blue|teal|green|amber|orange|red|pink|violet`), `agent: null` (the asking
   agent's AgentAvatar face in place of the tile — `{seed?, name?, tone?, body?, eyes?, material?}`
   or `true`; it looks up at you while the request waits and rests once answered), `headingLevel: 3`,
-  `status: 'pending'|'approved'|'rejected'|'expired'`, `details: Node|Block[]|null` (recipients,
+  `status: 'pending'|'approved'|'applying'|'failed'|'rejected'|'expired'`, `statusNote: null` (one
+  line on the status: how far it is, why it failed), `link: {label, id?, href?, icon?}|null` (to the
+  result, beside the state), `collapsible: false` (one line once answered), `details: Node|Block[]|null` (recipients,
   amounts, records), `preview: {label, content: Node|Block[]}|null` (behind a disclosure; `blocks`
   is accepted for `content`, as the thread model spells it), `fields: Record<string,
   FieldOptions>|null` (the Edit form — no fields, no Edit), `values: {}`, `confirmText: null`,
@@ -4807,11 +5044,17 @@ the answer, and the application carries it out.
   is prevented the card moves to its answered state; a saved `edit` keeps it pending and adopts
   the values. `changed` names the fields this save changed. `editedKeys` is the union the card
   will list (null when it lists every field), so the application can store it with the record.
-  Prevent an answer to refuse or defer it, then settle the card with `setStatus()`.
+  Prevent an answer to refuse or defer it, then settle the card with `setStatus()`; a listener that
+  settles it at once needs no `preventDefault()`. `open {link}` when the link is activated
+  (preventable: the browser then stays; a click with a modifier on an `href` is the browser's alone),
+  `toggle {open}` when the reader folds or opens the card.
 - **Methods** — `update(partial)` changes any of `title`, `description`, `icon`, `tone`, `agent`,
-  `details`, `preview`, `fields`, `values`, `confirmText`, `reason`, `edited`, `editedKeys` in
-  place (see below); `setStatus(status, {by?, at?, reason?})` (emits nothing; `at` defaults to
-  now; closes any of the card's open dialogs; a status that is not one of the four never offers the
+  `statusNote`, `link`, `collapsible`, `details`, `preview`, `fields`, `values`, `confirmText`,
+  `reason`, `edited`, `editedKeys` in
+  place (see below); `expand()`, `collapse()`, `isCollapsed()`;
+  `setStatus(status, {by?, at?, reason?, note?})` (emits nothing; `at` defaults to
+  now; `note` is the status's line, and a new status without one clears it;
+  closes any of the card's open dialogs; a status that is not one of the six never offers the
   answer again — an answered card keeps its answer, a pending one shows `expired`, and the console
   names the status), `getStatus()`, `getValues()` (a copy, edits
   included), `getEditedKeys()` (`[]` when not edited, `null` when every field is listed),
@@ -4831,12 +5074,20 @@ the answer, and the application carries it out.
 - **Reject** — `reason: 'optional'` asks in a dialog with a textarea and accepts an empty answer;
   `'required'` keeps the Reject button disabled until the reason is non-empty; `'none'` rejects at
   once with `reason: ''`. Mod+Enter submits the Reject and Edit dialogs.
+- **After the answer** — `applying` and `failed` say how an approved action goes:
+  `setStatus('applying', {note: 'Sending 3 emails'})`, then `approved` or `failed` with the reason.
+  Both keep who approved it and when. The six are fixed: name what the application's own states add in
+  the note.
+- **Collapsible** — with `collapsible: true` a card folds to one line when it is answered: tile, title,
+  note, link and state. The whole line opens it in place, to everything it held, and a disclosure
+  button at its end does so for the keyboard. What becomes of the answer leaves it as the reader has it;
+  `setStatus('pending')` opens it.
 - **Answered state** — no actions; the line under the title becomes the verdict ("Approved by you
   at 10:31"; the date is added when it is not today, by the `now` clock); the edited values and
   the reason (as a quote) stay. An answer given on the card, or a `setStatus()` without `at`,
   takes its time from `now`. `data-state` is the status, and the state pill is a `statusIcon()`
-  glyph plus its word (waiting, done, skipped, stopped glyphs for pending, approved, rejected,
-  expired).
+  glyph plus its word (waiting, done, in progress, failed, skipped, stopped glyphs for pending,
+  approved, applying, failed, rejected, expired).
 - **Keyboard** — A approves, E edits, R rejects, only while focus is inside the pending card, not
   in a text control, with no modifier held, and while none of the card's dialogs is open. The card
   binds no document key: an application that wants them from elsewhere forwards the event to
@@ -4898,8 +5149,8 @@ only when the application calls `setSteps()`, `upsert()` or `setLabel()`.
   step's muted meta line follows its label and wraps under it only when narrow: the `count`, a
   search's `sources`, the actor's name, the start time (`<time>`, tabular figures) and the
   `tokens` it used ("912 tokens"), each only when present. A step's `refs` (`ItemRef[]`, `{id,
-  label, icon?, entity?}`) are quiet underlined link buttons under its words, with the glyph when
-  `icon` is set. A step with `args`, `result`, `error` or `detail` is a disclosure holding the tool
+  label, icon?, entity?, disabled?}`) are quiet underlined link buttons under its words, with the glyph
+  when `icon` is set; one with `disabled: true` is text. A step with `args`, `result`, `error` or `detail` is a disclosure holding the tool
   name (mono), the detail, the arguments (pretty-printed when they parse as JSON, verbatim
   otherwise) and the result or the error, each in a `<pre>` with a copy button, a Tab stop while
   its text scrolls. A
@@ -5518,7 +5769,8 @@ thread.appendText('answer-1', chunk);     // forwarded to the component
   so `addEventListener('send', …)` and a framework's `onsend` both work. It does not bubble, and
   `zx-send` does; use that one to delegate. Cancelling either cancels the component's event. A
   DOM event of a declared name stops at the component's root, so `input` on `<zx-composer>` is the
-  component's, with `detail.text`, once per change. Setting a property emits nothing; a forwarded
+  component's, with `detail.text`, once per change. Setting a property emits nothing, except that a
+  Composer's `busy`, `held` and `disabled` send a message that waited for them to end; a forwarded
   method emits what the component's method emits.
 - **Lifecycle.** Removing the element destroys its component, and re-inserting it rebuilds one from
   the current properties, including what forwarded methods changed: a streamed answer, a board's
@@ -5549,7 +5801,8 @@ in component CSS.
   reduced-motion region — the curves `--zx-ease`, `--zx-ease-enter`, `--zx-ease-spring`,
   `--zx-ease-drawer`, and `--zx-press-scale` `.97`, 1 under reduced motion).
 - **Tier 2** — the semantic set, the only tokens components may use: `--zx-color-*`,
-  `--zx-control-*`, `--zx-focus-ring`, `--zx-surface-shadow` (the contact shadow of a resting
+  `--zx-control-*`, `--zx-input-font-size` (the text of fields: set to 16px or more on touch screens,
+  read with the field's own size as the fallback), `--zx-focus-ring`, `--zx-surface-shadow` (the contact shadow of a resting
   surface: a panel, an outlined card in a lane, a slider thumb), `--zx-overlay-shadow`,
   `--zx-drag-shadow` (an item being dragged; its own value in dark, with a faint light rim). The
   lint also rejects the accent ramp `--zx-accent-*`, the module palette `--zx-module-*`, and the
@@ -5601,6 +5854,11 @@ record: native inputs, selects, and textareas inside it drop their border and fi
 (`--zx-color-bg-hover`) or focus (the normal border, the control fill, and the focus ring), so values
 read as text rather than as a wall of boxes. Read-only and disabled fields stay quiet. The rules have
 zero specificity, so a component's own input styling still wins.
+
+**Buttons you draw yourself.** `.zx-scope` gives every plain `<button>` the look of a control. A button
+that is part of something else — a swatch, a segment of a chip — says so with `data-zx-bare`: it keeps
+the cursor, the inherited type and the focus ring, and one class of the application draws the rest. Put
+it on the button itself, never on a container.
 
 **Revealed actions.** Mark a row or a section heading `data-zx-reveal-host` and a secondary action
 inside it `data-zx-reveal`: the action rests invisible and appears while the host is pointed at,

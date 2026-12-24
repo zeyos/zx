@@ -86,6 +86,8 @@ const AGENT_THREAD_ATTRS =/* @__PURE__ */ (() => attributes({
   'trace-icons': rebuiltData({}),
   'source-icons': rebuiltData({}),
   'surface-options': rebuiltData({}),
+  'approval-options': rebuiltData({}),
+  context: rebuiltProp(),
   now: rebuiltProp(),
   'format-time': rebuiltProp(),
   locale: rebuiltText(),
@@ -97,11 +99,16 @@ const COMPOSER_ATTRS = /* @__PURE__ */ (() => attributes({
   placeholder: text({ default: '', set: updates('placeholder') }),
   value: text({ default: '', reflect: false, set: (component, value) => component.setValue(value), get: (component) => component.getValue() }),
   'submit-key': text({ default: 'enter', set: updates('submitKey') }),
-  busy: bool({ set: (component, value) => component.setBusy(value), get: (component) => component.isBusy() }),
-  disabled: bool({ set: (component, value) => component.setDisabled(value) }),
+  busy: bool({ emits: true, set: (component, value) => component.setBusy(value), get: (component) => component.isBusy() }),
+  stoppable: flag({ set: updates('stoppable') }),
+  held: bool({ emits: true, set: (component, value) => component.setHeld(value), get: (component) => component.isHeld() }),
+  sendable: bool({ set: (component, value) => component.setSendable(value) }),
+  disabled: bool({ emits: true, set: (component, value) => component.setDisabled(value) }),
   attachments: rebuiltBool(),
   accept: rebuiltText({ default: '' }),
   'max-files': rebuiltNumber(10),
+  'max-file-size': rebuiltNumber(null),
+  thumbnails: rebuiltBool(),
   mentions: rebuiltData(null),
   commands: rebuiltData(null),
   context: data({ default: [], set: setContext, get: (component) => component.getContext() }),
@@ -112,7 +119,7 @@ const COMPOSER_ATTRS = /* @__PURE__ */ (() => attributes({
   'max-rows': rebuiltNumber(10),
   icons: rebuiltData({}),
   tools: data({ default: [], set: (component, value) => component.setTools(value) }),
-  controls: data({ default: [], set: (component, value) => component.setControls(value) }),
+  controls: data({ default: [], set: (component, value) => component.setControls(value), get: (component) => component.getControls() }),
   voice: rebuiltBool(),
   'send-label': text({ default: null, set: updates('sendLabel') }),
   queue: rebuiltBool(),
@@ -157,7 +164,15 @@ const APPROVAL_CARD_ATTRS = /* @__PURE__ */ (() => attributes({
   tone: text({ default: 'blue', set: updates('tone') }),
   agent: data({ default: null, set: updates('agent') }),
   'heading-level': rebuiltNumber(3),
-  status: text({ default: 'pending', set: (component, value) => component.setStatus(value), get: (component) => component.getStatus() }),
+  // The note is what its own attribute says: setting the status leaves it there.
+  status: text({
+    default: 'pending',
+    set: (component, value, host) => component.setStatus(value, { note: host.statusNote ?? null }),
+    get: (component) => component.getStatus()
+  }),
+  'status-note': text({ default: null, set: updates('statusNote') }),
+  link: data({ default: null, set: updates('link') }),
+  collapsible: bool({ set: updates('collapsible') }),
   details: data({ default: null, set: updates('details') }),
   preview: data({ default: null, set: updates('preview') }),
   fields: data({ default: null, set: updates('fields') }),
@@ -196,6 +211,7 @@ const RUN_STATUS_ATTRS = /* @__PURE__ */ (() => attributes({
   cost: data({ default: null, set: updates('cost') }),
   model: text({ default: null, set: updates('model') }),
   agent: data({ default: null, set: updates('agent') }),
+  smile: flag({ set: updates('smile') }),
   actions: data({ default: [], set: updates('actions') }),
   ticking: flag({ set: updates('ticking') }),
   compact: text({ default: false, normalize: normalizeCompact, set: updates('compact') }),
@@ -313,6 +329,7 @@ const TREE_ATTRS = /* @__PURE__ */ (() => attributes({
   load: rebuiltProp(),
   filter: text({ default: '', set: (component, value) => component.setFilter(value) }),
   activation: rebuiltText({ default: 'double' }),
+  branches: textOrValue({ default: 'toggle', rebuild: true }),
   label: rebuiltText({ default: null }),
   'empty-text': rebuiltText(),
   height: rebuiltText({ default: null, normalize: normalizeNumberOrString }),
@@ -327,6 +344,7 @@ const CHART_ATTRS = /* @__PURE__ */ (() => attributes({
   'chart-options': data({ default: {}, set: (component, value) => component.update(value) }),
   label: text({ default: null, set: (component, value) => component.setLabel(value) }),
   description: text({ default: '', set: (component, value) => component.setDescription(value) }),
+  'description-visibility': text({ default: 'visible', set: (component, value) => component.setDescriptionVisibility(value) }),
   summary: text({ default: 'hidden', set: (component, value) => component.setSummary(value) }),
   'summary-format': rebuiltProp(),
   fill: bool({ set: (component, value) => component.setFill(value) }),
@@ -370,8 +388,11 @@ export const KIT_ELEMENTS = /* @__PURE__ */ (() => Object.freeze([
     attrs: COMPOSER_ATTRS,
     methods: {
       ...forward('focus', 'setValue', 'insertText', 'clear', 'setToolPressed', 'addFiles', 'addContext', 'removeContext',
-        'getQueue', 'clearQueue', 'removeQueued'),
+        'getQueue', 'clearQueue', 'removeQueued', 'send', 'isHeld', 'getAttachments', 'setFile', 'removeFile', 'isSuggesting',
+        'insertMention', 'addControl', 'removeControl', 'getControls'),
       setBusy: records('busy'),
+      setHeld: records('held'),
+      setSendable: records('sendable'),
       setHint: records('hint'),
       setNote: records('note'),
       setDisabled: records('disabled'),
@@ -379,7 +400,8 @@ export const KIT_ELEMENTS = /* @__PURE__ */ (() => Object.freeze([
       setControls: records('controls'),
       update: recordsPatch
     },
-    events: ['send', 'stop', 'input', 'attach', 'remove', 'mention', 'command', 'tool', 'historyprevious', 'queue', 'dequeue', 'record']
+    events: ['send', 'stop', 'input', 'attach', 'remove', 'retry', 'mention', 'mentionaction', 'command', 'tool',
+      'historyprevious', 'queue', 'dequeue', 'record']
   }],
   ['block-view', BlockView, {
     attrs: BLOCK_VIEW_ATTRS,
@@ -396,8 +418,12 @@ export const KIT_ELEMENTS = /* @__PURE__ */ (() => Object.freeze([
   }],
   ['approval-card', ApprovalCard, {
     attrs: APPROVAL_CARD_ATTRS,
-    methods: { ...forward('focus', 'handleKey'), update: recordsPatch, setStatus: records('status') },
-    events: ['approve', 'edit', 'reject']
+    methods: {
+      ...forward('focus', 'handleKey', 'expand', 'collapse', 'isCollapsed'),
+      update: recordsPatch,
+      setStatus: ([status, answer]) => ({ status, statusNote: /** @type {any} */ (answer)?.note ?? null })
+    },
+    events: ['approve', 'edit', 'reject', 'open', 'toggle']
   }],
   ['source-list', SourceList, {
     attrs: SOURCE_LIST_ATTRS,
@@ -451,6 +477,7 @@ export const KIT_ELEMENTS = /* @__PURE__ */ (() => Object.freeze([
       setLoading: ([loading = true]) => ({ loading }),
       setLabel: records('label'),
       setDescription: records('description'),
+      setDescriptionVisibility: records('descriptionVisibility'),
       setSummary: records('summary'),
       setAspectRatio: records('aspectRatio'),
       setFill: ([fill = true]) => ({ fill })

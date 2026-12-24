@@ -8,6 +8,148 @@ and friends remain the complete record.
 
 ## Unreleased
 
+## 5.14.0 — 2026-12-24
+
+Folders in the navigation can be somewhere to go and somewhere to drop. A message can wait for a file or
+for the application, and files show their upload. In a conversation, an approval says what became of it
+and the agent shows that it is at work. On a phone, a dialog can fill the screen, text fields no longer
+zoom the page, and a Stepper fits on one row. Fields show a password or a unit, tabs come and go with the
+record, and a history says what happened on the face of who did it. A refresh no longer takes keyboard
+focus away from the navigation.
+
+### Added
+
+- **AppSidebar, ModuleBar:** `destination: true` on an item with `children` makes the folder somewhere
+  to go: its row follows the `href` or fires `select`, and a button at its end opens and closes it. In
+  a minimized flyout the folder is the first row, the navigation search and `activate()` accept it, and
+  `appNavLauncherItems()` lists it first on its own page. Without the flag a folder only opens and
+  closes, as before.
+- **TreeView and `<zx-tree>`:** `branches: 'navigate'` selects and activates a branch as it does a leaf;
+  its twisty and the → and ← keys open and close it. A function decides per node.
+- **AppSidebar:** rows of the expanded menu can take a drop. `droppable(item, event)` says which,
+  `itemdrop {item, id, event}` hands the drop over, the row that would take it is marked, and a closed
+  folder or section opens when the drag rests on it.
+- **AppSidebar, ModuleBar:** `pressed` on an item without a link makes its row a toggle, with
+  `aria-pressed` and the selected fill; `setPressed(id, pressed)` changes one in place.
+- **AppSidebar, ModuleBar:** `keywords` on an item find it in the navigation search, in the filter of
+  "All modules" and in a Launcher by words its label does not say.
+- **AppSidebar, modules layout:** `search` on a heading over modules puts a search of that group into
+  the strip, and a module's `footer` stays at the bottom of its panel while the menu scrolls. A
+  ModuleBar on its own fires `search {item, id}`.
+- **ApprovalCard:** two statuses for what follows an approval, `applying` and `failed`. `statusNote`, or
+  `setStatus(status, { note })`, says how far it is or why it failed. Both keep who approved it and when.
+- **ApprovalCard:** `link` leads to the result, beside the state; `open { link }` reports it.
+- **ApprovalCard:** `collapsible` folds the card to one line once it is answered, and the line opens the
+  whole record again. `expand()`, `collapse()`, `isCollapsed()` and `toggle { open }`.
+- **AgentThread:** a `working` item shows the agent at work on one line: its moving face, what it is
+  doing, and for how long. `patch()` changes the words without the face starting over.
+- **AgentThread:** `pinned: 'end'` keeps an item last while others arrive.
+- **AgentThread:** `register(type, render, { avatar, byline })` leaves out the avatar or the byline of an
+  item type, or draws a moving avatar. The `context` option is handed to every renderer.
+- **AgentThread:** files of a message take an `href`, `download` and a `thumbnail`. `open { item, file }`
+  reports a file, and can be prevented to show it in a viewer of your own.
+- **AgentThread, RunTrace:** a reference with `disabled: true` is drawn as text, for a record the reader
+  may not open.
+- **AgentThread:** `icon` on a notice, in place of the glyph of its tone.
+- **AgentThread:** approvals take `statusNote`, `link` and `collapsible`, and `approvalOptions` sets
+  `collapsible`, `keys` and `msg` for all of them.
+- **RunStatus:** `smile: false` leaves the agent's face at rest when a run is done.
+- **Surface:** `byline: false` leaves out "Composed by …" where the author is named already.
+- **Surface:** `empty` on a `chart` node, the text shown while the chart has nothing to draw.
+- **Composer:** `setHeld(true, { hint })` makes messages wait while the application gets something
+  ready, without turning the text off. A message sent meanwhile stays in the box, Send shows that it
+  waits, and it goes by itself, once, when the hold ends. Changing it or Escape takes it back.
+- **Composer:** attached files have ids and states. `attach`, `send` and queued messages carry
+  `attachments` beside `files`; `setFile(id, { status, progress, statusLabel, thumbnail })` shows an
+  upload, a failure and Retry on the chip, `retry` reports the press, and `removeFile(id)` and
+  `getAttachments()` complete it. A message sent while a file is on its way waits for it. A file that
+  failed keeps the message back.
+- **Composer:** `maxFileSize` refuses larger files by name, and `thumbnails` draws attached pictures as
+  themselves.
+- **Composer:** `setBusy(true, { stoppable: false })`, or the `stoppable` option, for a run the reader
+  may not stop: Send stays Send and queues, there is no Stop, and Escape is left alone.
+- **Composer:** `setSendable(true)` lets an empty text be sent when the application keeps the files
+  itself, and `send()` does what the send key does.
+- **Composer:** `addControl(node, { order })`, `removeControl(node)` and `getControls()`, so features
+  that each bring a control need not know of each other.
+- **Composer:** `mentions.actions` puts rows such as "Find a record…" at the foot of the `@` list.
+  `mentionaction { id, query, action }` hands over what was typed, and `insertMention(item)` writes
+  what was found as a mention. `mentions.items` can be left out when there are actions.
+- **Composer:** `isSuggesting()` says whether the `@` list is open.
+- **`<zx-composer>`:** the new options, methods and events.
+- **Modal, Dialog:** `fullscreen: 'auto'` fills the screen while the window is narrower than 640px, and
+  `'always'` at any width. `<zx-dialog fullscreen="auto">` too.
+- **Modal, Dialog:** `setSize()` changes the width, open or closed.
+- **Modal, Dialog and Sheet:** `closed {result}` fires when the exit is over, after every `close`: the
+  moment to empty the panel or free what it held.
+- **Dialog:** `align: 'start'` sets a footer button apart from the answers, `busy` shows it at work, and
+  `updateButton(index, partial)` changes one button in place.
+- **Dialog, Sheet:** a title may be a node.
+- **Dialog.confirm():** `action` does the work before the dialog closes: it stays open and busy
+  meanwhile, and says why when it failed. `warning` and `consequences` say what the action means, and
+  `keys: true` confirms with Mod+Enter.
+- **Stepper:** `compact: 'auto'` shows the markers alone, under the active title and "Step 2 of 4",
+  while the steps do not fit side by side. `'always'` keeps that form.
+- **Tokens:** `--zx-input-font-size`, the text size of every field.
+- **Button:** `setButtonLabel(element, label, { icon })` changes the words and the glyph of a button in
+  place, and `truncate: true` cuts a label that does not fit and shows it whole as the tooltip.
+- **Buttons you draw yourself:** `data-zx-bare` on a `<button>` takes the control look off it, so that
+  one class can draw it. The focus ring stays.
+- **MenuButton:** `setIcon()`, and `styled: false` puts a menu on a button that keeps its own look.
+- **Table:** rows carry their id as `data-row-id`. `mountColumnControls(target)` moves the column
+  chooser into a toolbar, and `getColumnControls()` returns it.
+- **Pagination:** `controls` and `setControls()` place controls of the application in the bar.
+- **Finder:** `activation: 'single'` opens a leaf with one click, and `activate` says in `source` whether
+  a click, a double click or the keyboard did it.
+- **Chart and `<zx-chart>`:** `descriptionVisibility: 'hidden'` leaves the description to assistive
+  technology.
+- **Field:** `reveal: true` shows and hides what is typed in a password, and `adornment: { start, end }`
+  puts text, an icon or a button beside the value, inside the control.
+- **Fieldset:** `variant: 'plain'` draws no box.
+- **Tabbox:** `hidden` on a tab, with `showTab()` and `hideTab()`.
+- **Filter:** `filterCalendarOperators`, to pass as `operators`: is today, is yesterday, is this week,
+  is this month and is before today.
+- **Avatar, AgentAvatar:** `badge: { icon, kind, label }` marks what somebody did, in the place of the
+  presence or activity dot.
+- **ActivityItem, ActivityList:** `actionsPlacement: 'end'` puts the actions beside the time and
+  `revealActions: 'hover'` lets them take turns with it. `metadataPlacement: 'before-content'` puts the
+  metadata under the heading.
+- **ActivityItem:** `timestamp: { start, end }` reads as a range in the language of the page.
+- **Icons:** `eye-slash`.
+
+### Changed
+
+- **Fields on touch screens** have 16px text, because a phone browser zooms the page into a smaller one
+  and does not zoom back out. Buttons, labels and rows keep their size, and nothing changes with a mouse.
+  `:root { --zx-input-font-size: initial; }` brings the control size back.
+- **AppSidebar, AppRail and ModuleBar:** an item's `invoke` is called with the event that chose it. It
+  used to be called without arguments.
+- **Dialog:** a footer that does not fit wraps its buttons instead of breaking their labels, and leaves
+  out the drawn key hints below 480px. The title takes the whole width beside the close button.
+- **`<zx-dialog>`:** a changed `size` applies to the dialog at hand. It built a new one, and an open
+  dialog reported a `close`.
+- **AgentThread:** the detail of `open` is typed as a reference or a file, so a listener in TypeScript
+  asks which one it is.
+- **AgentThread:** messages the reader sent one after the other stand close together, as an agent's do.
+- **ActivityItem, ActivityList:** the actor and the title wrap as one sentence. A long title moved
+  under the name as a whole.
+- **CardView:** on a touch screen the check of a card stands where it stands with a mouse. Its target is
+  as large as before.
+- **Surface:** a chart without labels, or without a single number, says so. It drew empty axes and
+  offered an empty data table.
+
+### Fixed
+
+- **AppSidebar, AppRail and ModuleBar:** refreshing the items, or changing the layout or the labels of
+  a ModuleBar, keeps keyboard focus on the icon rail and the module strip: on the tile, the row of an
+  open flyout, a heading's search button, or in "All modules" with the query typed there. Focus used
+  to fall to the page, and open flyouts closed. Focus on an entry that is gone goes to the one in its
+  place, in the expanded menu too.
+- **ApprovalCard:** a listener of `approve` or `reject` that settled the card with `setStatus()` had its
+  status overwritten by the card's own.
+- **`<zx-composer>`:** `element.busy = false` and `element.disabled = false` took the next message out
+  of the queue without a `send` event, so it was lost. The event now fires.
+
 ## 5.13.0 — 2026-12-17
 
 Fixes found by an application in production: navigation trees of any depth, a module strip that can

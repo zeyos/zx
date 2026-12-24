@@ -75,6 +75,26 @@ export default {
       }
     },
     {
+      title: 'Where there is little room',
+      blurb: 'compact: "auto" shows the markers alone, on one row under the active title and the '
+        + 'count, while the steps do not fit side by side. Drag the corner of the frame: what counts '
+        + 'is the width of the container, not of the screen. compact: "always" keeps that form, and '
+        + 'without the option a narrow rail wraps.',
+      layout: 'stack',
+      render: ({ cleanup, log }) => {
+        const rail = new Stepper(null, {
+          compact: 'auto',
+          clickable: 'all',
+          active: 'address',
+          steps: CHECKOUT,
+          onchange: ({ detail }) => log(`change \u2192 ${detail.name}`)
+        });
+        rail.complete('cart');
+        cleanup(() => rail.destroy());
+        return h('div', { class: 'demo-resizable', style: { inlineSize: '360px' } }, rail.toElement());
+      }
+    },
+    {
       title: 'Vertical rail',
       blurb: 'orientation: "vertical" turns the connectors into a spine beside the steps, and '
         + 'clickable: "all" lets the reader jump to anything not disabled. Invoiced is disabled, '

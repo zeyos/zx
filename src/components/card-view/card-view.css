@@ -35,6 +35,7 @@
   color: var(--zx-color-text);
   padding-inline: var(--zx-space-2);
   font: inherit;
+  font-size: var(--zx-input-font-size, inherit);
 }
 
 .zx-card-view__sort select:focus-visible {
@@ -660,6 +661,23 @@
   .zx-card-view .zx-record-card__action {
     min-inline-size: 44px;
     min-block-size: 44px;
+  }
+
+  /* The target reaches out into the card's padding and the gap before the title, and the box inside
+     it stands where it stands for a mouse. Beside a preview only the gap is there to reach into. */
+  .zx-card-view .zx-record-card__selection {
+    --zx-record-card-reach: var(--zx-card-view-card-padding);
+    box-sizing: border-box;
+    grid-auto-rows: minmax(1.25rem, auto);
+    place-content: start;
+    margin-block-start: calc(var(--zx-card-view-card-padding) * -1);
+    margin-inline: calc(var(--zx-record-card-reach) * -1) calc(var(--zx-space-2) * -1);
+    padding-block-start: var(--zx-card-view-card-padding);
+    padding-inline-start: var(--zx-record-card-reach);
+  }
+
+  .zx-card-view .zx-record-card:has(> .zx-record-card__preview) .zx-record-card__selection {
+    --zx-record-card-reach: var(--zx-card-view-card-gap);
   }
 }
 .zx-card-view .zx-record-card[data-selection-trigger="card"] { cursor: pointer; }

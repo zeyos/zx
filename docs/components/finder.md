@@ -14,11 +14,13 @@ starts over, loading again.
 - **Options** — `items` (the same nested shape as `TreeView`), `valueKey`, `labelKey`,
   `childrenKey`, `path: []` (initial selection, root first), `load: (node)=>Promise<children>`,
   `preview: (node)=>Node|null` (renders a pane after the last column for a selected leaf),
-  `rootLabel`, `columnWidth: 220`, `height: 320`, `icons: true`, `renderItem`, `emptyText` (unset, the
-  `finder.noItems` message; `null` shows no text).
+  `rootLabel`, `columnWidth: 220`, `height: 320`, `icons: true`, `renderItem`, `activation:
+  'double'|'single'` (`'single'` activates a leaf with the click that selects it), `emptyText` (unset,
+  the `finder.noItems` message; `null` shows no text).
 - **Methods** — `getPath()`, `getNodes()`, `getSelection()`, `setPath(ids, {silent, focus})`
   (async — loads every branch along the way), `reveal(id)`, `setItems()`, `focus()`.
-- **Events** — `change {path, nodes, node}`, `activate {node, id}`.
+- **Events** — `change {path, nodes, node}`, `activate {node, id, source}`, where `source` is `click`,
+  `dblclick` or `keyboard`.
 - **Keyboard** — ↑/↓ move within the active column, → steps into the selected branch and lands on
   its first row, ← returns to the parent column and truncates the path, Home/End, Enter opens a
   leaf, typing jumps to the next match. With nothing selected the first ↓ selects the first row. A

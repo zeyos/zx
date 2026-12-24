@@ -204,6 +204,83 @@ test('destroyOnClose restores focus before the overlay is taken apart', async ()
   });
 });
 
+test('closed follows every close, with its result and before the overlay is removed', async () => {
+  for (const create of [
+    (options) => new Modal(null, { content: 'Body', ...options }),
+    (options) => new Dialog(null, { title: 'Edit', content: 'Body', ...options }),
+    (options) => new Sheet(null, { title: 'Filters', content: 'Body', modal: true, ...options })
+  ]) {
+    await withDocument(async () => {
+      const seen = [];
+      const overlay = create({
+        destroyOnClose: true,
+        onclose: ({ detail }) => seen.push(['close', detail.result]),
+        onclosed: ({ detail }) => seen.push(['closed', detail.result, overlay.el.isConnected])
+      });
+      overlay.open();
+      await flush();
+      assert.deepEqual(seen, [], 'nothing has closed yet');
+      overlay.close('saved');
+      await flush();
+      assert.deepEqual(seen, [['close', 'saved'], ['closed', 'saved', true]]);
+      assert.equal(overlay.el.isConnected, false);
+    });
+  }
+});
+
+test('destroy() reports closed once, whether the overlay is open, closing or long closed', async () => {
+  for (const before of [
+    async (overlay) => { overlay.open(); await flush(); },
+    async (overlay) => { overlay.open(); await flush(); overlay.close(); },
+    async (overlay) => { overlay.open(); await flush(); overlay.close(); await flush(); }
+  ]) {
+    await withDocument(async () => {
+      const overlay = new Modal(null, { content: 'Body' });
+      const seen = [];
+      for (const type of ['close', 'closed']) overlay.on(type, () => seen.push(type));
+      await before(overlay);
+      overlay.destroy();
+      await flush();
+      assert.deepEqual(seen, ['close', 'closed']);
+    });
+  }
+  await withDocument(async () => {
+    const overlay = new Modal(null, { content: 'Body' });
+    overlay.on('closed', () => assert.fail('an overlay that never opened has no exit'));
+    overlay.destroy();
+  });
+});
+
+test('a close listener may open the overlay again, or destroy it', async () => {
+  await withDocument(async () => {
+    const modal = new Modal(null, { content: 'Body', destroyOnClose: true });
+    const seen = [];
+    modal.on('closed', () => seen.push('closed'));
+    modal.on('close', () => { seen.push('close'); if (seen.length === 1) modal.open(); });
+    modal.open();
+    await flush();
+    modal.close();
+    await flush();
+    assert.deepEqual(seen, ['close'], 'the dialog that opened again reported an end');
+    assert.equal(modal.isOpen(), true);
+    modal.close();
+    await flush();
+    assert.deepEqual(seen, ['close', 'close', 'closed']);
+    assert.equal(modal.el.isConnected, false);
+  });
+  await withDocument(async () => {
+    const modal = new Modal(null, { content: 'Body' });
+    let closed = 0;
+    modal.on('closed', () => { closed += 1; });
+    modal.on('close', () => modal.destroy());
+    modal.open();
+    await flush();
+    modal.close();
+    await flush();
+    assert.equal(closed, 1);
+  });
+});
+
 test('initial focus lands on the first control, and on the panel when there is none', async () => {
   await withDocument(async (doc) => {
     const withControl = new Modal(null, {
@@ -573,6 +650,11 @@ class FakeNode {
     this.parentNode = null;
     /** @type {{type: string, fn: Function}[]} */
     this.listeners = [];
+  }
+
+  /** Text and elements are kept in one list. @returns {any[]} */
+  get childNodes() {
+    return this.children;
   }
 
   /** @returns {any} */

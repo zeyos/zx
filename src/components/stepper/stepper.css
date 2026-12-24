@@ -13,6 +13,7 @@
 .zx-stepper {
   /* Bubble diameter. The vertical connector is positioned from it, so it is a variable. */
   --zx-stepper-marker: 26px;
+  position: relative;
   display: grid;
   gap: var(--zx-space-3);
   min-inline-size: 0;
@@ -215,6 +216,91 @@ button.zx-stepper__control:disabled {
 .zx-stepper[data-orientation="horizontal"] .zx-stepper__step[data-row-end]::after {
   flex: 0 0 var(--zx-space-4);
   visibility: hidden;
+}
+
+/* ----------------------------------------------------------------------- compact -- */
+
+/* The active step's title and the counter on one line, and the markers alone on the next. The title
+   has the whole width beside the counter, so a long one wraps instead of being cut. */
+.zx-stepper[data-compact] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--zx-space-2) var(--zx-space-3);
+}
+
+.zx-stepper__current {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.zx-stepper__current[hidden] {
+  display: none;
+}
+
+.zx-stepper__current > .zx-stepper__title {
+  color: var(--zx-color-text);
+  font-weight: var(--zx-weight-semibold);
+}
+
+.zx-stepper__current[data-state="error"] > .zx-stepper__title {
+  color: var(--zx-color-danger);
+}
+
+.zx-stepper[data-compact] > .zx-stepper__list {
+  grid-column: 1 / -1;
+  gap: var(--zx-space-1);
+}
+
+/* The titles stay the names of the steps; they are only not drawn. */
+.zx-stepper[data-compact] > .zx-stepper__list .zx-stepper__text {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.zx-stepper[data-compact] > .zx-stepper__list .zx-stepper__step {
+  gap: var(--zx-space-1);
+}
+
+.zx-stepper[data-compact] > .zx-stepper__list .zx-stepper__control {
+  border-radius: var(--zx-radius-full);
+  padding: calc(var(--zx-space-1) / 2);
+}
+
+.zx-stepper[data-compact] > .zx-stepper__list .zx-stepper__step:not(:last-child)::after {
+  flex-basis: var(--zx-space-1);
+  min-inline-size: var(--zx-space-1);
+}
+
+/* The rows are read right after the rail changes its form, so its boxes change at once. Under reduced
+   motion every property of every element has a short transition, and a box in one still has its old
+   size; the colours set theirs below. */
+:where(.zx-stepper__list, .zx-stepper__list *),
+:where(.zx-stepper__step)::after {
+  transition-property: none;
+}
+
+/* As wide as the rail and without a height, so it reports the rail's width and nothing else. */
+.zx-stepper__sizer {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+  block-size: 0;
+}
+
+/* What the rail is measured on, for the moment that takes. */
+.zx-stepper__copy {
+  position: absolute;
+  inline-size: max-content;
+  visibility: hidden;
+}
+
+.zx-stepper__copy > .zx-stepper__list {
+  flex-wrap: nowrap;
 }
 
 /* ---------------------------------------------------------------------- vertical -- */

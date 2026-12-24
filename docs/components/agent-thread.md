@@ -16,7 +16,9 @@ agents' answers as they stream (`BlockView` with a `SourceList`), the steps a ru
   helpful), `userActions: []` (`'edit'`, `'copy'` on the reader's own messages, revealed while the
   message is pointed at or holds focus; a message of files alone has no bubble and no Copy), `icons` (glyphs for `regenerate`, `branch`, `rateUp`,
   `rateDown`, `edit`), `traceIcons` (handed to every `RunTrace` it draws), `now: null` (the clock
-  "today" is measured against, for a world on fixed dates), `formatTime`, `locale`, `msg`.
+  "today" is measured against, for a world on fixed dates), `approvalOptions: {}` (`collapsible`,
+  `keys`, `msg` for every `ApprovalCard` it draws; an item's own `collapsible` wins), `context: null`
+  (handed to the application's own renderers), `formatTime`, `locale`, `msg`.
 - **Surfaces** — a `{type: 'surface', id, document?, token?, catalog?, reply?}` item draws a
   `Surface`. The item comes from the application, never from a model line, so its `token` and
   `catalog` are the application's. `surfaceOptions` (`policy`, `resolve`, `chartAdapter`, `msg`)
@@ -27,17 +29,32 @@ agents' answers as they stream (`BlockView` with a `SourceList`), the steps a ru
   thread dismisses it. A surface that waits for an answer is announced ("Finance agent needs your
   answer") when it arrives, or when a streamed one begins. When a run stops, the application calls
   `thread.surface(id).cancel('stopped')`.
-- **Item extras** — any item's `refs: [{id, label, icon?, entity?}]` draws links to the
-  application's own things after its content (`open {item, ref}`); a `user` item's `mentions`
+- **The agent at work** — a `{type: 'working', id, author?, text?, activity?, since?}` item is one
+  line: the agent's face, moving with its `activity` (`'working'` or `'thinking'`), the words
+  ("Finance agent is working…" without `text`), and the time since `since`, counted by `now`. No byline
+  is drawn; the name still names the article. `patch(id, {text, activity, since})`, or `upsert()` of the
+  same item, changes it without the face starting over. It is announced once, when it arrives. An
+  application's renderer registered for `working` replaces it. The stream adapters add none.
+- **Pinned items** — `pinned: 'end'` on any item keeps it last: what is added goes before it, also with
+  `after` naming it, and nothing redraws or moves it. `patch(id, {pinned: null})` lets go of it.
+- **Files** — a `user` item's `files: [{name, size?, type?, id?, href?, download?, thumbnail?}]`. With
+  `href` a file is a link that opens in a new tab; `download: true`, or a file name, saves it instead.
+  Activating it fires `open {item, file}`, preventable, for a viewer of the application's own; a click
+  with a modifier is the browser's alone. `thumbnail`, an image address or a `data:image/` one, draws
+  the file as a tile of a fixed size, and as a chip if the picture fails. An unsafe address is ignored.
+- **Item extras** — any item's `refs: [{id, label, icon?, entity?, disabled?}]` draws links to the
+  application's own things after its content (`open {item, ref}`); one with `disabled: true` is text,
+  for a thing this reader may not open, and needs no `id`; a `user` item's `mentions`
   (names, or `{name, tone}`) marks each `@name` in its text; an `answer`'s `steps` show the work it
   did inline above its text (`stepsOpen` opens them) and, like `stopped`, `rating` and `at`, follow
   its version (`versions[]`); a `trace`'s `title` replaces its summary (a plan:
   "Plan · 5 of 6 done"); a `notice` is named by its own text and may carry `action: {id, label}`
-  (`action {item, action: id}`); an author with an `icon` is drawn as a tinted tile instead of
+  (`action {item, action: id}`) and an `icon` in place of its tone's; an author with an `icon` is drawn as a tinted tile instead of
   initials (round for a `model`; `tone: 'accent'` for the accent's quiet fill); an agent author with
   `face` (`{seed, tone, body, eyes, material}` or `true`) is drawn as its generated `AgentAvatar`,
   with the author's `activity` — `face` wins over `icon`; an `approval`'s
-  `editedKeys` say which values the person changed. `setArtifactState()` is remembered for answers
+  `editedKeys` say which values the person changed, and its `statusNote`, `link` and `collapsible` are
+  the card's: `patch(id, {status: 'failed', statusNote})` changes it in place. `setArtifactState()` is remembered for answers
   drawn later; `sourceIcons` is handed to every `SourceList`.
 - **Placeholders** — a `{type: 'zx-placeholder', id, author?, lines?}` item stands for something
   still on its way, as a Skeleton under its author's byline; replace or remove it once the real
@@ -58,15 +75,22 @@ agents' answers as they stream (`BlockView` with a `SourceList`), the steps a ru
   artifact is open in an inspector, on every card naming it), `remove(id)`, `get(id)`,
   `getItems()`, `getComponent(id)`, `reveal(target)` (`item:<id>`, `step:<id>`, `source:<n>`,
   `source:<n>:<id>`, a source in the list of that answer),
-  `scrollToEnd()`, `surface(id)` (the `Surface` of a `surface` item, to stream into), `destroy()`. The static `AgentThread.register(type, render)` draws an item type
-  of the application's own; `render(item, {thread, author, own})` returns its content, and `own()`
-  hands a component to the thread to destroy with the item. An application's renderer for
-  `surface` replaces the library's drawing of that type, and `has('surface')` answers false until
-  it does; the other built-in types cannot be replaced.
+  `scrollToEnd()`, `surface(id)` (the `Surface` of a `surface` item, to stream into), `destroy()`.
+- **Item types of the application's own** — the static `AgentThread.register(type, render, {avatar?,
+  byline?})` draws them; `render(item, {thread, author, own, context})` returns the content, `own()`
+  hands a component to the thread to destroy with the item, and `context` is the thread's option of
+  that name, as it is: a client, an abort signal, callbacks. `avatar: false` or `byline: false` leaves
+  one out; `avatar: 'animate'` draws one that moves with the item's `activity`, inside a turn too. With
+  both false the item takes the full width and ends a turn, as a notice does. A control in it reports
+  through `thread.emit('action', {item, action, value})` or `thread.emit('open', {item, ref})`, so the
+  application listens in one place. A renderer for `surface` or `working` replaces the library's
+  drawing of that type, and `has()` answers false for the two until then; the other built-in types
+  cannot be replaced.
 - **Events** — `action {item, action, value?}` (`copy`, `regenerate`, `branch`, `rate` with
   `up`/`down`/null, `version` with an index — preventable for `rate` and `version`; `edit` on the
-  reader's message; a notice's action id), `open {item, ref, step?}` (an item's link, or a trace
-  step's),
+  reader's message; a notice's action id), `open {item, ref, step?}` (an item's link, a trace
+  step's, or an approval's `link`) or `open {item, file}` (a message's file; preventable for a file and
+  an approval's link),
   `reply {item, reply}` (a surface's one reply; the item keeps it as `reply`),
   `approve {item, values}`, `edit {item, values}`, `reject {item, reason}` (preventable: the card
   stays pending), `cite {item, n, source}` (preventable: by default the cited source is
@@ -76,7 +100,7 @@ agents' answers as they stream (`BlockView` with a `SourceList`), the steps a ru
   step in the trace.
 - **Turns** — consecutive items by the same agent read as one turn: the avatar and byline are drawn
   once, and the byline still names every article. The reader's own messages sit at the end as a
-  bubble without an avatar.
+  bubble without an avatar, close together when several follow each other.
 - **Following output** — while the reader is at the end, new output keeps the end in view;
   scrolled up, a "Jump to latest" button appears and the reader is never moved. While a streaming
   answer has nothing yet, a quiet line says who is writing.

@@ -100,6 +100,26 @@ export default {
       }
     },
     {
+      title: 'Folders that are pages',
+      blurb: 'activation: \u2019single\u2019 is for navigation: one click goes. branches: \u2019navigate\u2019 makes '
+        + 'a branch a page like any other, so a click or Enter goes there too, and only its twisty and '
+        + 'the Right and Left arrows open and close it. Give a function to decide per node.',
+      layout: 'stack',
+      render: ({ cleanup, log }) => {
+        const tree = new TreeView(null, {
+          items: pages(),
+          expanded: ['handbook'],
+          selected: ['handbook'],
+          activation: 'single',
+          branches: 'navigate',
+          label: 'Pages',
+          onactivate: ({ detail }) => log(`open \u2192 ${detail.node.name}`)
+        });
+        cleanup(() => tree.destroy());
+        return tree.toElement();
+      }
+    },
+    {
       title: 'Indent',
       blurb: 'indent sets how far each level steps in. narrow suits a tree in a side menu, where every '
         + 'step is width the labels lose; auto follows the tree\'s own width, the full step when it is '

@@ -104,6 +104,9 @@ import { engineColor, withAlpha } from './color.js';
  * @property {string|null} [label=null] Accessible canvas and summary label; null or blank text reads
  *   the `chart.label` message ("Chart").
  * @property {string} [description=''] Accessible description.
+ * @property {'visible'|'hidden'} [descriptionVisibility='visible'] Whether the description stands
+ *   under the chart. `'hidden'`, for a page that says the same in its own words above it, leaves it to
+ *   assistive technology: it still describes the canvas.
  * @property {'hidden'|'visible'} [summary='hidden'] Semantic data-table presentation.
  * @property {ChartSummaryFormat|null} [summaryFormat=null] Formats a summary-table value. Without
  *   it a number is written for the active language (`lang`, else `getLanguage()`) with grouping and
@@ -147,6 +150,7 @@ export class Chart extends Component {
     chartOptions: {},
     label: null,
     description: '',
+    descriptionVisibility: 'visible',
     summary: 'hidden',
     summaryFormat: null,
     loading: false,
@@ -204,7 +208,8 @@ export class Chart extends Component {
     const description = h('p', {
       ref: 'description',
       class: 'zx-chart__description',
-      id: descriptionId
+      id: descriptionId,
+      dataset: this.options.descriptionVisibility === 'hidden' ? { visibility: 'hidden' } : null
     }, this.options.description);
     const status = h('div', {
       ref: 'status',
@@ -329,6 +334,18 @@ export class Chart extends Component {
    */
   setDescription(description) {
     this.refs.description.textContent = String(description ?? '');
+    return this;
+  }
+
+  /**
+   * Shows the description under the chart or leaves it to assistive technology only.
+   * @param {'visible'|'hidden'} visibility Presentation.
+   * @returns {this}
+   */
+  setDescriptionVisibility(visibility) {
+    const { dataset } = this.refs.description;
+    if (visibility === 'hidden') dataset.visibility = 'hidden';
+    else delete dataset.visibility;
     return this;
   }
 

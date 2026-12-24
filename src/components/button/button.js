@@ -2,6 +2,7 @@ import { h } from '../../core/dom.js';
 import { icon as createIcon } from '../../core/icons.js';
 import { kbd } from '../kbd/kbd.js';
 import { spinner } from '../loading/spinner.js';
+import { isTruncated } from '../truncate/truncate.js';
 
 /**
  * @typedef {{label:string,keys?:string}|{label?:string,keys:string}} ButtonShortcut Visible hint
@@ -20,6 +21,9 @@ import { spinner } from '../loading/spinner.js';
  * @property {boolean} [busy=false] Whether the button is working on its action — see
  *   `setButtonBusy()`.
  * @property {string} [title] Native title text.
+ * @property {boolean} [truncate=false] Keeps the button within its container: a label that does not
+ *   fit ends in an ellipsis, and the whole label is the tooltip while it is cut. A `title` or a
+ *   shortcut hint of the button's own stays.
  * @property {ButtonShortcut|string} [shortcut] Keyboard hint; does not register a keyboard handler.
  *   A string is the visible hint alone.
  * @property {(event: MouseEvent) => void} [onclick] Click callback.
@@ -64,6 +68,7 @@ export function button(opts = {}) {
   if (!options.label && options.title) element.setAttribute('aria-label', options.title);
   if (typeof options.onclick === 'function') element.onclick = options.onclick;
   if (options.busy) setButtonBusy(element, true);
+  if (options.truncate) truncateLabel(element);
   return element;
 }
 
@@ -113,6 +118,74 @@ export function setButtonBusy(element, busy) {
     element.removeAttribute('aria-disabled');
   }
   return element;
+}
+
+/**
+ * Changes the words of a button and, with `icon`, its glyph, on the same element: focus, listeners,
+ * the shortcut hint and a busy state stay. For a button with two states, such as Pause and Resume.
+ *
+ * A button that shows only an icon keeps showing only an icon: the label becomes its accessible name
+ * and its tooltip. Where `aria-pressed` already tells the state, leave the label alone, or a screen
+ * reader reads the state twice. Works on any `.zx-btn`; a MenuButton has `setLabel()` and `setIcon()`.
+ * @param {HTMLElement} element
+ * @param {string} label The new words.
+ * @param {{icon?: string|null}} [options={}] `icon` replaces the glyph and `null` takes it away; left
+ *   out, the glyph stays.
+ * @returns {HTMLElement} The same button.
+ */
+export function setButtonLabel(element, label, options = {}) {
+  const words = String(label ?? '');
+  const shown = element.querySelector(':scope > .zx-btn__label');
+  const glyph = element.querySelector(':scope > .zx-icon');
+  const before = shown ? shown.textContent ?? '' : element.getAttribute('aria-label') ?? '';
+
+  if (options && Object.hasOwn(options, 'icon') && options.icon !== undefined) {
+    const next = options.icon ? createIcon(options.icon, { size: 16 }) : null;
+    if (glyph && next) glyph.replaceWith(next);
+    else if (glyph) glyph.remove();
+    else if (next) {
+      const spin = element.querySelector(':scope > .zx-btn__spinner');
+      if (spin) spin.after(next);
+      else element.prepend(next);
+    }
+  }
+
+  const iconOnly = !shown && element.hasAttribute('aria-label');
+  if (iconOnly) element.setAttribute('aria-label', words);
+  else if (shown) shown.textContent = words;
+  else {
+    const text = h('span', { class: 'zx-btn__label' }, words);
+    const hint = element.querySelector(':scope > .zx-btn__shortcut');
+    if (hint) hint.before(text);
+    else element.append(text);
+  }
+
+  // The tooltip follows where it was made of the label: alone, or before the key in brackets.
+  const title = element.getAttribute('title');
+  if (title !== null && before && title === before) element.setAttribute('title', words);
+  else if (title !== null && before && title.startsWith(`${before} (`)) {
+    element.setAttribute('title', words + title.slice(before.length));
+  }
+  return element;
+}
+
+/**
+ * Cuts a label that does not fit and gives it back as the tooltip, asked for at the moment the
+ * pointer arrives: a button has no `destroy()` that could stop an observer.
+ * @param {HTMLButtonElement} element
+ * @returns {void}
+ */
+function truncateLabel(element) {
+  element.setAttribute('data-truncate', '');
+  element.addEventListener('pointerenter', () => {
+    const label = element.querySelector(':scope > .zx-btn__label');
+    if (!label) return;
+    const words = label.textContent ?? '';
+    const title = element.getAttribute('title');
+    if (title !== null && title !== words) return;
+    if (isTruncated(label)) element.setAttribute('title', words);
+    else element.removeAttribute('title');
+  });
 }
 
 /**

@@ -18,12 +18,15 @@ for the surrounding layout to frame. The boxed variants read `--zx-tabbox-radius
 from the component root, so `el.style.setProperty('--zx-tabbox-radius', 'var(--zx-radius-lg)')`
 restores rounded corners without forking the stylesheet.
 
-- **Options** — `tabs: [{ name, title, content, icon?, closable?, disabled? }]`, `active`,
+- **Options** — `tabs: [{ name, title, content, icon?, closable?, disabled?, hidden? }]`, `active`,
   `variant: 'divided'|'bracket'|'line'|'segmented'`, `keepAlive: true`, `label` (the tab list's
   accessible name — give one whenever a page has more than one tab list).
 - **Methods** — `addTab()`, `removeTab()`, `openTab(name)`, `getActive()`, `setTitle()`,
-  `setBadge(name, text|null)`, `enableTab()`/`disableTab()`.
+  `setBadge(name, text|null)`, `enableTab()`/`disableTab()`, `showTab()`/`hideTab()`.
 - **Events** — `change {name, previous}` (preventable), `close {name}`.
+- **Hidden tabs** — for a part that only some records have: `hidden: true` leaves a tab out until
+  `showTab(name)` brings it back to its place, with its badge and content as they were. Hiding the
+  active tab activates another through `change`, and preventing that keeps the tab.
 - **Behaviour** — a `closable` tab renders a × that closes it on click, and `close` fires for that
   gesture just as it does for Delete. `removeTab()` is the silent programmatic path. Closing the
   active tab activates its neighbour through the usual `change` event, so a `preventDefault()` on

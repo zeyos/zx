@@ -1,7 +1,7 @@
 // @ts-check
 import { Component } from '../../core/component.js';
 import { formatDate } from '../../core/date.js';
-import { h, restoreTarget, snapshotTarget } from '../../core/dom.js';
+import { h, restoreTarget, safeHref, snapshotTarget } from '../../core/dom.js';
 import { translate } from '../../core/i18n.js';
 import { icon } from '../../core/icons.js';
 import { isEditableTarget } from '../../core/keyboard.js';
@@ -21,8 +21,9 @@ import { statusIcon } from '../select/glyphs.js';
 
 /**
  * Where a request stands: waiting for an answer, or answered — approved, rejected, or expired
- * before anyone answered it.
- * @typedef {'pending'|'approved'|'rejected'|'expired'} ApprovalStatus
+ * before anyone answered it. An approved request may go on: `applying` while what was approved is
+ * carried out, `failed` when it did not work.
+ * @typedef {'pending'|'approved'|'applying'|'failed'|'rejected'|'expired'} ApprovalStatus
  */
 
 /**
@@ -45,6 +46,15 @@ import { statusIcon } from '../select/glyphs.js';
  */
 
 /**
+ * Where the result of an answered request is: the invoice that was created, the mail that went out.
+ * @typedef {Object} ApprovalLink
+ * @property {string} label What the link says.
+ * @property {string} [id] What it stands for, handed back on activation.
+ * @property {string|null} [href] Address the browser follows; without one the link is a button.
+ * @property {string|null} [icon] Glyph name.
+ */
+
+/**
  * @typedef {Object} ApprovalCardOptions
  * @property {string} [title=''] What the agent wants to do, as a question: "Send 3 payment reminders?".
  * @property {string} [description=''] One line under the title: what follows from approving.
@@ -58,6 +68,13 @@ import { statusIcon } from '../select/glyphs.js';
  *   description say what is asked.
  * @property {2|3|4|5|6} [headingLevel=3] Element level of the title heading.
  * @property {ApprovalStatus} [status='pending'] Where the request stands.
+ * @property {string|null} [statusNote=null] One line on why it stands there, shown in any status but
+ *   `pending`: "The mail server refused 1 of 3", "Replaced by a later proposal". Text only.
+ * @property {ApprovalLink|null} [link=null] Where the result is, shown at the end of the head once
+ *   the request is answered.
+ * @property {boolean} [collapsible=false] Whether an answered card folds to one line — its title,
+ *   note, link and state — and opens to the whole record. It folds when the request is answered, and
+ *   starts folded when it is built answered.
  * @property {Node|Block[]|null} [details=null] What will happen — recipients, amounts, records —
  *   as a node the application built, or as blocks. Model text in blocks is drawn as text only.
  * @property {ApprovalPreview|null} [preview=null] What the request produces, behind a disclosure.
@@ -89,13 +106,16 @@ import { statusIcon } from '../select/glyphs.js';
  * @property {(event: CustomEvent<{values: Record<string, unknown>}>) => void} [onapprove] Approve listener.
  * @property {(event: CustomEvent<ApprovalEditDetail>) => void} [onedit] Edit listener.
  * @property {(event: CustomEvent<{reason: string}>) => void} [onreject] Reject listener.
+ * @property {(event: CustomEvent<{link: ApprovalLink}>) => void} [onopen] Listener for the link.
+ * @property {(event: CustomEvent<{open: boolean}>) => void} [ontoggle] Listener for the reader
+ *   opening or folding an answered card.
  */
 
 /**
  * What `update()` changes: any of these options, the rest staying as they are. The status goes
  * through `setStatus()`.
  * @typedef {Pick<ApprovalCardOptions, 'title'|'description'|'icon'|'tone'|'agent'|'details'|'preview'
- *   |'fields'|'values'|'confirmText'|'reason'|'edited'|'editedKeys'>} ApprovalCardUpdate
+ *   |'fields'|'values'|'confirmText'|'reason'|'edited'|'editedKeys'|'statusNote'|'link'|'collapsible'>} ApprovalCardUpdate
  */
 
 /**
@@ -116,6 +136,8 @@ const MESSAGES = Object.freeze({
   'approvalCard.you': 'you',
   'approvalCard.status.pending': 'Waiting for you',
   'approvalCard.status.approved': 'Approved',
+  'approvalCard.status.applying': 'Applying',
+  'approvalCard.status.failed': 'Failed',
   'approvalCard.status.rejected': 'Rejected',
   'approvalCard.status.expired': 'Expired',
   'approvalCard.paused': 'The run is paused until you answer.',
@@ -147,6 +169,8 @@ const MESSAGES = Object.freeze({
 export const APPROVAL_STATES = Object.freeze({
   pending: 'waiting',
   approved: 'done',
+  applying: 'running',
+  failed: 'failed',
   rejected: 'skipped',
   expired: 'stopped'
 });
@@ -158,9 +182,14 @@ export const APPROVAL_STATES = Object.freeze({
 const STATUS_WORDS = Object.freeze({
   pending: 'approvalCard.status.pending',
   approved: 'approvalCard.status.approved',
+  applying: 'approvalCard.status.applying',
+  failed: 'approvalCard.status.failed',
   rejected: 'approvalCard.status.rejected',
   expired: 'approvalCard.status.expired'
 });
+
+/** The statuses an approval goes through: the answer, and when it was given, stay the same. */
+const APPROVED = Object.freeze(['approved', 'applying', 'failed']);
 
 /** The letter of each action key. */
 const ACTION_KEYS = Object.freeze({ a: 'approve', e: 'edit', r: 'reject' });
@@ -181,6 +210,10 @@ const EMPTY_VALUE = '—';
  * through `setStatus()`. A request the agent revises while it waits changes in place through
  * `update()`, which keeps focus where it was.
  *
+ * What follows an approval shows on the card as well: `applying` while it is carried out, `failed`
+ * when it did not work, with a line saying why. A `collapsible` card folds to one line once it is
+ * answered, so a run with several decided requests stays readable.
+ *
  * A, E, and R act while focus is inside a pending card and not in a text control; the card never
  * listens to the document. An application that wants the keys from elsewhere forwards them to
  * `handleKey()`.
@@ -188,6 +221,8 @@ const EMPTY_VALUE = '—';
  * @fires ApprovalCard#approve
  * @fires ApprovalCard#edit
  * @fires ApprovalCard#reject
+ * @fires ApprovalCard#open
+ * @fires ApprovalCard#toggle
  * @extends {Component<ApprovalCardOptions>}
  */
 export class ApprovalCard extends Component {
@@ -202,6 +237,9 @@ export class ApprovalCard extends Component {
     agent: null,
     headingLevel: 3,
     status: 'pending',
+    statusNote: null,
+    link: null,
+    collapsible: false,
     details: null,
     preview: null,
     fields: null,
@@ -247,6 +285,13 @@ export class ApprovalCard extends Component {
     this._at = this._status === 'pending' ? null : toDate(options.answeredAt);
     /** @type {string|null} */
     this._reason = textOrNull(options.rejectReason);
+    /** @type {string|null} Why the request stands where it does. */
+    this._statusNote = textOrNull(options.statusNote);
+    /** @type {ApprovalLink|null} */
+    this._link = normalizeLink(options.link);
+    this._collapsible = Boolean(options.collapsible);
+    /** Whether the answered card is folded; nothing folds while the request is pending. */
+    this._folded = this._collapsible && this._status !== 'pending';
     /** @type {ApprovalReasonMode} */
     this._reasonMode = normalizeReasonMode(options.reason);
     this._title = String(options.title ?? '');
@@ -287,14 +332,20 @@ export class ApprovalCard extends Component {
 
     this._titleEl = h(`h${level}`, { class: 'zx-approval-card__title', id: titleId }, this._title);
     this._noteEl = h('p', { class: 'zx-approval-card__note', id: uid('zx-approval-card-note') });
+    this._statusNoteEl = h('p', { class: 'zx-approval-card__status-note', id: uid('zx-approval-card-status-note'), hidden: true });
     this._statusEl = h('span', { class: 'zx-approval-card__status' });
+    this._endEl = h('div', { class: 'zx-approval-card__end' }, this._statusEl);
+    /** @type {HTMLElement|null} The link to the result, while it shows. */
+    this._linkEl = null;
+    /** @type {HTMLButtonElement|null} What folds and opens an answered card that is collapsible. */
+    this._foldEl = null;
     /** @type {HTMLElement|null} */
     this._tileEl = null;
     /** @type {HTMLElement|null} */
     this._descriptionEl = null;
     this._headEl = h('div', { class: 'zx-approval-card__head' },
-      h('div', { class: 'zx-approval-card__titles' }, this._titleEl, this._noteEl),
-      this._statusEl);
+      h('div', { class: 'zx-approval-card__titles' }, this._titleEl, this._noteEl, this._statusNoteEl),
+      this._endEl);
     this._changesEl = h('div', { class: 'zx-approval-card__changes', hidden: true });
     this._reasonEl = h('div', { class: 'zx-approval-card__reason', hidden: true });
     /** @type {HTMLElement|null} */
@@ -426,6 +477,25 @@ export class ApprovalCard extends Component {
         listed = true;
       }
     }
+    let stands = false;
+    if (has('statusNote')) {
+      const note = textOrNull(partial.statusNote);
+      stands ||= note !== this._statusNote;
+      this._statusNote = note;
+    }
+    if (has('link')) {
+      const link = normalizeLink(partial.link);
+      if (!sameValue(link, this._link)) {
+        this._link = link;
+        this._drawLink();
+      }
+    }
+    if (has('collapsible') && Boolean(partial.collapsible) !== this._collapsible) {
+      this._collapsible = !this._collapsible;
+      this._folded = this._collapsible && this._status !== 'pending';
+      stands = true;
+    }
+    if (stands) this._drawState();
     if (listed) this._drawChanges();
     // An element that held focus is gone and no dialog took it: the card keeps it.
     if (held && !this._dialogOpen() && !root.contains(doc.activeElement)) root.focus({ preventScroll: true });
@@ -437,25 +507,32 @@ export class ApprovalCard extends Component {
    * that timed out, or a prevented answer the application has now carried out. Emits nothing.
    * A status the card does not know never offers the answer again: an answered card keeps its
    * answer, a pending one shows `expired`, and the console names the status.
+   *
+   * An approval that goes on — `applying`, then `approved` or `failed` — keeps who gave it and when.
    * @param {ApprovalStatus} status New status.
-   * @param {{by?: string|null, at?: string|Date|null, reason?: string|null}} [answer={}] Who answered,
-   *   when (now, by the `now` clock, when left out), and the reason a rejection was given.
+   * @param {{by?: string|null, at?: string|Date|null, reason?: string|null, note?: string|null}} [answer={}]
+   *   Who answered, when (now, by the `now` clock, when left out), the reason a rejection was given,
+   *   and the `statusNote`: a new status without one clears the note of the status before.
    * @returns {this}
    */
   setStatus(status, answer = {}) {
     if (this._destroyed) return this;
     const next = this._readStatus(status, this._status);
-    const changed = next !== this._status;
+    const before = this._status;
+    const changed = next !== before;
     this._status = next;
+    if (answer && answer.note !== undefined) this._statusNote = textOrNull(answer.note);
+    else if (changed) this._statusNote = null;
     if (answer && answer.by !== undefined) this._by = textOrNull(answer.by);
     if (answer && answer.reason !== undefined) this._reason = textOrNull(answer.reason);
     if (next === 'pending') {
       this._at = null;
     } else {
       if (answer && answer.at !== undefined) this._at = toDate(answer.at);
-      else if (changed || !this._at) this._at = this._now();
+      else if (!this._at || (changed && !(APPROVED.includes(before) && APPROVED.includes(next)))) this._at = this._now();
       this._closeDialogs();
     }
+    this._settleFold(before);
     this._sync();
     return this;
   }
@@ -479,6 +556,28 @@ export class ApprovalCard extends Component {
     console.warn(`[zx.ApprovalCard] Unknown status "${String(status)}", shown as "${next}". `
       + `The statuses are ${Object.keys(APPROVAL_STATES).join(', ')}.`);
     return next;
+  }
+
+  /**
+   * Opens an answered card that is folded. Emits nothing.
+   * @returns {this}
+   */
+  expand() {
+    return this._fold(false);
+  }
+
+  /**
+   * Folds an answered card to one line. Nothing happens on a pending card, or on one that is not
+   * `collapsible`. Emits nothing.
+   * @returns {this}
+   */
+  collapse() {
+    return this._fold(true);
+  }
+
+  /** @returns {boolean} Whether the card is folded to one line. */
+  isCollapsed() {
+    return this._folded;
   }
 
   /** @returns {Record<string, unknown>} A copy of the values, edits included. */
@@ -584,6 +683,11 @@ export class ApprovalCard extends Component {
     if (!control || control.closest('.zx-approval-card') !== this.el) return;
     const action = control.dataset.approvalAction;
     if (action === 'preview') this._togglePreview();
+    else if (action === 'open') this._openLink(event);
+    else if (action === 'fold') {
+      this._fold(!this._folded);
+      this.emit('toggle', { open: !this._folded });
+    }
     else if (action === 'approve' || action === 'edit' || action === 'reject') this._run(action);
   }
 
@@ -592,6 +696,44 @@ export class ApprovalCard extends Component {
     if (action === 'approve') void this._requestApprove();
     else if (action === 'edit') this._openEdit();
     else this._requestReject();
+  }
+
+  /**
+   * The link to the result was activated. A click with a modifier on an address is the browser's:
+   * it opens a tab or saves, as on any link.
+   * @private
+   * @param {MouseEvent} event
+   * @returns {void}
+   */
+  _openLink(event) {
+    if (!this._link) return;
+    if (this._link.href && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
+    const opened = this.emit('open', { link: { ...this._link } }, { honorDomCancellation: true });
+    if (opened.defaultPrevented) event.preventDefault();
+  }
+
+  /**
+   * @private
+   * @param {boolean} folded
+   * @returns {this}
+   */
+  _fold(folded) {
+    if (this._destroyed || !this._collapsible || this._status === 'pending' || folded === this._folded) return this;
+    this._folded = folded;
+    this._drawFold();
+    return this;
+  }
+
+  /**
+   * A card folds when its request is answered and opens when it is asked again. In between, how it
+   * stands is the reader's, whatever becomes of the answer.
+   * @private
+   * @param {ApprovalStatus} before The status it had.
+   * @returns {void}
+   */
+  _settleFold(before) {
+    if (this._status === 'pending') this._folded = false;
+    else if (before === 'pending') this._folded = this._collapsible;
   }
 
   /** @private @returns {void} */
@@ -636,7 +778,8 @@ export class ApprovalCard extends Component {
       if (!confirmed || this._destroyed || this._status !== 'pending' || this._confirmText !== expected) return;
     }
     const event = this.emit('approve', { values: this.getValues() }, { honorDomCancellation: true });
-    if (event.defaultPrevented) return;
+    // A listener that settled the card itself — `applying`, say — has said where it stands.
+    if (event.defaultPrevented || this._destroyed || this._status !== 'pending') return;
     this._answer('approved', null);
   }
 
@@ -825,7 +968,12 @@ export class ApprovalCard extends Component {
   /** @private @param {string} reason @returns {void} */
   _commitReject(reason) {
     const event = this.emit('reject', { reason }, { honorDomCancellation: true });
-    if (event.defaultPrevented) return;
+    if (event.defaultPrevented || this._destroyed) return;
+    if (this._status !== 'pending') {
+      // Settled by a listener, which may not have repeated the reason it was just given.
+      if (reason && !this._reason) this.setStatus(this._status, { reason });
+      return;
+    }
     this._answer('rejected', reason || null);
   }
 
@@ -837,10 +985,13 @@ export class ApprovalCard extends Component {
    * @returns {void}
    */
   _answer(status, reason) {
+    const before = this._status;
     this._status = status;
     this._at = this._now();
     this._reason = reason;
+    this._statusNote = null;
     this._closeDialogs();
+    this._settleFold(before);
     this._sync();
   }
 
@@ -899,7 +1050,65 @@ export class ApprovalCard extends Component {
       this._descriptionEl = null;
     }
     if (this._descriptionEl) this._descriptionEl.textContent = text;
-    this.el.setAttribute('aria-describedby', [text ? this._descriptionId : '', this._noteEl.id].filter(Boolean).join(' '));
+    this._describe();
+  }
+
+  /** @private @returns {void} What describes the card: its line, its verdict, and the note on it. */
+  _describe() {
+    this.el.setAttribute('aria-describedby', [
+      this._description ? this._descriptionId : '', this._noteEl.id, this._statusNoteEl.hidden ? '' : this._statusNoteEl.id
+    ].filter(Boolean).join(' '));
+  }
+
+  /**
+   * Draws the link to the result, once there is an answer it is the result of.
+   * @private
+   * @returns {void}
+   */
+  _drawLink() {
+    const link = this._status === 'pending' ? null : this._link;
+    const focused = Boolean(this._linkEl?.contains(this.el.ownerDocument.activeElement));
+    this._linkEl?.remove();
+    this._linkEl = null;
+    if (link) {
+      this._linkEl = h(link.href ? 'a' : 'button', {
+        class: 'zx-approval-card__link',
+        ...(link.href ? { href: link.href } : { type: 'button' }),
+        dataset: { approvalAction: 'open' }
+      }, link.icon ? icon(link.icon, { size: 14 }) : null, h('span', { class: 'zx-approval-card__link-label' }, link.label));
+      this._endEl.prepend(this._linkEl);
+    }
+    if (focused) (this._linkEl ?? /** @type {HTMLElement} */ (this.el)).focus({ preventScroll: true });
+  }
+
+  /**
+   * Draws whether the card is folded, and the button that folds it.
+   * @private
+   * @returns {void}
+   */
+  _drawFold() {
+    const root = /** @type {HTMLElement} */ (this.el);
+    const focused = root.ownerDocument.activeElement;
+    if (this._collapsible && this._status !== 'pending') {
+      if (!this._foldEl) {
+        this._foldEl = /** @type {HTMLButtonElement} */ (h('button', {
+          type: 'button',
+          class: 'zx-approval-card__fold',
+          'aria-labelledby': this._titleEl.id,
+          'aria-controls': this._noteEl.id,
+          dataset: { approvalAction: 'fold' }
+        }, icon('chevron-right', { size: 14 })));
+        this._endEl.append(this._foldEl);
+      }
+      this._foldEl.setAttribute('aria-expanded', String(!this._folded));
+      root.dataset.collapsed = String(this._folded);
+    } else {
+      this._foldEl?.remove();
+      this._foldEl = null;
+      delete root.dataset.collapsed;
+    }
+    // What folded away cannot keep focus; the card does, rather than the page.
+    if (focused && focused !== root && root.contains(focused) && !focused.getClientRects().length) root.focus({ preventScroll: true });
   }
 
   /** @private @param {unknown} details @returns {void} */
@@ -1005,6 +1214,11 @@ export class ApprovalCard extends Component {
 
     const verdict = answerVerdict(status, { by: this._byText(), at: this._at, now: this._at ? this._now() : null });
     this._noteEl.textContent = this.msg(verdict.key, ...verdict.args);
+    const why = status === 'pending' ? null : this._statusNote;
+    this._statusNoteEl.textContent = why ?? '';
+    this._statusNoteEl.hidden = !why;
+    this._describe();
+    this._drawLink();
 
     const reason = status === 'pending' ? null : this._reason;
     this._reasonEl.replaceChildren(...(reason ? [
@@ -1019,6 +1233,7 @@ export class ApprovalCard extends Component {
     this._actionsEl.hidden = !pending;
     // The button that answered is gone; the card keeps focus rather than dropping it to the page.
     if (hadFocus && !pending) root.focus({ preventScroll: true });
+    this._drawFold();
   }
 
   /** @private @returns {void} Draws "Edited by you" over the edited values, or nothing. */
@@ -1058,10 +1273,23 @@ export class ApprovalCard extends Component {
  * @type {CustomEvent<{reason: string}>}
  */
 
+/**
+ * Fired when the link to the result is activated. Preventable: a prevented one with an `href` is
+ * not followed.
+ * @event ApprovalCard#open
+ * @type {CustomEvent<{link: ApprovalLink}>}
+ */
+/**
+ * Fired when the reader opens or folds an answered card; not for `expand()`, `collapse()` or an
+ * answer.
+ * @event ApprovalCard#toggle
+ * @type {CustomEvent<{open: boolean}>}
+ */
+
 /* ------------------------------------------------------------------ helpers -- */
 
 /**
- * Reads a request status. None means `pending`. A status that is not one of the four says the
+ * Reads a request status. None means `pending`. A status the card does not know says the
  * request has moved on, so it reads as `expired`, never as `pending`, which would offer the answer.
  * @param {unknown} status
  * @returns {ApprovalStatus}
@@ -1111,6 +1339,8 @@ export function approvalKeyAction(event, state) {
 export function approvalVerdict(status, { by = 'you', time = '' } = {}) {
   switch (normalizeApprovalStatus(status)) {
     case 'approved':
+    case 'applying':
+    case 'failed':
       return time ? { key: 'approvalCard.approvedBy', args: [by, time] } : { key: 'approvalCard.approvedByUndated', args: [by] };
     case 'rejected':
       return time ? { key: 'approvalCard.rejectedBy', args: [by, time] } : { key: 'approvalCard.rejectedByUndated', args: [by] };
@@ -1351,6 +1581,25 @@ function previewState(preview) {
   return {
     label: value.label == null ? '' : String(value.label),
     content: snapshotContent(value.content ?? value.blocks ?? null)
+  };
+}
+
+/**
+ * The link to the result as the card draws it, or null for none. An address that is not safe to
+ * follow is dropped, which leaves a button.
+ * @param {unknown} link
+ * @returns {ApprovalLink|null}
+ */
+export function normalizeLink(link) {
+  if (!link || typeof link !== 'object') return null;
+  const { label, id, href, icon: glyph } = /** @type {Record<string, unknown>} */ (link);
+  const text = textOrNull(label);
+  if (!text) return null;
+  return {
+    label: text,
+    ...(id == null ? {} : { id: String(id) }),
+    href: safeHref(href),
+    icon: textOrNull(glyph)
   };
 }
 

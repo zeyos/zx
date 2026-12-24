@@ -231,7 +231,11 @@ range select.
   the sticky header; pinned cells travel with their rows.
   A sort, `setData()`, `growBy()`, column changes and `expandAll()`/`collapseAll()` land at once, as
   do `virtual` tables, tables with more than 500 drawn rows, and reduced motion.
+- **Rows in the DOM** — every drawn row whose id is a string or a number carries it as `data-row-id`,
+  for a script, a test or a style that has to find one. With `virtual`, call `reveal(id)` first.
 - **Column visibility** — `columnVisibility: true` renders a chooser; `hiddenColumns` seeds it.
+  `mountColumnControls(target)` moves it into a toolbar of the page and `null` brings it back;
+  `getColumnControls()` returns it. It keeps driving the table, which removes it on `destroy()`.
   `getVisibleColumns()`, `getHiddenColumns()`, `setColumnVisible()`, and `toggleColumn()` preserve
   caller column order and never allow the final visible column to disappear. Each change emits
   `columnvisibilitychange {visible, hidden}` unless `silent`.

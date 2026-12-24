@@ -19,6 +19,9 @@ import { Dropdown } from '../dropdown/dropdown.js';
  * @property {string} [label=''] Trigger label.
  * @property {string|null} [icon=null] Trigger icon name.
  * @property {'default'|'primary'|'danger'|'ghost'} [kind='default'] Trigger button kind.
+ * @property {boolean} [styled=true] Whether the trigger looks like a button of the library. `false`,
+ *   for an existing button that has a look of its own — a segment of a chip, a table heading — adds
+ *   the menu and its semantics only: no button classes, no kind, no size.
  * @property {MenuButtonItem[]} [items=[]] Menu items and separators.
  * @property {'bottom-start'|'bottom-end'|'top-start'|'top-end'|'bottom'|'top'|'right-start'|'right-end'|'left-start'|'left-end'|'right'|'left'} [placement='bottom-start'] Menu placement.
  * @property {(event: CustomEvent<MenuButtonSelectDetail>) => void} [onselect] Select event listener.
@@ -65,6 +68,7 @@ export class MenuButton extends Component {
     label: '',
     icon: null,
     kind: 'default',
+    styled: true,
     items: [],
     placement: 'bottom-start'
   };
@@ -83,11 +87,14 @@ export class MenuButton extends Component {
   #original = null;
   /** @type {boolean|HTMLElement} Focus destination for the current opening. */
   #returnFocus = true;
+  /** @type {string|null} The glyph `setLabel()` draws beside the words. */
+  #icon = null;
   #created = false;
   #destroyed = false;
 
   /**
-   * Creates or enhances a menu trigger button.
+   * Creates or enhances a menu trigger button. An existing button keeps its content unless `label`
+   * is given.
    * @param {HTMLButtonElement|string|null} target Existing button, selector, or null to create one.
    * @param {MenuButtonOptions} [options={}] Menu-button options.
    */
@@ -104,11 +111,15 @@ export class MenuButton extends Component {
     super(target, options);
     this.#created = existing === null;
     this.#original = original;
+    this.#icon = this.options.icon;
 
-    this.el.classList.add('zx-btn');
     this.el.setAttribute('type', 'button');
-    this.el.setAttribute('data-kind', String(this.options.kind));
-    this.el.setAttribute('data-size', 'md');
+    if (existing && this.options.styled === false) this.el.classList.remove('zx-menu-button');
+    else {
+      this.el.classList.add('zx-btn');
+      this.el.setAttribute('data-kind', String(this.options.kind));
+      this.el.setAttribute('data-size', 'md');
+    }
 
     this.#dropdown = new Dropdown(this.el, {
       openOn: 'manual',
@@ -259,7 +270,22 @@ export class MenuButton extends Component {
    * @returns {this}
    */
   setLabel(label) {
-    this.el.replaceChildren(...triggerContent(label, this.options.icon));
+    this.el.replaceChildren(...triggerContent(label, this.#icon));
+    return this;
+  }
+
+  /**
+   * Changes the trigger's icon, for a menu whose glyph shows what is chosen. The label is not touched.
+   * @param {string|null} name Icon name; null takes the icon away.
+   * @returns {this}
+   */
+  setIcon(name) {
+    this.#icon = name || null;
+    const shown = this.el.querySelector(':scope > .zx-btn__icon, :scope > .zx-icon');
+    const next = this.#icon ? h('span', { class: 'zx-btn__icon' }, icon(this.#icon)) : null;
+    if (shown && next) shown.replaceWith(next);
+    else if (shown) shown.remove();
+    else if (next) this.el.prepend(next);
     return this;
   }
 

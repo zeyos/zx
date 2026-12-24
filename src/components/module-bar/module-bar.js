@@ -1,7 +1,7 @@
 import { h } from '../../core/dom.js';
 import { icon } from '../../core/icons.js';
 import { isCssColor, uid } from '../../core/util.js';
-import { AppRailPresenter, appNavAgentWord, appNavIcon, appNavName, normalizeAppItems } from '../../internal/app-rail.js';
+import { AppRailPresenter, appNavAgentWord, appNavIcon, appNavName, normalizeAppItems, settleEntrance } from '../../internal/app-rail.js';
 import { APP_ICON_TONES, appIcon } from '../app-icon/app-icon.js';
 import { Dropdown } from '../dropdown/dropdown.js';
 import { Tooltip } from '../tooltip/tooltip.js';
@@ -27,10 +27,13 @@ import { Tooltip } from '../tooltip/tooltip.js';
  *   module sets it, every module is on the bar; otherwise unpinned modules are in "All modules" only.
  * @property {string} [group] Group heading in the "All modules" catalogue.
  * @property {string} [description] Secondary text, shown as the catalogue entry's title.
+ * @property {string|string[]} [keywords] Words that find the module though its name does not say them:
+ *   in the catalogue's filter and in AppSidebar's navigation search. Never shown.
  * @property {unknown} [value] Emitted value; defaults to `id`.
  * @property {string} [href] Native navigation target for a module without a menu.
  * @property {string} [target] Native link browsing context.
- * @property {() => void} [invoke] Application-owned non-link action.
+ * @property {(event: Event) => void} [invoke] Application-owned non-link action, called with the event
+ *   that chose the item: the click, or the one `activate()` was given.
  * @property {boolean} [disabled] Whether activation is unavailable.
  * @property {AppNavItem[]} [children] The module's menu. With `menus: 'flyout'` it opens beside
  *   the tile; it never renders inline.
@@ -47,6 +50,9 @@ import { Tooltip } from '../tooltip/tooltip.js';
  * @property {boolean} section Makes the item a heading over its `children`.
  * @property {string} label The heading.
  * @property {string|number} [id] Identifier; generated when left out.
+ * @property {boolean|{label?: string, placeholder?: string}} [search] With names printed beside the
+ *   tiles, a search button in the heading, which fires `search`. `label` names it; omitted, it names
+ *   the section ("Search Records").
  * @property {Array<ModuleInput|ModuleSectionInput>} [children] The modules under the heading.
  */
 /**
@@ -78,6 +84,7 @@ import { Tooltip } from '../tooltip/tooltip.js';
  * @property {(event: CustomEvent<AppNavSelectDetail>) => void} [onselect] Preventable activation listener.
  * @property {(event: CustomEvent<{item: AppNavItem, id: string|number, open: boolean}>) => void} [onflyoutchange] Flyout-state listener.
  * @property {(event: CustomEvent<{visible: Array<string|number>, overflow: Array<string|number>}>) => void} [onoverflowchange] Overflow listener.
+ * @property {(event: CustomEvent<{item: AppNavItem, id: string|number}>) => void} [onsearch] Listener for a heading's search button.
  * @property {(event: CustomEvent<{open: boolean}>) => void} [onallmodules] "All modules" catalogue open-state listener.
  */
 
@@ -96,6 +103,7 @@ const TYPEAHEAD_RESET = 600;
  * @fires ModuleBar#select
  * @fires ModuleBar#flyoutchange
  * @fires ModuleBar#overflowchange
+ * @fires ModuleBar#search
  * @fires ModuleBar#allmodules
  * @extends {AppRailPresenter}
  */
@@ -137,7 +145,8 @@ export class ModuleBar extends AppRailPresenter {
   render() {
     const root = /** @type {HTMLElement} */ (super.render());
     this._sections = new Map();
-    this._items = liftSections(this._items, this._sections);
+    this._headings = sectionItems(this._items);
+    this._items = readModules(this._items, this._sections);
     this._appearance = APPEARANCES.includes(this.options.appearance) ? this.options.appearance : 'tint';
     this._menus = this.options.menus === 'none' ? 'none' : 'flyout';
     this._expandedId = this.options.expanded ?? null;
@@ -161,8 +170,10 @@ export class ModuleBar extends AppRailPresenter {
   /** Replaces the modules and rebuilds the bar. @param {Array<ModuleInput|ModuleSectionInput>} items @returns {this} */
   setItems(items) {
     const sections = new Map();
-    const modules = liftSections(normalizeAppItems(items), sections);
+    const normalized = normalizeAppItems(items);
+    const modules = readModules(normalized, sections);
     this._sections = sections;
+    this._headings = sectionItems(normalized);
     return super.setItems(modules);
   }
 
@@ -240,6 +251,17 @@ export class ModuleBar extends AppRailPresenter {
   }
 
   /**
+   * Switches a row of a module's menu on or off in place, without rebuilding the bar. A module's own
+   * tile is never a toggle.
+   * @param {string|number} id Menu item id.
+   * @param {boolean|null} pressed New state; null makes the row a plain action again.
+   * @returns {this}
+   */
+  setPressed(id, pressed) {
+    return super.setPressed(id, pressed);
+  }
+
+  /**
    * Changes flow or edge, keeping items, the active destination, and the expanded module.
    * @param {{orientation?: 'vertical'|'horizontal', side?: 'left'|'right'|'top'|'bottom'}} layout
    * @returns {this}
@@ -267,15 +289,8 @@ export class ModuleBar extends AppRailPresenter {
     this._labels = labels;
     const next = labelsMode(labels, this.el.dataset.orientation);
     if (next === this.el.dataset.labels) return this;
-    const active = document.activeElement;
-    const focused = active instanceof HTMLElement && this.refs.list.contains(active)
-      && active.matches('.zx-module-bar__item') ? rovingKey(active) : null;
     this.el.dataset.labels = next;
     this._rebuild();
-    if (focused !== null) {
-      /** @type {HTMLElement[]} */ ([...this.refs.list.querySelectorAll('.zx-module-bar__item')])
-        .find((control) => rovingKey(control) === focused)?.focus();
-    }
     return this;
   }
 
@@ -311,6 +326,88 @@ export class ModuleBar extends AppRailPresenter {
   /** @param {Node|null} node @returns {boolean} @protected */
   _containsNode(node) {
     return super._containsNode(node) || Boolean(node && this._catalogue?.getPanel().contains(node));
+  }
+
+  /**
+   * Draws the bar again. A reader in the "All modules" catalogue stays there, with their query.
+   * @returns {void}
+   */
+  _rebuild() {
+    const spot = this._catalogueSpot();
+    super._rebuild();
+    if (spot) this._returnToCatalogue(spot);
+  }
+
+  /** @param {HTMLElement} container @returns {HTMLElement[]} */
+  _focusControls(container) {
+    if (container !== this.refs.list) return super._focusControls(container);
+    return /** @type {HTMLElement[]} */ ([...container.querySelectorAll(
+      ':scope > li:not([hidden]) > :is(.zx-module-bar__item, .zx-module-bar__heading-search)')]);
+  }
+
+  /** @param {HTMLElement} control @returns {string} */
+  _focusKey(control) {
+    const search = control.getAttribute('data-app-nav-search');
+    if (search !== null) return `\u0000search:${search}`;
+    return control.getAttribute('data-app-nav-id') ?? rovingKey(control);
+  }
+
+  /** A tile that no longer fits is behind "All modules". @param {string} key @returns {HTMLElement|null} */
+  _focusStandIn(key) {
+    return this._tiles().some((tile) => rovingKey(tile) === key)
+      ? this.refs.list.querySelector(':scope > [data-module-bar-more]:not([hidden]) > .zx-module-bar__item') : null;
+  }
+
+  /**
+   * Where focus is in the open catalogue, read before a rebuild takes the catalogue away.
+   * @returns {{query: string, caret: [number|null, number|null]|null, id: string|null, index: number}|null}
+   */
+  _catalogueSpot() {
+    const active = document.activeElement;
+    const panel = this._catalogue?.isOpen() ? this._catalogue.getPanel() : null;
+    if (!(active instanceof HTMLElement) || !panel?.contains(active)) return null;
+    const filter = /** @type {HTMLInputElement|null} */ (panel.querySelector('.zx-module-bar__filter'));
+    const entry = /** @type {HTMLElement|null} */ (active.closest('.zx-module-bar__entry'));
+    return {
+      query: filter?.value ?? '',
+      caret: filter && active === filter ? [filter.selectionStart, filter.selectionEnd] : null,
+      id: entry?.dataset.moduleId ?? null,
+      index: entry ? this._shownEntries().indexOf(entry) : 0
+    };
+  }
+
+  /**
+   * Opens the new catalogue where the reader was in the old one. For them it never closed, so nothing
+   * is reported and no entrance plays — unless every module now fits on the bar.
+   * @param {{query: string, caret: [number|null, number|null]|null, id: string|null, index: number}} spot
+   * @returns {void}
+   */
+  _returnToCatalogue({ query, caret, id, index }) {
+    if (!this.refs.list.querySelector(':scope > [data-module-bar-more]:not([hidden])')) {
+      this.emit('allmodules', { open: false });
+      this.focus();
+      return;
+    }
+    this._silenceCatalogue = true;
+    this._catalogue.open();
+    this._silenceCatalogue = false;
+    const panel = this._catalogue.getPanel();
+    settleEntrance(panel);
+    const filter = /** @type {HTMLInputElement|null} */ (panel.querySelector('.zx-module-bar__filter'));
+    if (filter && query) {
+      filter.value = query;
+      this._filterCatalogue(query);
+    }
+    const entries = this._shownEntries();
+    const entry = id === null ? null : entries.find(({ dataset }) => dataset.moduleId === id)
+      ?? entries[Math.min(index, entries.length - 1)];
+    (entry ?? filter ?? entries[0])?.focus();
+    if (caret && document.activeElement === filter) filter?.setSelectionRange(...caret);
+  }
+
+  /** @returns {HTMLElement[]} The catalogue entries its filter shows. */
+  _shownEntries() {
+    return this._catalogueEntries().filter((entry) => !entry.closest('li')?.hidden);
   }
 
   /** @returns {void} */
@@ -378,13 +475,18 @@ export class ModuleBar extends AppRailPresenter {
       const label = this._sections.get(String(item.id)) ?? null;
       if (label !== null && label !== section) {
         list.append(h('li', { class: 'zx-module-bar__heading', dataset: { section: label } },
-          h('span', { class: 'zx-module-bar__heading-label' }, label)));
+          h('span', { class: 'zx-module-bar__heading-label' }, label), this._headingSearch(item)));
       }
       section = label;
       list.append(row);
     }
     if (this._promoted !== null && !findItem(this._items, this._promoted)) this._promoted = null;
     this._buildCatalogue();
+    this._interaction.listen(list, 'click', (event) => {
+      const id = /** @type {Element} */ (event.target).closest?.('[data-app-nav-search]')?.getAttribute('data-app-nav-search') ?? null;
+      const section = id === null ? null : [...this._headings.values()].find((item) => String(item.id) === id);
+      if (section) this.emit('search', { item: section, id: section.id });
+    });
     this._interaction.listen(list, 'focusin', (event) => {
       const control = /** @type {Element} */ (event.target).closest?.('.zx-module-bar__item');
       if (control instanceof HTMLElement) this._setRovingStop(control);
@@ -399,6 +501,26 @@ export class ModuleBar extends AppRailPresenter {
       this._observer = new ResizeObserver(() => this._layout());
       this._observer.observe(list);
     }
+  }
+
+  /**
+   * The search button of a heading: a Tab stop of its own, outside the keys that move between the
+   * modules. An icon strip draws its headings as rules, which have no room for one.
+   * @param {AppNavItem} module The first module under the heading.
+   * @returns {HTMLElement|null}
+   */
+  _headingSearch(module) {
+    const section = this._headings.get(String(module.id));
+    if (!section?.search || this.el.dataset.labels !== 'beside') return null;
+    const { label } = typeof section.search === 'object' ? section.search : {};
+    const name = String(label ?? this._message('appSidebar.searchSection', 'Search %1', section.label));
+    return /** @type {HTMLElement} */ (h('button', {
+      type: 'button',
+      class: 'zx-module-bar__heading-search',
+      ariaLabel: name,
+      title: name,
+      dataset: { appNavSearch: String(section.id) }
+    }, icon('search')));
   }
 
   /** @returns {void} */
@@ -575,7 +697,7 @@ export class ModuleBar extends AppRailPresenter {
     dropdown.on('open', () => {
       this.closeAllFlyouts();
       this._catalogueTooltip?.hide();
-      this.emit('allmodules', { open: true });
+      if (!this._silenceCatalogue) this.emit('allmodules', { open: true });
     });
     dropdown.on('close', () => {
       if (filter instanceof HTMLInputElement && filter.value) {
@@ -613,7 +735,7 @@ export class ModuleBar extends AppRailPresenter {
    */
   _syncCatalogueStop(preferred) {
     const all = this._catalogueEntries();
-    const shown = all.filter((entry) => !entry.closest('li')?.hidden);
+    const shown = this._shownEntries();
     const stop = (preferred && shown.includes(preferred) ? preferred : null)
       ?? shown.find((entry) => entry.tabIndex === 0 && entry.dataset.catalogueStop === 'true')
       ?? shown.find((entry) => entry.hasAttribute('aria-current')) ?? shown[0];
@@ -683,7 +805,7 @@ export class ModuleBar extends AppRailPresenter {
     const panel = this._catalogue?.getPanel();
     if (!panel || event.altKey || event.ctrlKey || event.metaKey) return;
     const filter = panel.querySelector('.zx-module-bar__filter');
-    const entries = this._catalogueEntries().filter((entry) => !entry.closest('li')?.hidden);
+    const entries = this._shownEntries();
     const current = /** @type {Element} */ (event.target).closest?.('.zx-module-bar__entry');
     if (event.target === filter) {
       if (event.key === 'ArrowDown' && entries[0]) {
@@ -721,7 +843,8 @@ export class ModuleBar extends AppRailPresenter {
       let groupShown = 0;
       for (const row of group.querySelectorAll('li[data-module-id]')) {
         const item = findItem(this._items, /** @type {HTMLElement} */ (row).dataset.moduleId);
-        const haystack = `${item?.label ?? ''} ${item?.description ?? ''} ${item?.group ?? ''}`.toLocaleLowerCase();
+        const haystack = [item?.label, item?.description, item?.group].concat(item?.keywords ?? [])
+          .join(' ').toLocaleLowerCase();
         const match = !needle || haystack.includes(needle);
         /** @type {HTMLElement} */ (row).hidden = !match;
         if (match) groupShown += 1;
@@ -1004,6 +1127,34 @@ export function liftSections(items, sections = new Map(), heading = null) {
 }
 
 /**
+ * The modules of a bar. A module is no folder — its tile shows its panel or menu — so
+ * `destination` says nothing on one; the folders in its menu keep it.
+ * @param {AppNavItem[]} items Normalized items.
+ * @param {Map<string, string>} sections Filled with each sectioned module's heading.
+ * @returns {AppNavItem[]}
+ */
+function readModules(items, sections) {
+  const modules = liftSections(items, sections);
+  for (const module of modules) delete module.destination;
+  return modules;
+}
+
+/**
+ * The section each module stands under.
+ * @param {AppNavItem[]} items Normalized items.
+ * @param {Map<string, AppNavItem>} [owners]
+ * @param {AppNavItem|null} [section=null] The section being read.
+ * @returns {Map<string, AppNavItem>} Sections by module id.
+ */
+function sectionItems(items, owners = new Map(), section = null) {
+  for (const item of items) {
+    if (item.section) sectionItems(item.children ?? [], owners, item);
+    else if (section) owners.set(String(item.id), section);
+  }
+  return owners;
+}
+
+/**
  * Shows a section heading only while one of its modules is on the bar, and marks the heading
  * that opens the bar, which an icon strip leaves out: a rule above the first module separates
  * nothing.
@@ -1184,4 +1335,5 @@ function containsItemId(items, id) {
 /** Fired when a module without a menu, a menu item, or (with `menus: 'none'`) any module is activated. @event ModuleBar#select @type {CustomEvent<AppNavSelectDetail>} */
 /** Fired when a module's flyout opens or closes. @event ModuleBar#flyoutchange @type {CustomEvent<{item: AppNavItem, id: string|number, open: boolean}>} */
 /** Fired when the modules on the bar change because of space, pins, or the current module. @event ModuleBar#overflowchange @type {CustomEvent<{visible: Array<string|number>, overflow: Array<string|number>}>} */
+/** Fired by the search button of a section's heading; AppSidebar opens its navigation search. @event ModuleBar#search @type {CustomEvent<{item: AppNavItem, id: string|number}>} */
 /** Fired when the "All modules" catalogue opens or closes. @event ModuleBar#allmodules @type {CustomEvent<{open: boolean}>} */

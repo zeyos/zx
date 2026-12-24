@@ -15,6 +15,8 @@ import { syncPanelStop } from '../../internal/focus-stops.js';
  * @property {string} [icon] Icon name passed to `icon()`, shown before the title.
  * @property {boolean} [closable=false] Whether the tab shows a close control and Delete closes it.
  * @property {boolean} [disabled=false] Whether the tab is unavailable.
+ * @property {boolean} [hidden=false] Whether the tab is left out until `showTab()`, for a part that
+ *   only some records have. It keeps its place among the others.
  */
 
 /** @typedef {'divided'|'bracket'|'line'|'segmented'} TabboxVariant */
@@ -36,7 +38,7 @@ const VARIANTS = new Set(['divided', 'bracket', 'line', 'segmented']);
 /**
  * @typedef {Object} TabboxOptions
  * @property {TabDefinition[]} [tabs=[]] Initial tabs.
- * @property {string|null} [active=null] Initially active tab name, or the first enabled tab.
+ * @property {string|null} [active=null] Initially active tab name, or the first tab that can be chosen.
  * @property {TabboxVariant} [variant='divided'] `divided` sets flat blocks on a muted track above
  *   a bordered panel; `bracket` outlines folder tabs that fuse into that panel; `line` underlines
  *   the active tab across a full-width rule; `segmented` renders a compact group that reads as one
@@ -127,7 +129,7 @@ export class Tabbox extends Component {
     this._initializing = false;
 
     const requested = this.options.active === null ? null : this._find(this.options.active);
-    const initial = requested && !requested.definition.disabled ? requested : this._enabledTabs()[0];
+    const initial = requested && isAvailable(requested) ? requested : this._enabledTabs()[0];
     if (initial) this._applyActive(initial);
 
     this.listen(tablist, 'click', (event) => {
@@ -171,7 +173,8 @@ export class Tabbox extends Component {
       content: definition.content,
       icon: definition.icon ? String(definition.icon) : null,
       closable: Boolean(definition.closable),
-      disabled: Boolean(definition.disabled)
+      disabled: Boolean(definition.disabled),
+      hidden: Boolean(definition.hidden)
     };
     const tabId = uid('zx-tab');
     const panelId = uid('zx-tabpanel');
@@ -205,6 +208,7 @@ export class Tabbox extends Component {
       ariaControls: panelId,
       ariaSelected: 'false',
       ariaDisabled: normalized.disabled ? 'true' : null,
+      hidden: normalized.hidden,
       dataset: { closable: normalized.closable ? 'true' : null }
     }, children));
     // A Tab stop only while it holds nothing that is one (`_syncPanelStop()`).
@@ -228,7 +232,7 @@ export class Tabbox extends Component {
     this._indicatorObserver?.observe(tab);
     this._placeIndicator(false);
 
-    if (!this._initializing && !this._active && !normalized.disabled) this._applyActive(record);
+    if (!this._initializing && !this._active && isAvailable(record)) this._applyActive(record);
     return this;
   }
 
@@ -243,14 +247,14 @@ export class Tabbox extends Component {
   }
 
   /**
-   * Activates an enabled tab unless its change event is vetoed.
+   * Activates a tab unless it is disabled or hidden, or its change event is vetoed.
    * @param {string} name Tab name.
    * @returns {this}
    * @fires Tabbox#change
    */
   openTab(name) {
     const record = this._find(name);
-    if (!record || record.definition.disabled || record === this._active) return this;
+    if (!record || !isAvailable(record) || record === this._active) return this;
     const previous = this._active?.definition.name ?? null;
     const event = this.emit('change', { name: record.definition.name, previous });
     if (event.defaultPrevented) return this;
@@ -259,7 +263,7 @@ export class Tabbox extends Component {
   }
 
   /**
-   * Alias of `openTab()`.
+   * Alias of `openTab()`: it selects a tab. A hidden tab comes back with `showTab()`.
    * @param {string} name Tab name.
    * @returns {this}
    * @fires Tabbox#change
@@ -312,7 +316,7 @@ export class Tabbox extends Component {
     if (!record.definition.disabled) return this;
     record.definition.disabled = false;
     record.tab.removeAttribute('aria-disabled');
-    if (!this._active) this._applyActive(record);
+    if (!this._active && isAvailable(record)) this._applyActive(record);
     return this;
   }
 
@@ -325,6 +329,53 @@ export class Tabbox extends Component {
   disableTab(name) {
     const record = this._require(name);
     if (record.definition.disabled) return this;
+    return this._withdraw(record, () => {
+      record.definition.disabled = true;
+      record.tab.setAttribute('aria-disabled', 'true');
+    });
+  }
+
+  /**
+   * Brings a hidden tab back to its place, with its badge and its content as they were. It does not
+   * select it, unless no tab is selected.
+   * @param {string} name Tab name.
+   * @returns {this}
+   */
+  showTab(name) {
+    const record = this._require(name);
+    if (!record.definition.hidden) return this;
+    record.definition.hidden = false;
+    record.tab.hidden = false;
+    if (!this._active && isAvailable(record)) this._applyActive(record);
+    this._placeIndicator(false);
+    return this;
+  }
+
+  /**
+   * Hides a tab, moving selection when it is active. Its content stays, and `showTab()` brings it
+   * back.
+   * @param {string} name Tab name.
+   * @returns {this}
+   * @fires Tabbox#change
+   */
+  hideTab(name) {
+    const record = this._require(name);
+    if (record.definition.hidden) return this;
+    return this._withdraw(record, () => {
+      record.definition.hidden = true;
+      record.tab.hidden = true;
+      this._placeIndicator(false);
+    });
+  }
+
+  /**
+   * Takes a tab out of what can be chosen: selection moves to the first other tab unless `change` is
+   * vetoed, in which case nothing happens, and the Tab stop and focus follow.
+   * @param {TabRecord} record Tab to take out.
+   * @param {() => void} apply Marks it.
+   * @returns {this}
+   */
+  _withdraw(record, apply) {
     const held = record.tab.contains(document.activeElement);
     const wasStop = record.tab.tabIndex === 0;
     if (record === this._active) {
@@ -340,8 +391,7 @@ export class Tabbox extends Component {
         this._active = null;
       }
     }
-    record.definition.disabled = true;
-    record.tab.setAttribute('aria-disabled', 'true');
+    apply();
     record.tab.tabIndex = -1;
     if (held || wasStop) {
       const replacement = this._active ?? this._enabledTabs()[0];
@@ -416,7 +466,7 @@ export class Tabbox extends Component {
     const held = record.tab.contains(document.activeElement);
     if (!this._removeTab(record.definition.name, true)) return;
     const remaining = this._tabs[Math.min(index, this._tabs.length - 1)] ?? this._tabs[index - 1];
-    const focusTarget = remaining && !remaining.definition.disabled ? remaining : this._active;
+    const focusTarget = remaining && isAvailable(remaining) ? remaining : this._active;
     // Roving tabindex has to move even for a mouse close, or Tab has no entry point left.
     if (focusTarget) this._setFocused(focusTarget, held);
   }
@@ -429,7 +479,7 @@ export class Tabbox extends Component {
     const held = record.tab.contains(document.activeElement);
     const wasStop = record.tab.tabIndex === 0;
     const remaining = this._tabs.filter((item) => item !== record);
-    const enabled = remaining.filter((item) => !item.definition.disabled);
+    const enabled = remaining.filter(isAvailable);
     const replacement = enabled.find((item) => this._tabs.indexOf(item) > index) ?? enabled.at(-1) ?? null;
     if (record === this._active && replacement) {
       const event = this.emit('change', {
@@ -545,9 +595,9 @@ export class Tabbox extends Component {
     if (focus) record.tab.focus();
   }
 
-  /** @returns {TabRecord[]} */
+  /** @returns {TabRecord[]} The tabs that can be chosen: neither disabled nor hidden. */
   _enabledTabs() {
-    return this._tabs.filter((record) => !record.definition.disabled);
+    return this._tabs.filter(isAvailable);
   }
 
   /** @param {string} name @returns {TabRecord|null} */
@@ -613,6 +663,11 @@ export function tabIndicator(tab, list) {
  */
 function isRightToLeft(element) {
   return globalThis.getComputedStyle?.(element)?.direction === 'rtl';
+}
+
+/** @param {TabRecord} record @returns {boolean} Whether a tab can be chosen. */
+function isAvailable(record) {
+  return !record.definition.disabled && !record.definition.hidden;
 }
 
 /** @param {unknown} content @returns {content is TabContent} */

@@ -28,6 +28,30 @@
   background: var(--zx-color-overlay-backdrop);
 }
 
+/*
+ * A dialog that fills the screen is a page, not a panel over one: opaque, without a frame, a radius
+ * or a shadow. The minimum sizes win over the inline width, which stays for when it floats again.
+ * The padding keeps the content clear of a phone's notch and home bar; elsewhere it is zero. A
+ * Sheet is sized by its side.
+ */
+.zx-modal[data-fullscreen]:not(.zx-sheet) {
+  position: fixed;
+  inset: 0;
+  min-inline-size: 100%;
+  max-inline-size: 100%;
+  min-block-size: 100dvh;
+  max-block-size: 100dvh;
+  margin: 0;
+  padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  padding-inline: max(env(safe-area-inset-left), env(safe-area-inset-right));
+  border: 0;
+  border-radius: 0;
+  background: var(--zx-color-bg-raised);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
 .zx-modal__content {
   padding: var(--zx-space-5);
 }

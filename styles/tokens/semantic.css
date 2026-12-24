@@ -71,6 +71,17 @@
 }
 
 /*
+ * The text size of the fields a reader types into or picks from. Not declared, a field has the
+ * control size, or a size its component gives it. A phone browser zooms the page into a field whose
+ * text is smaller than 16px and does not zoom back out, so on a touch screen that is the least.
+ */
+@media (pointer: coarse) {
+  :root {
+    --zx-input-font-size: max(16px, var(--zx-control-font-size));
+  }
+}
+
+/*
  * Appearance. A theme element declares one thing — which half of every `light-dark()` pair below
  * it reads — and no colour of its own, so nothing on it shadows a value inherited from `:root`.
  * `auto` reads the dark half when the system asks for dark, and otherwise keeps what surrounds it.

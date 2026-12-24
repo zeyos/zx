@@ -137,7 +137,7 @@
   outline-color: transparent;
   background: transparent;
   color: inherit;
-  font-size: var(--zx-text-lg);
+  font-size: max(var(--zx-text-lg), var(--zx-input-font-size, 0px));
 }
 
 .zx-launcher__input:focus-visible {

@@ -15,7 +15,8 @@ Avatar.
   `material: 'flat'|'soft'`, `size: 'sm'|'md'|'lg'|<pixels>` (24 / 32 / 40px at the default
   spacing unit), `label`, `activity: 'idle'|'thinking'|'working'|'needs-you'|'blocked'|'offline'|null`,
   `activityLabel`, `expression: null|'calm'|'happy'|'listening'|'thinking'|'focused'|'alert'|'worried'|'asleep'`,
-  `indicator: true`, `animate: false`, and `phase: null|number`.
+  `indicator: true`, `badge` (as on Avatar, in the place of the activity dot), `animate: false`, and
+  `phase: null|number`.
 - **Silhouettes** — fourteen, filled with the tone's `-solid`: circle, squircle, hexagon,
   triangle, drop, tilted pill, clover, dome, wedge, pentagon, trapezoid, cross, diamond and
   octagon; polygons round their corners.

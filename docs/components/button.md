@@ -14,6 +14,12 @@ accept.
   `aria-keyshortcuts`. The host binds the action and owns editing/modality/permission guards;
   a hint never installs a global handler. A string, `shortcut: 'N'`, is the visible hint and hover
   text alone. Dialog and Sheet footer descriptors accept it too.
+- **`setButtonLabel(element, label, { icon })`** changes the words, and with `icon` the glyph, of a
+  button in place: focus, listeners, the shortcut hint and a busy state stay. An icon-only button stays
+  icon-only and takes the label as its accessible name and tooltip. Leave `icon` out to keep the glyph;
+  `null` removes it. It works on any `.zx-btn`; a MenuButton has `setLabel()` and `setIcon()`.
+- **`truncate: true`** keeps a button within its container: a label that does not fit ends in an
+  ellipsis and is the tooltip while it is cut. A `title` or shortcut hint of its own stays.
 - **`buttonGroup([button(…), …])`** → a container that joins the buttons into one control.
 - **Press** — a held button shrinks to `--zx-press-scale` (`.97`) over `--zx-dur-fast` and eases
   back; a disabled one does not move, and under reduced motion the scale is `1`. Icon buttons,

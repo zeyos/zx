@@ -419,6 +419,11 @@
             "type": "string",
             "option": "description",
             "max": 2000
+          },
+          "empty": {
+            "type": "string",
+            "option": "emptyText",
+            "max": 200
           }
         }
       },
@@ -1512,6 +1517,17 @@
                 {
                   "type": "string",
                   "maxLength": 2000
+                },
+                {
+                  "$ref": "#/$defs/Binding"
+                }
+              ]
+            },
+            "empty": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
                 },
                 {
                   "$ref": "#/$defs/Binding"
@@ -7427,6 +7443,17 @@
                   "$ref": "#/$defs/Binding"
                 }
               ]
+            },
+            "empty": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "$ref": "#/$defs/Binding"
+                }
+              ]
             }
           },
           "required": [
@@ -10035,6 +10062,16 @@
                     "type": "null"
                   }
                 ]
+              },
+              "empty": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -10044,7 +10081,8 @@
               "kind",
               "data",
               "label",
-              "description"
+              "description",
+              "empty"
             ],
             "additionalProperties": false
           },
@@ -12209,6 +12247,16 @@
                     "type": "null"
                   }
                 ]
+              },
+              "empty": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -12218,7 +12266,8 @@
               "kind",
               "data",
               "label",
-              "description"
+              "description",
+              "empty"
             ],
             "additionalProperties": false
           },

@@ -79,6 +79,12 @@
   transform: rotate(90deg);
 }
 
+/* Where the row goes somewhere (`branches: 'navigate'`), the twisty alone opens the branch: its
+   target is 26px square around a drawing that stays as it is. */
+.zx-tree__row[data-navigate] .zx-tree__twisty { position: relative; }
+.zx-tree__row[data-navigate] .zx-tree__twisty::before { content: ""; position: absolute; inset: -6px; }
+.zx-tree__row[data-navigate] .zx-tree__twisty:hover { color: var(--zx-color-text); }
+
 @media (prefers-reduced-motion: no-preference) {
   .zx-tree__twisty {
     transition: transform var(--zx-dur-fast) var(--zx-ease);

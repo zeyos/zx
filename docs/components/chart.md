@@ -20,11 +20,12 @@ const chart = new Chart(null, {
 ```
 
 - **Options** — `adapter`, `type: 'bar'`, `data`, engine-specific `chartOptions`, `label`,
-  `description`, `summary: 'hidden'|'visible'`, `summaryFormat: null`, `loading`,
-  loading/empty/error text, `aspectRatio: '16 / 9'`, and `fill: false`.
+  `description`, `descriptionVisibility: 'visible'|'hidden'` (`'hidden'` leaves the description to
+  assistive technology, where the page says the same above the chart), `summary: 'hidden'|'visible'`,
+  `summaryFormat: null`, `loading`, loading/empty/error text, `aspectRatio: '16 / 9'`, and `fill: false`.
 - **Methods** — `setData()`, `setType()`, `update(chartOptions)`, `setAdapter()`, `setLoading()`,
-  `setError()`, `clearError()`, `setLabel()`, `setDescription()`, `setSummary()`,
-  `setAspectRatio()`, `setFill()`, `resize()`, `refreshTheme()`, `getInstance()`, `destroy()`.
+  `setError()`, `clearError()`, `setLabel()`, `setDescription()`, `setDescriptionVisibility()`,
+  `setSummary()`, `setAspectRatio()`, `setFill()`, `resize()`, `refreshTheme()`, `getInstance()`, `destroy()`.
 - **Events** — `ready {instance}`, `update {data, type}`, `select {datasetIndex, index, dataset,
   label, value, nativeEvent}`, and `error {error}`.
 - **When the engine exists** — the engine is created once the chart is in a document, its

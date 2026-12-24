@@ -9,12 +9,15 @@ import { completedByAdvance, normalizeSteps, resolveStepIndex, stepIndex, stepSt
 
 /** @typedef {'horizontal'|'vertical'} StepperOrientation */
 /** @typedef {'completed'|'all'|false} StepperClickable */
+/** @typedef {'auto'|'always'|false} StepperCompact */
 /** @typedef {'upcoming'|'active'|'complete'|'error'} StepperStepState */
 
 /** Layouts the rail supports. */
 const ORIENTATIONS = new Set(['horizontal', 'vertical']);
 /** Values `clickable` accepts. */
 const CLICKABLE = new Set(['completed', 'all', false]);
+/** Values `compact` accepts. */
+const COMPACT = new Set(['auto', 'always', false]);
 
 /**
  * @typedef {Object} StepperOptions
@@ -27,6 +30,10 @@ const CLICKABLE = new Set(['completed', 'all', false]);
  *   `completed` (go back only), `all`, or `false` for a display-only rail.
  * @property {boolean} [showNumbers=true] Whether upcoming and active markers show their number.
  * @property {boolean} [counter=false] Whether to render a "Step 2 of 4" line above the rail.
+ * @property {StepperCompact} [compact=false] When a horizontal rail shows its markers alone, on one
+ *   row under the active step's title and "Step 2 of 4": `'auto'` while the steps do not fit on one
+ *   row of the container, `'always'`, or `false` to wrap them instead. The root carries
+ *   `data-compact` meanwhile.
  * @property {Record<string, string>|Record<string, Record<string, string>>} [msg] Localized messages.
  * @property {(event: CustomEvent<StepperChangeDetail>) => void} [onchange] Change listener.
  */
@@ -76,7 +83,8 @@ export class Stepper extends Component {
     orientation: 'horizontal',
     clickable: 'completed',
     showNumbers: true,
-    counter: false
+    counter: false,
+    compact: false
   };
 
   /**
@@ -113,27 +121,46 @@ export class Stepper extends Component {
     if (!CLICKABLE.has(this.options.clickable)) {
       throw new RangeError(`Unknown stepper clickable mode: ${this.options.clickable}`);
     }
+    if (!COMPACT.has(this.options.compact)) {
+      throw new RangeError(`Unknown stepper compact mode: ${this.options.compact}`);
+    }
+    /** @type {StepperCompact} A vertical rail has the room for its titles. */
+    this._compact = this.options.orientation === 'horizontal' ? this.options.compact : false;
 
     const root = /** @type {HTMLElement} */ (this.el ?? h('div'));
     this.el = root;
     root.dataset.orientation = this.options.orientation;
 
+    // Asked for, the counter is a live region of its own. A compact rail shows one either way, and
+    // then it repeats what the list says already.
     const counter = h('p', {
       class: 'zx-stepper__counter',
       ref: 'counter',
-      ariaLive: 'polite',
+      ...(this.options.counter ? { ariaLive: 'polite' } : { ariaHidden: 'true' }),
       hidden: true
     });
+    const current = h('div', { class: 'zx-stepper__current', ref: 'current', ariaHidden: 'true', hidden: true });
     const list = h('ol', { class: 'zx-stepper__list', ref: 'list' });
-    root.replaceChildren(...(this.options.counter ? [counter, list] : [list]));
+    const sizer = h('div', { class: 'zx-stepper__sizer', ariaHidden: 'true' });
+    root.replaceChildren(...(this._compact ? [current] : []), ...(this.options.counter || this._compact ? [counter] : []),
+      list, ...(this._compact === 'auto' ? [sizer] : []));
+    root.toggleAttribute('data-compact', this._compact === 'always');
 
     // A wrapped horizontal rail must not draw a connector out of a row's last step, and only layout
     // knows which step that is. Without ResizeObserver the rail keeps every connector.
     /** @type {ResizeObserver|null} */
     this._rowObserver = this.options.orientation === 'horizontal' && typeof ResizeObserver === 'function'
-      ? new ResizeObserver(() => this._markRows())
+      ? new ResizeObserver(() => this._layOut())
       : null;
-    this._rowObserver?.observe(list);
+    /*
+     * A rail that changes its form for its width watches a line as wide as itself and no taller: the
+     * list grows and shrinks with the form, and watching it would answer its own change. Its titles
+     * change width with a late font too, which no box reports while they are not drawn.
+     */
+    this._rowObserver?.observe(this._compact === 'auto' ? sizer : list);
+    if (this._compact === 'auto' && root.ownerDocument.fonts) {
+      this.listen(root.ownerDocument.fonts, 'loadingdone', () => this._layOut());
+    }
 
     this.setSteps(this.options.steps);
 
@@ -171,7 +198,7 @@ export class Stepper extends Component {
     this._records = steps.map((step) => this._createRecord(step));
     this.refs.list.replaceChildren(...this._records.map((record) => record.item));
     // A step that changes size (a late font, a longer title) can move the row breaks too.
-    for (const record of this._records) this._rowObserver?.observe(record.item);
+    if (this._compact !== 'auto') for (const record of this._records) this._rowObserver?.observe(record.item);
     this._sync();
     this._markRows();
     return this;
@@ -330,6 +357,43 @@ export class Stepper extends Component {
   }
 
   /**
+   * Settles what only layout knows: whether the rail fits as it is, and where its rows end.
+   * @returns {void}
+   */
+  _layOut() {
+    if (!this._rowObserver || !this.el?.isConnected) return;
+    if (this._compact === 'auto') {
+      const room = this.refs.list.getBoundingClientRect().width;
+      // Without a width the rail is not displayed, and asks again when it is.
+      const compact = room > 0 ? this._railWidth() > room + 0.05 : this.el.hasAttribute('data-compact');
+      if (compact !== this.el.hasAttribute('data-compact')) {
+        this.el.toggleAttribute('data-compact', compact);
+        this._syncCompact();
+      }
+    }
+    this._markRows();
+  }
+
+  /**
+   * How wide the rail is with every title, on one row. Measured on a copy, which goes before
+   * anything is painted: the rail itself would have to change its form and back for it.
+   * @returns {number}
+   */
+  _railWidth() {
+    const copy = h('div', {
+      class: 'zx-stepper zx-stepper__copy',
+      ariaHidden: 'true',
+      dataset: { orientation: 'horizontal' }
+    }, this.refs.list.cloneNode(true));
+    // The end of a row takes less than the rail on one row does.
+    for (const item of copy.querySelectorAll('[data-row-end]')) item.removeAttribute('data-row-end');
+    this.el.append(copy);
+    const { width } = copy.getBoundingClientRect();
+    copy.remove();
+    return width;
+  }
+
+  /**
    * Marks the last step of every row but the final one with `data-row-end`, which is what hides
    * its connector. The mark changes no size — the connector keeps its box — so the row breaks it
    * was measured from stay where they are and one pass settles.
@@ -354,15 +418,7 @@ export class Stepper extends Component {
   _createRecord(step) {
     const marker = h('span', { class: 'zx-stepper__marker', ariaHidden: 'true' });
     const status = h('span', { class: 'zx-stepper__status' });
-    const text = [h('span', { class: 'zx-stepper__title' }, step.title)];
-    if (step.description) {
-      text.push(h('span', { class: 'zx-stepper__description' }, step.description));
-    }
-    if (step.optional) {
-      text.push(h('span', { class: 'zx-stepper__optional' },
-        this._message('stepper.optional', 'Optional')));
-    }
-    const body = [marker, h('span', { class: 'zx-stepper__text' }, text), status];
+    const body = [marker, h('span', { class: 'zx-stepper__text' }, this._stepText(step)), status];
     const control = this.options.clickable === false
       ? h('span', { class: 'zx-stepper__control' }, body)
       : h('button', {
@@ -380,7 +436,24 @@ export class Stepper extends Component {
   }
 
   /**
-   * Pushes the current state onto every rendered step and the counter line.
+   * @param {NormalizedStep} step Normalized step.
+   * @returns {HTMLElement[]} Its title, and what is said under it.
+   */
+  _stepText(step) {
+    const text = [h('span', { class: 'zx-stepper__title' }, step.title)];
+    if (step.description) {
+      text.push(h('span', { class: 'zx-stepper__description' }, step.description));
+    }
+    if (step.optional) {
+      text.push(h('span', { class: 'zx-stepper__optional' },
+        this._message('stepper.optional', 'Optional')));
+    }
+    return text;
+  }
+
+  /**
+   * Pushes the current state onto every rendered step and the counter line, and lays the rail out
+   * for it: the active title is the heaviest, so the state counts for the width.
    * @returns {void}
    */
   _sync() {
@@ -396,7 +469,28 @@ export class Stepper extends Component {
         /** @type {HTMLButtonElement} */ (record.control).disabled = !this._isClickable(record.step);
       }
     });
+    this._syncCompact();
+    if (this._compact === 'auto') this._layOut();
+  }
+
+  /**
+   * Draws the line over a compact rail, and what a marker without its title needs.
+   * @returns {void}
+   */
+  _syncCompact() {
     this._syncCounter();
+    if (!this._compact) return;
+    const compact = this.el.hasAttribute('data-compact');
+    const step = this._activeIndex < 0 ? null : this._steps[this._activeIndex];
+    const current = this.refs.current;
+    current.hidden = !compact || !step;
+    current.replaceChildren(...(current.hidden ? [] : this._stepText(step)));
+    current.dataset.state = step ? this._stateFor(step, this._activeIndex) : '';
+    // On the marker, which assistive technology passes over: the control has the title in its name.
+    for (const record of this._records) {
+      if (compact) record.marker.title = record.step.title;
+      else record.marker.removeAttribute('title');
+    }
   }
 
   /**
@@ -452,11 +546,14 @@ export class Stepper extends Component {
 
   /** @returns {void} */
   _syncCounter() {
-    if (!this.options.counter) return;
+    if (!this.options.counter && !this._compact) return;
     const counter = this.refs.counter;
-    counter.hidden = this._activeIndex < 0;
-    counter.textContent = this._activeIndex < 0 ? '' :
-      this._message('stepper.counter', 'Step %1 of %2', this._activeIndex + 1, this._steps.length);
+    const shown = this._activeIndex >= 0 && (this.options.counter || this.el.hasAttribute('data-compact'));
+    const text = shown ?
+      this._message('stepper.counter', 'Step %1 of %2', this._activeIndex + 1, this._steps.length) : '';
+    counter.hidden = !shown;
+    // Written only when it changes: it may be a live region, and the rail is laid out often.
+    if (counter.textContent !== text) counter.textContent = text;
   }
 
   /**

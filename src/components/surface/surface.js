@@ -110,6 +110,8 @@ import { dateLocale } from '../../internal/date-locale.js';
  *   restored from a stored conversation: it starts as its receipt and replies no more.
  * @property {string|null} [labelledBy=null] The id of an element that already shows the title,
  *   such as a Dialog's; the surface then draws no title of its own and is labelled by it.
+ * @property {boolean} [byline=true] Whether "Composed by …" stands under the title; leave it out
+ *   where the author is named already. A surface without a title is still named by it.
  * @property {ChartAdapter|null} [chartAdapter] The engine that draws `chart` nodes: a shared
  *   `SvgChartAdapter` by default, which needs no library; another adapter, such as a
  *   `ChartJsAdapter`, to draw with that engine; null to draw none, so that each chart shows its
@@ -206,6 +208,7 @@ export class Surface extends Component {
     token: null,
     reply: null,
     labelledBy: null,
+    byline: true,
     chartAdapter: SVG_CHARTS
   };
 
@@ -635,11 +638,12 @@ export class Surface extends Component {
     const header = h('header', { class: 'zx-surface__header' });
     if (!labelledBy && model.title) header.append(h(`h${level}`, { class: 'zx-surface__title', id: titleId }, model.title));
     if (model.description) header.append(h('p', { class: 'zx-surface__description' }, model.description));
-    header.append(h('p', { class: 'zx-surface__byline' }, this.msg('surface.byline', this._authorName())));
+    if (this.options.byline !== false) header.append(h('p', { class: 'zx-surface__byline' }, this.msg('surface.byline', this._authorName())));
     this._body = h('div', { class: 'zx-surface__body' });
     this._actionsEl = h('div', { class: 'zx-surface__actions' });
     this._verdict = null;
-    frame.append(header, this._body, this._actionsEl);
+    if (header.hasChildNodes()) frame.append(header);
+    frame.append(this._body, this._actionsEl);
     const root = /** @type {HTMLElement} */ (this.el);
     root.dataset.intent = model.intent ?? 'none';
     root.dataset.state = 'open';
@@ -1039,14 +1043,16 @@ export class Surface extends Component {
    */
   _chart(view, props) {
     const adapter = this.options.chartAdapter ?? null;
+    const drawable = hasFigures(props.data);
     const chart = new Chart(null, {
-      adapter, type: props.kind, data: props.data, label: props.label, description: props.description ?? '',
-      summary: adapter ? 'hidden' : 'visible'
+      adapter, type: props.kind, data: drawable ? props.data : { labels: [], datasets: [] }, label: props.label,
+      description: props.description ?? '', summary: adapter || !drawable ? 'hidden' : 'visible',
+      ...(props.empty ? { emptyText: props.empty } : {})
     });
     view.owned.push(chart);
     view.el = h('div', { class: 'zx-surface__chart' }, chart.toElement());
     const summary = /** @type {HTMLElement|null} */ (chart.toElement().querySelector('.zx-chart__summary'));
-    if (adapter && summary) {
+    if (adapter && drawable && summary) {
       summary.id = uid(`${this._uid}-data`);
       const toggle = /** @type {HTMLButtonElement} */ (button({ label: this.msg('surface.dataTable'), kind: 'ghost', size: 'sm', icon: 'table' }));
       toggle.setAttribute('aria-expanded', 'false');
@@ -2248,6 +2254,15 @@ function touches(pointer, path) {
  * names as its `rowId`: `#` cannot be part of a column id.
  */
 const ROW_POSITION = '#position';
+
+/**
+ * Whether a chart has anything to draw: a label and, under one, a number.
+ * @param {{labels: unknown[], datasets: Array<{data: unknown[]}>}} data
+ * @returns {boolean}
+ */
+function hasFigures(data) {
+  return data.datasets.some((set) => set.data.slice(0, data.labels.length).some((entry) => typeof entry === 'number'));
+}
 
 /**
  * The rows as a Table draws them. A column reads what the row itself holds: a column id every

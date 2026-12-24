@@ -79,17 +79,31 @@
   font-weight: var(--zx-weight-medium);
 }
 
+/* An item without a byline: the avatar stands beside its content, which a tall one starts level with. */
+.zx-agent-thread__item[data-byline="none"] > .zx-agent-thread__avatar {
+  align-self: start;
+}
+
+/* One with neither belongs to no turn and takes the full width. */
+.zx-agent-thread__item[data-byline="none"][data-avatar="none"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.zx-agent-thread__item[data-byline="none"][data-avatar="none"] > .zx-agent-thread__body {
+  grid-column: 1;
+}
+
 /* A continued turn: the byline is spoken, not drawn, and the item sits close to the one above. */
 .zx-agent-thread__item[data-continued="true"] {
   margin-block-start: calc(var(--zx-space-2) - var(--zx-space-5));
 }
 
-.zx-agent-thread__item[data-continued="true"] > .zx-agent-thread__avatar {
+/* The avatar is drawn once in a turn, except for one that shows the agent at work. */
+.zx-agent-thread__item[data-continued="true"]:not([data-avatar="animate"]) > .zx-agent-thread__avatar {
   visibility: hidden;
 }
 
-.zx-agent-thread__item[data-continued="true"] > .zx-agent-thread__byline,
-.zx-agent-thread__item[data-mine="true"] > .zx-agent-thread__byline,
+.zx-agent-thread__item:is([data-continued="true"], [data-mine="true"], [data-byline="none"]) > .zx-agent-thread__byline,
 .zx-agent-thread__sr,
 .zx-agent-thread__status {
   position: absolute;
@@ -100,8 +114,7 @@
   white-space: nowrap;
 }
 
-.zx-agent-thread__item[data-continued="true"] > .zx-agent-thread__body,
-.zx-agent-thread__item[data-mine="true"] > .zx-agent-thread__body {
+.zx-agent-thread__item:is([data-continued="true"], [data-mine="true"], [data-byline="none"]) > .zx-agent-thread__body {
   grid-row: 1;
 }
 
@@ -134,11 +147,17 @@
 .zx-agent-thread__files {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   justify-content: flex-end;
   gap: var(--zx-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.zx-agent-thread__files > li {
+  display: flex;
+  max-inline-size: 100%;
 }
 
 .zx-agent-thread__file {
@@ -156,6 +175,37 @@
 .zx-agent-thread__file-icon {
   display: inline-flex;
   color: var(--zx-color-text-muted);
+}
+
+.zx-agent-thread__file[href] {
+  color: var(--zx-color-text);
+  text-decoration: none;
+}
+
+.zx-agent-thread__file[href]:hover {
+  background: var(--zx-color-bg-hover);
+}
+
+/* A file with a picture: a tile, which has its size before the picture arrives. */
+.zx-agent-thread__file[data-thumbnail] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--zx-space-1) var(--zx-space-2);
+  inline-size: 10rem;
+  padding: var(--zx-space-1);
+}
+
+.zx-agent-thread__file[data-thumbnail] > .zx-agent-thread__file-icon {
+  display: none;
+}
+
+.zx-agent-thread__thumbnail {
+  grid-column: 1 / -1;
+  inline-size: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--zx-radius-sm);
+  background: var(--zx-color-bg-muted);
+  object-fit: cover;
 }
 
 .zx-agent-thread__file-name {
@@ -214,6 +264,33 @@
 .zx-agent-thread__item[data-tone="warning"] .zx-agent-thread__notice-icon { color: var(--zx-color-warning); }
 .zx-agent-thread__item[data-tone="danger"] .zx-agent-thread__notice-icon { color: var(--zx-color-danger); }
 .zx-agent-thread__item[data-tone="danger"] .zx-agent-thread__notice { color: var(--zx-color-text); }
+
+/* ------------------------------------------------------------------ the agent at work -- */
+
+.zx-agent-thread__working {
+  display: flex;
+  align-items: baseline;
+  gap: var(--zx-space-2);
+  margin: 0;
+  color: var(--zx-color-text-muted);
+  font-size: var(--zx-text-sm);
+}
+
+.zx-agent-thread__working-text {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The figures keep their width, so the count does not shake. */
+.zx-agent-thread__elapsed {
+  flex: none;
+  font-size: var(--zx-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.zx-agent-thread__elapsed[hidden] {
+  display: none;
+}
 
 /* ------------------------------------------------------------------ answers -- */
 
@@ -382,11 +459,21 @@
   color: var(--zx-color-text-muted);
 }
 
-.zx-agent-thread__ref:hover,
+/* One the reader may not open: the words, without what makes the others buttons. */
+.zx-agent-thread__ref[data-disabled] {
+  min-block-size: var(--zx-control-height);
+  border-color: transparent;
+  background: none;
+  color: var(--zx-color-text-muted);
+  cursor: default;
+}
+
+.zx-agent-thread__ref:not([data-disabled]):hover,
 .zx-agent-thread__notice-action:hover {
   background: var(--zx-color-bg-hover);
 }
 
+.zx-agent-thread__file:focus-visible,
 .zx-agent-thread__ref:focus-visible,
 .zx-agent-thread__notice-action:focus-visible {
   outline-color: transparent;
@@ -413,5 +500,10 @@
 
   .zx-agent-thread__item[data-continued="true"] > .zx-agent-thread__body {
     grid-row: 1;
+  }
+
+  /* Without a byline there is nothing beside the avatar but the content. */
+  .zx-agent-thread__item[data-byline="none"]:not([data-avatar="none"], [data-mine="true"]) > .zx-agent-thread__body {
+    grid-column: 2;
   }
 }

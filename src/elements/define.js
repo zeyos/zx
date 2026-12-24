@@ -40,7 +40,7 @@ import { INVALID_ATTRIBUTE, coerceAttribute, serializeAttribute } from './reflec
  */
 
 const COMPONENT_EVENTS = /* @__PURE__ */ (() => Object.freeze([
-  'change', 'input', 'submit', 'clear', 'open', 'close', 'cancel', 'invalid',
+  'change', 'input', 'submit', 'clear', 'open', 'close', 'closed', 'cancel', 'invalid',
   'query', 'loaded', 'rowclick', 'rowdblclick', 'sort', 'selectionchange', 'datachange'
 ]))();
 
@@ -147,7 +147,8 @@ const TABLE_ATTRS = /* @__PURE__ */ (() => attributes({
 
 const DIALOG_ATTRS = /* @__PURE__ */ (() => attributes({
   title: text({ default: '', set: (component, value) => component.setTitle(value) }),
-  size: text({ default: 'md', normalize: normalizeNumberOrString, rebuild: true }),
+  size: text({ default: 'md', normalize: normalizeNumberOrString, set: (component, value) => component.setSize(value) }),
+  fullscreen: text({ default: false, rebuild: true }),
   buttons: json({ default: [], set: (component, value) => component.setButtons(value) }),
   closable: bool({ rebuild: true }),
   open: bool({ option: null, default: false, always: true, set: (component, value) => value ? component.open() : component.close(), get: (component) => component.isOpen() })
@@ -557,7 +558,7 @@ export function elementFor(ComponentClass, {
       // the attribute inside a disabled fieldset leaves the control disabled.
       const applied = name === 'disabled' && definition === definitions.disabled
         ? Boolean(normalized) || this._disabledByForm : normalized;
-      this._applying = true;
+      this._applying = !definition.emits;
       try {
         definition.set(this._component, applied, this);
       } finally {

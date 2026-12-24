@@ -52,6 +52,10 @@ const defaults = Object.freeze({
  * The badge is plain text content, so it needs no ARIA of its own. A badge without a label but
  * with a `title` is named for assistive technology through `role="img"`.
  *
+ * `data-kind`, `data-tone`, `data-variant` and `data-size` on the badge belong to it: any `data-tone`,
+ * a word like "success" included, turns the status pill into a tag. Mark a state of the application's
+ * with an attribute of its own.
+ *
  * @param {BadgeOptions} [opts={}] Badge options.
  * @returns {HTMLSpanElement}
  */

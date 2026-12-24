@@ -17,7 +17,8 @@ announces nothing itself; the thread the run belongs to announces its milestones
   `tokenBudget: number|null`, `cost: {amount, budget?, currency}|null`, `model`, `agent`
   (`{seed?, name?, tone?, body?, eyes?, material?}` or `true`: the agent's face before the state,
   working while it runs, looking up while it waits, blocked when blocked or failed, at rest
-  otherwise; the compact pill leaves it out), `actions: [{label, kind?, icon?, onclick?}]`, `ticking: true`, `compact: false|true|'icon'`,
+  otherwise; the compact pill leaves it out), `smile: true` (the face smiles once the run is done;
+  false leaves it at rest), `actions: [{label, kind?, icon?, onclick?}]`, `ticking: true`, `compact: false|true|'icon'`,
   `now: (() => Date)|null`, `locale`, and `msg` (the `agent.status.*` words and the `runStatus.*`
   labels).
 - **Rendering** — the state line; the summary; a `role="progressbar"` whose `aria-valuetext` reads

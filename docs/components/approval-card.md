@@ -5,15 +5,17 @@ A request that holds an agent’s run until a person answers it: what will happe
 Full reference: https://zx.zeyos.com/docs/llms.md · Live demo: https://zx.zeyos.com/docs.html#components/approval-card · All components: https://zx.zeyos.com/docs/components/index.md
 
 A request that holds an agent's run until a person answers it: what the agent wants to do, what
-will happen, a preview of what it produces, and Approve, Edit, and Reject. Answered, it freezes
-into the record of what was decided, by whom, and when. The card never acts on its own — it emits
-the answer, and the application carries it out.
+will happen, a preview of what it produces, and Approve, Edit, and Reject. Answered, it is the
+record of what was decided, by whom, and when, and says what became of it. The card never acts on
+its own — it emits the answer, and the application carries it out.
 
 - **Options** — `title`, `description`, `icon: null` (an icon name for the tinted tile), `tone:
   'blue'` (`slate|blue|teal|green|amber|orange|red|pink|violet`), `agent: null` (the asking
   agent's AgentAvatar face in place of the tile — `{seed?, name?, tone?, body?, eyes?, material?}`
   or `true`; it looks up at you while the request waits and rests once answered), `headingLevel: 3`,
-  `status: 'pending'|'approved'|'rejected'|'expired'`, `details: Node|Block[]|null` (recipients,
+  `status: 'pending'|'approved'|'applying'|'failed'|'rejected'|'expired'`, `statusNote: null` (one
+  line on the status: how far it is, why it failed), `link: {label, id?, href?, icon?}|null` (to the
+  result, beside the state), `collapsible: false` (one line once answered), `details: Node|Block[]|null` (recipients,
   amounts, records), `preview: {label, content: Node|Block[]}|null` (behind a disclosure; `blocks`
   is accepted for `content`, as the thread model spells it), `fields: Record<string,
   FieldOptions>|null` (the Edit form — no fields, no Edit), `values: {}`, `confirmText: null`,
@@ -30,11 +32,17 @@ the answer, and the application carries it out.
   is prevented the card moves to its answered state; a saved `edit` keeps it pending and adopts
   the values. `changed` names the fields this save changed. `editedKeys` is the union the card
   will list (null when it lists every field), so the application can store it with the record.
-  Prevent an answer to refuse or defer it, then settle the card with `setStatus()`.
+  Prevent an answer to refuse or defer it, then settle the card with `setStatus()`; a listener that
+  settles it at once needs no `preventDefault()`. `open {link}` when the link is activated
+  (preventable: the browser then stays; a click with a modifier on an `href` is the browser's alone),
+  `toggle {open}` when the reader folds or opens the card.
 - **Methods** — `update(partial)` changes any of `title`, `description`, `icon`, `tone`, `agent`,
-  `details`, `preview`, `fields`, `values`, `confirmText`, `reason`, `edited`, `editedKeys` in
-  place (see below); `setStatus(status, {by?, at?, reason?})` (emits nothing; `at` defaults to
-  now; closes any of the card's open dialogs; a status that is not one of the four never offers the
+  `statusNote`, `link`, `collapsible`, `details`, `preview`, `fields`, `values`, `confirmText`,
+  `reason`, `edited`, `editedKeys` in
+  place (see below); `expand()`, `collapse()`, `isCollapsed()`;
+  `setStatus(status, {by?, at?, reason?, note?})` (emits nothing; `at` defaults to
+  now; `note` is the status's line, and a new status without one clears it;
+  closes any of the card's open dialogs; a status that is not one of the six never offers the
   answer again — an answered card keeps its answer, a pending one shows `expired`, and the console
   names the status), `getStatus()`, `getValues()` (a copy, edits
   included), `getEditedKeys()` (`[]` when not edited, `null` when every field is listed),
@@ -54,12 +62,20 @@ the answer, and the application carries it out.
 - **Reject** — `reason: 'optional'` asks in a dialog with a textarea and accepts an empty answer;
   `'required'` keeps the Reject button disabled until the reason is non-empty; `'none'` rejects at
   once with `reason: ''`. Mod+Enter submits the Reject and Edit dialogs.
+- **After the answer** — `applying` and `failed` say how an approved action goes:
+  `setStatus('applying', {note: 'Sending 3 emails'})`, then `approved` or `failed` with the reason.
+  Both keep who approved it and when. The six are fixed: name what the application's own states add in
+  the note.
+- **Collapsible** — with `collapsible: true` a card folds to one line when it is answered: tile, title,
+  note, link and state. The whole line opens it in place, to everything it held, and a disclosure
+  button at its end does so for the keyboard. What becomes of the answer leaves it as the reader has it;
+  `setStatus('pending')` opens it.
 - **Answered state** — no actions; the line under the title becomes the verdict ("Approved by you
   at 10:31"; the date is added when it is not today, by the `now` clock); the edited values and
   the reason (as a quote) stay. An answer given on the card, or a `setStatus()` without `at`,
   takes its time from `now`. `data-state` is the status, and the state pill is a `statusIcon()`
-  glyph plus its word (waiting, done, skipped, stopped glyphs for pending, approved, rejected,
-  expired).
+  glyph plus its word (waiting, done, in progress, failed, skipped, stopped glyphs for pending,
+  approved, applying, failed, rejected, expired).
 - **Keyboard** — A approves, E edits, R rejects, only while focus is inside the pending card, not
   in a text control, with no modifier held, and while none of the card's dialogs is open. The card
   binds no document key: an application that wants them from elsewhere forwards the event to

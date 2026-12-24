@@ -799,6 +799,11 @@
   background: var(--zx-color-bg-surface);
 }
 
+/* A field sized in characters gives way on a phone rather than widening the page. */
+.docs-example__stage input {
+  max-inline-size: 100%;
+}
+
 /* The stage does the arranging, so an example's source is a list of components rather than the
    flex and grid wrappers around them. */
 .docs-example__stage--row {

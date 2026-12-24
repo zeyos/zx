@@ -15,8 +15,39 @@ inline; every rail state opens descendants toward the workspace in anchored flyo
   (`{appearance, labels: 'auto'|'beside'|'below'|'hidden', allModules, label}` for the module
   strip), `label`,
   `header`, `footer`, `railHeader`, `railFooter`, `openDelay: 80`, `closeDelay: 160`,
-  `moreLabel` (by default the `appSidebar.more` message), and `renderIcon(item, context)`. Icon values may also be names,
+  `moreLabel` (by default the `appSidebar.more` message), `droppable(item, event)` (see **Drop
+  targets**), and `renderIcon(item, context)`. Icon values may also be names,
   nodes, components, or factories.
+- **Items** — `{id, label, icon?, badge?, href?, target?, invoke?(event), value?, children?,
+  disabled?, keywords?}` plus the flags below. `invoke` is called with the event that chose the item:
+  the click, or the one given to `activate()`. `keywords` (a string or an array) find an item by
+  words its label does not say — in the navigation search, where a folder's words find what it holds,
+  in the filter of the "All modules" catalogue, and in `appNavLauncherItems()` — and are never shown.
+- **Folders that are destinations** — a parent with `children` only opens and closes them, whatever
+  its `href`. With `destination: true` it also goes somewhere, by its `href` or by `select` and
+  `invoke()`, as an item without children does. Its row goes and does not open the folder; a button
+  at the end of the row, in place of the chevron, opens and closes it, and is a Tab stop after the
+  row. → opens the folder, ← closes it, from either. The row takes `aria-current` when `active` is
+  the folder. In a minimized flyout the folder is the first row, above a rule; in the navigation
+  search a click or Enter goes to it and the twisty or → ← open it; `activate(id)` accepts it, and in
+  a Launcher it is the first entry of its own page. The flag says nothing on a section, or on a
+  module of the strip, whose tile shows its panel or menu.
+- **Drop targets** — `droppable: (item, event) => boolean` says which rows of the expanded menu take
+  what is dragged over them, and `itemdrop {item, id, event}` hands over the drop, `event` being the
+  native one: `droppable: (item, event) => item.id in folders &&
+  event.dataTransfer.types.includes('application/x-record')`. Destinations and folders can be
+  targets; section headings and disabled rows cannot. The one row that would take the drop is marked
+  (`data-state="dropping"`). A drag that rests on a closed folder or section opens it when the folder
+  or anything inside would take the drop. `droppable` is asked several times a second, so keep it
+  quick; it may set `event.dataTransfer.dropEffect`. Until the drop a browser shows a page only the
+  *types* of what is dragged, never the data: name the kind of record in a type of your own. The
+  sidebar moves nothing itself. Dragging works with a pointer only, so it must not be the only way:
+  offer the same as a command, such as "Move to…" among the row's or the record's actions.
+- **Rows that toggle** — `pressed: true|false` on an item without an `href` makes its row a toggle, a
+  filter for example: `aria-pressed`, and the `--zx-color-bg-selected` fill while it is on, whatever
+  `active` says, on as many rows as say so — in the tree, the rail and the flyouts. Choosing the row
+  fires `select` and changes nothing by itself; `setPressed(id, pressed)` changes one row in place,
+  and `null` makes it a plain row again. Links, plain folders, sections and modules do not read it.
 - **Agents** — an item's `agent` (AgentAvatar options, or `true`) draws the destination as an
   agent: an `AgentAvatar` in place of its icon, in the tree, on the rail and in flyouts, sized by
   the icon slot, `name` defaulting to the label. It is drawn at rest and flat, at the small level of
@@ -61,7 +92,7 @@ inline; every rail state opens descendants toward the workspace in anchored flyo
   diacritics — with those folders open, the matches marked and the count announced. ↓ moves from
   the field into the tree; Enter in the field goes to the first destination that is shown — the
   first match while a query is typed; one inside a closed folder is not shown; a click or Enter
-  goes to a destination and opens or closes a folder; typing on a row returns to the field; Esc
+  goes to a destination and opens or closes a plain folder; typing on a row returns to the field; Esc
   closes. Clearing the field brings the
   tree back as it was browsed, the folders that were closed still closed.
   `openSearch(id?)` opens the same dialog over a section or folder, or over the whole navigation
@@ -73,16 +104,19 @@ inline; every rail state opens descendants toward the workspace in anchored flyo
   `sectionchange`. Focus goes back to the
   search button; neither method changes `active`. Give the section an `id` so the application can
   address it.
-- **Modules layout** — `layout: 'modules'` reads the top level as modules (`ModuleItem`s: `tone`
-  or `color`, `badge`, `pinned`, `group`) and draws them as a `ModuleBar` strip beside a panel
-  with one module's menu. A module with `children`, `header` (a node above its menu, such as its
-  primary action), or `content` (a node below it, such as a tree or a history) is a panel module:
-  choosing its tile shows its panel and fires a cancelable `modulechange`; any other module is a
-  destination and fires `select`. The panel starts on `module`, else the module holding `active`,
-  and follows `setActive()` into another module. While the active route is a destination there is no
-  panel: the strip stands alone, the destination's tile takes the current fill, and `getModule()` is
-  null. Choosing a panel module, `setModule()` or `reveal()` brings it back. A `section` at the top
-  level heads its modules on the strip.
+- **Modules layout** — `layout: 'modules'` reads the top level as modules (`ModuleItem`s: `tone` or
+  `color`, `badge`, `pinned`, `group`) and draws them as a `ModuleBar` strip beside a panel with one
+  module's menu. A module with `children`, `header` (a node above its menu, such as its primary
+  action), or `content` (a node below it, such as a tree or a history) is a panel module — its
+  `footer`, a node, then stays at the bottom of the panel, above the sidebar's own, while the menu
+  scrolls; a `footer` alone makes no panel. Choosing its tile shows its panel and fires a cancelable
+  `modulechange`; any other module is a destination and fires `select`. The panel starts on `module`,
+  else the module holding `active`, and follows `setActive()` into another module. While the active
+  route is a destination there is no panel: the strip stands alone, the destination's tile takes the
+  current fill, and `getModule()` is null. Choosing a panel module, `setModule()` or `reveal()` brings
+  it back. A `section` at the top level heads its modules on the strip, and its `search: true` (or
+  `{label, placeholder}`) puts a button into that heading, while the strip prints the names, that
+  opens the navigation search over those modules and their menus.
 - **Presentations** — the modules layout shows `'expanded'` (both menus: the strip names its
   modules beside their tiles, and the side menu shows), `'compact'` (the module menu collapsed to
   icons beside the side menu), or `'collapsed'` (the icon strip alone; every module's menu opens as
@@ -99,20 +133,21 @@ inline; every rail state opens descendants toward the workspace in anchored flyo
   names the modules. `railHeader`/`railFooter` are the strip's head and foot in every
   presentation. The arrow toward the panel moves from a tile into its menu, and Left Arrow on a
   top-level row of the menu returns to the tile.
-- **Methods** — `setItems()`, `getItems()`, `setActive()`, `setBadge(id, badge)`, `setExpanded()`,
-  `getExpanded()`, `toggleBranch()`, `toggleSection(id, {silent})`,
+- **Methods** — `setItems()`, `getItems()`, `setActive()`, `setBadge(id, badge)`, `setPressed(id,
+  pressed)`, `setExpanded()`, `getExpanded()`, `toggleBranch()`, `toggleSection(id, {silent})`,
   `setCollapsedSections(ids, {silent})`, `getCollapsedSections()`, `expand()`, `collapse()`,
-  `setCollapsed()`, `isCollapsed()`,
-  `setModule(id, {silent})`, `getModule()`, `setModuleLabels(labels)`, `getPresentation()`,
-  `setPresentation(presentation, {silent})`, `togglePresentation()`, `presentationChoice({label})`,
-  `setLayout({orientation, side})`, `openFlyout(id, {focus})`, `closeFlyout()`,
-  `closeAllFlyouts()`, `isFlyoutOpen()`, `openSearch(id?)`, `activate(id, {event})` (returns
-  whether it ran unprevented), `reveal(id, {focus, silent})`, `focus()`, `destroy()`. `getItems()` returns copies of
-  the normalized tree; a leaf carries no `children` property.
+  `setCollapsed()`, `isCollapsed()`, `setModule(id, {silent})`, `getModule()`,
+  `setModuleLabels(labels)`, `getPresentation()`, `setPresentation(presentation, {silent})`,
+  `togglePresentation()`, `presentationChoice({label})`, `setLayout({orientation, side})`,
+  `openFlyout(id, {focus})`, `closeFlyout()`, `closeAllFlyouts()`, `isFlyoutOpen()`,
+  `openSearch(id?)`, `activate(id, {event})` (returns whether it ran unprevented), `reveal(id, {focus,
+  silent})`, `focus()`, `destroy()`. `getItems()` returns copies of the normalized tree; a leaf
+  carries no `children` property.
 - **Events** — cancelable `select {item, id, value, href, event}`,
   `branchchange {item, id, expanded, ids}`, `sectionchange {item, id, collapsed, ids}`,
   `collapsechange {collapsed}`,
-  `flyoutchange {item, id, open}`, cancelable `modulechange {item, id, previous}`, and
+  `flyoutchange {item, id, open}`, `itemdrop {item, id, event}`, cancelable
+  `modulechange {item, id, previous}`, and
   `presentationchange {presentation, previous}`.
 - **Presentation state** — horizontal navigation is always effectively minimized and never exposes
   an expand control. Switching layouts does not erase the saved vertical collapsed preference or
@@ -127,10 +162,14 @@ inline; every rail state opens descendants toward the workspace in anchored flyo
   Enter, Space, and the arrow toward the workspace also open a flyout; Escape, outside activation,
   or selection closes it. Choosing a destination in a flyout returns focus to its tile, unless a
   `select` listener has moved focus already. Expanded navigation supports arrows plus Home/End across visible rows.
+- **Refreshing** — `setItems()` may come at any time, for new counts as for new folders: focus stays on
+  the control it was on, in the flyout it was in, and nothing is reported as opened or closed. When
+  that control is gone, focus goes to the one in its place. Focus elsewhere on the page is never moved.
 - **Semantics** — persistent navigation uses `<nav>` and nested lists with native links and
   disclosure buttons, not menu or menubar roles. The `<nav>` is the only landmark: a root the
   sidebar creates is a plain `<div>`, and a caller's own root keeps its element and attributes.
   Icon-only destinations retain an accessible name
-  and Tooltip. A parent with children is disclosure-only; add an Overview child when it also needs
-  a destination. Malformed and executable URL schemes are stripped; an item with no remaining
+  and Tooltip. A parent with children is disclosure-only unless it says `destination: true`,
+  which gives it two controls: the destination, and a button named "<folder> sub-navigation" that
+  carries `aria-expanded`. Malformed and executable URL schemes are stripped; an item with no remaining
   link or callback is disabled in every presentation.

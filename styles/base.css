@@ -78,7 +78,7 @@
 /* Native-control defaults are wrapped in :where() so they contribute ZERO specificity:
    any component class (.zx-tabbox__tab, .zx-message__close, …) overrides them without a
    specificity fight. This is the default chrome for otherwise-unstyled controls. */
-:where(.zx-scope button:not(.zx-icon-btn)),
+:where(.zx-scope button:not(.zx-icon-btn, [data-zx-bare])),
 :where(.zx-scope input, .zx-scope select, .zx-scope textarea) {
   min-block-size: var(--zx-control-height);
   border: 1px solid var(--zx-color-border-control);
@@ -93,11 +93,18 @@
     box-shadow var(--zx-dur-fast) var(--zx-ease);
 }
 
-:where(.zx-scope button:not(.zx-icon-btn)) {
+/* A field's text can be larger than a control's label: 16px on a touch screen. */
+:where(.zx-scope select, .zx-scope textarea),
+:where(.zx-scope input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"],
+  [type="button"], [type="submit"], [type="reset"])) {
+  font-size: var(--zx-input-font-size, var(--zx-control-font-size));
+}
+
+:where(.zx-scope button:not(.zx-icon-btn, [data-zx-bare])) {
   font-weight: var(--zx-control-font-weight);
 }
 
-:where(.zx-scope button:not(.zx-icon-btn), .zx-scope select, .zx-scope textarea),
+:where(.zx-scope button:not(.zx-icon-btn, [data-zx-bare]), .zx-scope select, .zx-scope textarea),
 :where(.zx-scope input:not([type="checkbox"]):not([type="radio"])) {
   padding-inline: var(--zx-control-pad-x);
 }
@@ -108,8 +115,22 @@
 
 /* The hover fill is laid over the control fill rather than replacing it: in dark both are about 5%
    white, and a swap would leave the pointer with nothing to show. */
-:where(.zx-scope button:not(.zx-icon-btn)):hover {
+:where(.zx-scope button:not(.zx-icon-btn, [data-zx-bare])):hover {
   background: linear-gradient(var(--zx-color-bg-hover), var(--zx-color-bg-hover)), var(--zx-color-bg-control);
+}
+
+/* A button that is part of something else — a colour swatch, a segment of a chip, a back arrow —
+   says so with `data-zx-bare` and gets none of the control look above, nor the browser's own: one
+   class of the application draws it. It keeps the cursor and the focus ring. On the button itself,
+   not on a container, where it would reach the components inside. */
+:where(.zx-scope button[data-zx-bare]) {
+  min-block-size: 0;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
 }
 
 /* Revealed affordances. Inside a `[data-zx-reveal-host]` — a row, a section heading — an element

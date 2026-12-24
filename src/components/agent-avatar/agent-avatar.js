@@ -3,6 +3,7 @@ import { Component } from '../../core/component.js';
 import { h, restoreTarget, snapshotTarget } from '../../core/dom.js';
 import { ACTIVITY, AGENT_MESSAGES, normalizeActivity } from '../../internal/agent-model.js';
 import { normalizePhase, presencePhase, trackPresence } from '../../internal/presence-loop.js';
+import { syncAvatarBadge } from '../../internal/avatar-badge.js';
 import { AGENT_PRESET_PX, agentFace, agentTraits, faceExpression } from './agent-face.js';
 
 export { AGENT_BODIES, AGENT_EXPRESSIONS, AGENT_EYES, AGENT_MOUTHS, agentFace, agentTraits } from './agent-face.js';
@@ -15,6 +16,7 @@ export { AGENT_BODIES, AGENT_EXPRESSIONS, AGENT_EYES, AGENT_MOUTHS, agentFace, a
 /** @typedef {import('./agent-face.js').AgentShape} AgentShape */
 /** @typedef {import('../avatar/avatar.js').AvatarTone} AvatarTone */
 /** @typedef {import('../../internal/agent-model.js').AgentActivity} AgentActivity */
+/** @typedef {import('../../internal/avatar-badge.js').AvatarBadge} AvatarBadge */
 /** @typedef {'flat'|'soft'} AgentMaterial */
 
 /**
@@ -54,6 +56,9 @@ export { AGENT_BODIES, AGENT_EXPRESSIONS, AGENT_EYES, AGENT_MOUTHS, agentFace, a
  * The dot and the accessible name still follow `activity`; the expression is never the only signal.
  * @property {boolean} [indicator=true] Whether to draw the activity dot. Without it, show the
  * activity's word nearby: the expression alone is a weaker signal.
+ * @property {AvatarBadge|null} [badge=null] A small disc with an icon at the lower end corner, for
+ * what the agent did, in a history. It stands in the place of the activity dot, whose word stays in
+ * the accessible name.
  * @property {boolean} [animate=false] Moves the avatar with its activity in the shared presence loop
  * (as Avatar does) and lets its eyes blink, drift and scan. Motion is never the only signal and
  * stops under reduced motion. While it is on, the root's `transform` belongs to the loop.
@@ -67,7 +72,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** The values `set()` accepts. */
 const SETTABLE = Object.freeze(['seed', 'name', 'tone', 'body', 'eyes', 'spacing', 'mouth', 'cheeks', 'material', 'size',
-  'label', 'activity', 'activityLabel', 'expression', 'indicator', 'animate', 'phase']);
+  'label', 'activity', 'activityLabel', 'expression', 'indicator', 'badge', 'animate', 'phase']);
 
 /** How long one blink cycle takes, in seconds; the phase offsets the eyes within it. */
 const BLINK_PERIOD = 5.2;
@@ -114,6 +119,7 @@ export class AgentAvatar extends Component {
     activityLabel: null,
     expression: null,
     indicator: true,
+    badge: null,
     animate: false,
     phase: null,
     msg: AGENT_MESSAGES
@@ -288,14 +294,15 @@ export class AgentAvatar extends Component {
 
     const dot = /** @type {HTMLElement} */ (this.refs.activity);
     const word = this._activityWord();
-    dot.hidden = !activity || !this._state.indicator;
+    const badge = syncAvatarBadge(root, this._state.badge);
+    dot.hidden = !activity || !this._state.indicator || badge !== null;
     if (word) dot.setAttribute('title', word);
     else dot.removeAttribute('title');
 
     const label = this._state.label;
     if (label) {
       root.setAttribute('role', 'img');
-      root.setAttribute('aria-label', [String(label), word].filter(Boolean).join(', '));
+      root.setAttribute('aria-label', [String(label), word, badge?.label].filter(Boolean).join(', '));
       root.removeAttribute('aria-hidden');
     } else {
       root.removeAttribute('role');

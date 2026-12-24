@@ -84,6 +84,39 @@ export default {
       }
     },
     {
+      title: 'Filling a phone screen',
+      blurb: 'fullscreen: "auto" fills the screen while the window is narrower than 640px, opaque and '
+        + 'clear of the notch, and floats above that. fullscreen: "always" fills any screen. setSize() '
+        + 'changes the width of a floating panel, open or closed.',
+      render: ({ cleanup }) => {
+        const modal = new Modal(null, { width: 420, fullscreen: 'auto' });
+        modal.setContent(h('div', { style: { display: 'grid', gap: 'var(--zx-space-4)' } },
+          h('h2', { style: { margin: '0' } }, 'Delivery note'),
+          h('p', { style: { margin: '0' } }, 'Narrow the window below 640px, and the panel fills it.'),
+          h('div', { class: 'demo-row' },
+            button({ label: 'Wider', onclick: () => modal.setSize(640) }),
+            button({ label: 'Narrower', onclick: () => modal.setSize(420) }),
+            button({ label: 'Close', kind: 'primary', onclick: () => modal.close() }))));
+        cleanup(() => modal.destroy());
+        return button({ label: 'Open delivery note', onclick: () => modal.open() });
+      }
+    },
+    {
+      title: 'When it has gone',
+      blurb: 'close says what was decided, while the panel is still on its way out. closed follows '
+        + 'when the exit is over, with the same result: the moment to empty the panel or free what it '
+        + 'held, and the last event before destroyOnClose removes it.',
+      render: ({ cleanup, log }) => {
+        const modal = new Modal(null, { width: 460 });
+        const fill = () => modal.setContent(card('Report', 'The content stays until the panel has gone.',
+          () => modal.close('read')));
+        modal.on('close', ({ detail }) => log(`close (${detail.result ?? 'dismissed'}): still on screen`));
+        modal.on('closed', () => { modal.setContent(null); log('closed: gone, and emptied'); });
+        cleanup(() => modal.destroy());
+        return button({ label: 'Open report', onclick: () => { fill(); modal.open(); } });
+      }
+    },
+    {
       title: 'Stacked overlays',
       blurb: 'Both Modal and Dialog live in the browser’s top layer, so they stack by open order '
         + 'without any z-index bookkeeping — and Escape unwinds them one at a time, closing the '

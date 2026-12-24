@@ -22,6 +22,7 @@
 
 :is(
   .zx-approval-card__changes,
+  .zx-approval-card__status-note,
   .zx-approval-card__reason,
   .zx-approval-card__preview-body,
   .zx-approval-card__actions
@@ -31,18 +32,18 @@
 
 /* ------------------------------------------------------------------ head -- */
 
-/* The title and the lines under it take the room; the state sits at the end, and moves under
-   the title when the card is narrow. */
+/* The title and the lines under it take the room; the state sits at the end, with the link to the
+   result before it, and moves under the title when the card is narrow. */
 .zx-approval-card__head {
   display: grid;
-  grid-template-areas: "titles status";
+  grid-template-areas: "titles end";
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--zx-space-2) var(--zx-space-3);
   align-items: start;
 }
 
 .zx-approval-card__head:has(> .zx-approval-card__tile) {
-  grid-template-areas: "tile titles status";
+  grid-template-areas: "tile titles end";
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
 
@@ -98,12 +99,70 @@
   font-size: var(--zx-text-sm);
 }
 
+/* Why the request stands where it does. */
+.zx-approval-card__status-note {
+  margin: 0;
+  font-size: var(--zx-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.zx-approval-card[data-state="failed"] .zx-approval-card__status-note {
+  color: var(--zx-color-danger);
+}
+
+.zx-approval-card__end {
+  display: flex;
+  grid-area: end;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--zx-space-1) var(--zx-space-2);
+  min-inline-size: 0;
+}
+
+/* Where the result is. */
+.zx-approval-card__link {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zx-space-1);
+  min-inline-size: 0;
+  min-block-size: var(--zx-space-6);
+  max-inline-size: calc(var(--zx-space-4) * 14);
+  padding: 0;
+  border: 0;
+  border-radius: var(--zx-radius-sm);
+  background: none;
+  color: var(--zx-color-accent);
+  font: inherit;
+  font-size: var(--zx-text-sm);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.zx-approval-card__link:hover {
+  text-decoration: underline;
+}
+
+.zx-approval-card__link:focus-visible {
+  outline-color: transparent;
+  box-shadow: var(--zx-focus-ring);
+}
+
+.zx-approval-card__link > .zx-icon {
+  flex: none;
+}
+
+.zx-approval-card__link-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* The state: a pill, glyph and word, because a state is what a pill means. */
 .zx-approval-card__status {
   display: inline-flex;
-  grid-area: status;
   align-items: center;
-  justify-self: start;
   gap: var(--zx-space-1);
   padding: 2px var(--zx-space-2);
   padding-inline-start: var(--zx-space-1);
@@ -118,10 +177,97 @@
   background: var(--zx-color-warning-bg);
 }
 
+.zx-approval-card[data-state="failed"] .zx-approval-card__status {
+  background: var(--zx-color-danger-bg);
+}
+
 .zx-approval-card__status .zx-status-icon {
   inline-size: 12px;
   block-size: 12px;
   border-width: 1.5px;
+}
+
+/* ------------------------------------------------------------------ fold -- */
+
+/* An answered card that folds. Its head keeps its place open or folded, so the button never moves
+   from under the pointer; the line belongs to the button, except for the link in it. */
+.zx-approval-card[data-collapsed] {
+  padding-block: var(--zx-space-3);
+}
+
+.zx-approval-card[data-collapsed] > .zx-approval-card__head {
+  position: relative;
+}
+
+.zx-approval-card[data-collapsed="true"] > :not(.zx-approval-card__head),
+.zx-approval-card[data-collapsed="true"] :is(.zx-approval-card__description, .zx-approval-card__note) {
+  display: none;
+}
+
+.zx-approval-card__fold {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--zx-space-6);
+  block-size: var(--zx-space-6);
+  min-block-size: 0;
+  margin-inline: calc(-1 * var(--zx-space-1));
+  padding: 0;
+  border: 0;
+  border-radius: var(--zx-radius-sm);
+  background: none;
+  color: var(--zx-color-text-muted);
+  cursor: pointer;
+}
+
+.zx-approval-card__fold::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.zx-approval-card__fold:hover {
+  color: var(--zx-color-text);
+}
+
+.zx-approval-card__fold:focus-visible {
+  outline-color: transparent;
+  box-shadow: var(--zx-focus-ring);
+}
+
+.zx-approval-card__fold[aria-expanded="true"] > .zx-icon {
+  rotate: 90deg;
+}
+
+/* The title sits in the middle of the line the tile and the button make. */
+.zx-approval-card[data-collapsed] .zx-approval-card__title {
+  padding-block-start: calc((var(--zx-space-6) - 1.4em) / 2);
+}
+
+/* Folded, title and note share one line; the note gives way first. */
+.zx-approval-card[data-collapsed="true"] .zx-approval-card__titles {
+  display: flex;
+  align-items: baseline;
+  gap: var(--zx-space-2);
+}
+
+.zx-approval-card[data-collapsed="true"] :is(.zx-approval-card__title, .zx-approval-card__status-note) {
+  overflow: hidden;
+  min-inline-size: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zx-approval-card[data-collapsed="true"] .zx-approval-card__title {
+  flex: 0 1 auto;
+}
+
+.zx-approval-card[data-collapsed="true"] .zx-approval-card__status-note {
+  flex: 1 100 0;
+}
+
+.zx-approval-card[data-collapsed="true"]:not([data-state="failed"]) .zx-approval-card__status-note {
+  color: var(--zx-color-text-muted);
 }
 
 /* ------------------------------------------------------------------ body -- */
@@ -258,13 +404,63 @@
 
 @container (max-width: 30rem) {
   .zx-approval-card__head {
-    grid-template-areas: "titles" "status";
+    grid-template-areas: "titles" "end";
     grid-template-columns: minmax(0, 1fr);
   }
 
   .zx-approval-card__head:has(> .zx-approval-card__tile) {
-    grid-template-areas: "tile titles" ". status";
+    grid-template-areas: "tile titles" ". end";
     grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  /* A card that folds keeps its one line: the state is its glyph, its word still read. */
+  .zx-approval-card[data-collapsed] > .zx-approval-card__head {
+    grid-template-areas: "titles end";
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .zx-approval-card[data-collapsed] > .zx-approval-card__head:has(> .zx-approval-card__tile) {
+    grid-template-areas: "tile titles end";
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .zx-approval-card[data-collapsed] .zx-approval-card__status {
+    padding: var(--zx-space-1);
+  }
+
+  .zx-approval-card[data-collapsed] .zx-approval-card__status-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .zx-approval-card[data-collapsed] .zx-approval-card__link {
+    max-inline-size: calc(var(--zx-space-4) * 7);
+  }
+
+  .zx-approval-card[data-collapsed="true"] .zx-approval-card__titles {
+    display: grid;
+    gap: 2px;
+  }
+
+  /* Open, the lines under the title run on below the state and the link. */
+  .zx-approval-card[data-collapsed="false"] > .zx-approval-card__head {
+    row-gap: 2px;
+  }
+
+  .zx-approval-card[data-collapsed="false"] .zx-approval-card__titles {
+    display: contents;
+  }
+
+  .zx-approval-card[data-collapsed="false"] .zx-approval-card__title {
+    grid-area: titles;
+  }
+
+  .zx-approval-card[data-collapsed="false"] .zx-approval-card__titles > p {
+    grid-column: titles-start / end-end;
   }
 
   .zx-approval-card__values {
@@ -280,7 +476,8 @@
 /* ------------------------------------------------------------------ motion -- */
 
 @media (prefers-reduced-motion: no-preference) {
-  .zx-approval-card__disclosure > .zx-icon {
+  .zx-approval-card__disclosure > .zx-icon,
+  .zx-approval-card__fold > .zx-icon {
     transition: rotate var(--zx-dur-fast) var(--zx-ease);
   }
 

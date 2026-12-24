@@ -54,12 +54,13 @@
   padding-inline: var(--zx-control-pad-x);
   color: var(--zx-color-text);
   font: inherit;
+  font-size: var(--zx-input-font-size, inherit);
 }
 
 .zx-filter__logic {
   inline-size: auto;
   min-block-size: calc(var(--zx-control-height) - 2px);
-  font-size: var(--zx-text-sm);
+  font-size: var(--zx-input-font-size, var(--zx-text-sm));
 }
 
 .zx-filter__children {

@@ -142,6 +142,33 @@ export default {
         cleanup(() => tabbox.destroy());
         return tabbox.toElement();
       }
+    },
+    {
+      title: 'Tabs only some records have',
+      blurb: 'hidden leaves a tab out until showTab() brings it back to its place, with its badge and '
+        + 'its content as they were; hideTab() takes it away again and moves the selection on. A '
+        + 'disabled tab says something is not available now, a hidden one that it does not apply.',
+      layout: 'stack',
+      render: ({ cleanup, log }) => {
+        const tabbox = new Tabbox(null, {
+          tabs: [
+            { name: 'details', title: 'Details', icon: 'file', content: panelContent('Details', 'Every record has these.') },
+            { name: 'shipping', title: 'Shipping', icon: 'folder', hidden: true, content: panelContent('Shipping', 'Only for goods that are sent.') },
+            { name: 'history', title: 'History', icon: 'clock', content: panelContent('History', 'What happened so far.') }
+          ],
+          onchange: ({ detail }) => log(`change: ${detail.previous} → ${detail.name}`)
+        });
+        tabbox.setBadge('shipping', '2');
+        cleanup(() => tabbox.destroy());
+        return [
+          h('label', { class: 'demo-row' },
+            h('input', {
+              type: 'checkbox',
+              onchange: (event) => (event.currentTarget.checked ? tabbox.showTab('shipping') : tabbox.hideTab('shipping'))
+            }), 'This order is shipped'),
+          tabbox.toElement()
+        ];
+      }
     }
   ]
 };

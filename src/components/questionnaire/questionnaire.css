@@ -247,7 +247,7 @@
   min-block-size: var(--zx-control-height);
   color: var(--zx-color-text);
   font: inherit;
-  font-size: var(--zx-control-font-size);
+  font-size: var(--zx-input-font-size, var(--zx-control-font-size));
 }
 
 .zx-questionnaire__freeform-input::placeholder {

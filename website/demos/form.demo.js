@@ -1,4 +1,4 @@
-import { Form, h } from '../../src/index.js';
+import { Form, h, icon } from '../../src/index.js';
 
 /**
  * A custom field adapter: any control becomes a Form field by answering these five calls.
@@ -208,6 +208,33 @@ export default {
             }, 'setHighlights(\u2026)'),
             h('button', { type: 'button', onclick: () => form.clearHighlights() }, 'clearHighlights()'))
         ];
+      }
+    },
+    {
+      title: 'Secrets, units, and a group without a box',
+      blurb: 'reveal gives a password field a button that shows what is typed; sending or resetting the '
+        + 'form hides it again. adornment puts a protocol, a unit or an icon inside a single-line '
+        + 'control, beside the value and never part of it. variant: plain draws a fieldset without '
+        + 'its box, for a form that already stands in a card or a dialog.',
+      width: '640px',
+      render: ({ cleanup, log }) => {
+        const form = new Form(null, {
+          fieldsets: [{
+            title: 'Connection',
+            variant: 'plain',
+            columns: 2,
+            fields: {
+              host: { type: 'text', label: 'Server', value: 'mail.example.com', adornment: { start: 'https://' } },
+              key: { type: 'password', label: 'Access key', value: 'analytical-engine', reveal: true },
+              timeout: { type: 'int', label: 'Timeout', value: 30, adornment: { end: 'seconds' } },
+              search: { type: 'text', label: 'Folder', placeholder: 'Inbox', adornment: { start: icon('folder', { size: 16 }) } }
+            }
+          }],
+          actions: [{ label: 'Connect', type: 'submit', kind: 'primary' }],
+          onsubmit: ({ detail }) => log(`submit ${Object.keys(detail.values).join(', ')}`)
+        });
+        cleanup(() => form.destroy());
+        return form.toElement();
       }
     }
   ]

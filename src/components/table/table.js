@@ -1,6 +1,6 @@
 import { Component } from '../../core/component.js';
 import { breakpoints, onBreakpoint } from '../../core/breakpoint.js';
-import { h, restoreTarget, snapshotTarget } from '../../core/dom.js';
+import { h, resolveElement, restoreTarget, snapshotTarget } from '../../core/dom.js';
 import { formatCurrency, formatNumber, formatPercent } from '../../core/format.js';
 import { ICON_SIZE, icon } from '../../core/icons.js';
 import { printf } from '../../core/i18n.js';
@@ -814,6 +814,38 @@ export class Table extends Component {
     return this._visibleColumns().map((column) => column.id);
   }
 
+  /**
+   * Returns the column chooser, the element behind the Columns button. It stays the table's: move it
+   * with {@link Table#mountColumnControls}, so that `destroy()` can find and remove it.
+   * @returns {HTMLElement|null} Null without `columnVisibility` or `columnReorder`.
+   */
+  getColumnControls() {
+    return this._columnControls;
+  }
+
+  /**
+   * Moves the column chooser into a host element, such as a toolbar above the table, or with `null`
+   * back over the table. It keeps driving this table wherever it stands, and `destroy()` takes it
+   * out of the host.
+   * @param {Element|string|null} target Host element or selector; null brings the chooser back.
+   * @returns {HTMLElement|null} The chooser, or null when the table has none or the target does not
+   *   resolve.
+   */
+  mountColumnControls(target) {
+    const controls = this._columnControls;
+    if (!controls) return null;
+    if (target === null || target === undefined) {
+      if (controls.parentNode !== this.el) this.el.prepend(controls);
+      delete controls.dataset.mounted;
+      return controls;
+    }
+    const host = resolveElement(target);
+    if (!host) return null;
+    controls.dataset.mounted = 'external';
+    if (controls.parentNode !== host) host.append(controls);
+    return controls;
+  }
+
   /** Returns hidden column IDs in caller order. @returns {string[]} */
   getHiddenColumns() {
     return this._columns.filter((column) => this._hiddenColumns.has(column.id)).map((column) => column.id);
@@ -1578,6 +1610,8 @@ export class Table extends Component {
     cancelFrame(this._pinFrame);
     this._width?.destroy();
     this._width = null;
+    // A chooser moved into a toolbar would outlive its table there.
+    if (this._columnControls?.dataset.mounted) this._columnControls.remove();
     if (!this._restored && !this._createdRoot) {
       restoreTarget(this.el, this._original);
       this._restored = true;
@@ -2256,6 +2290,9 @@ export class Table extends Component {
     if (this._virtual && tree.visibleIndex % 2 === 1) tr.dataset.stripe = '';
     const rowClass = typeof this.options.rowClass === 'function' ? this.options.rowClass(row) : '';
     if (rowClass) tr.classList.add(...String(rowClass).split(/\s+/).filter(Boolean));
+    // The way from a row's id to its element, for a test or a menu that opens on it. An id of any
+    // other type has no text that names it.
+    if (typeof id === 'string' || typeof id === 'number') tr.dataset.rowId = String(id);
     const kind = this._rowKind === null ? null : resolveRowKind(row, this._rowKind);
     const kindSpec = kind === null ? null : resolveRowKindSpec(this._rowKinds, kind);
     const spanning = Boolean(kindSpec?.span);

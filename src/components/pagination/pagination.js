@@ -147,6 +147,11 @@ export function pageFitStep({ size, current, trail = [], viewport, settled = nul
  */
 
 /**
+ * Something to place in the pager: an element, or a component, whose root is taken.
+ * @typedef {Node|{toElement: () => Element}} PaginationControl
+ */
+
+/**
  * @typedef {Object} PaginationOptions
  * @property {number} [page=1] One-based current page.
  * @property {number|'auto'} [pageSize=25] Rows per page, or `'auto'`: as many as fit `viewport`
@@ -165,6 +170,10 @@ export function pageFitStep({ size, current, trail = [], viewport, settled = nul
  *   says; `mode` is what it returns to when auto-load is switched off.
  * @property {boolean} [showAutoLoad=false] Whether to render the Auto-load switch, so the reader
  *   decides between paging and continuous scrolling.
+ * @property {PaginationControl|PaginationControl[]|null} [controls=null] What an application adds to
+ *   the bar, after the page size and the Auto-load switch: a view setting, an export button. The
+ *   pager places it and leaves the rest to the application, `disable()` and `destroy()` included.
+ *   Replace it with `setControls()`.
  * @property {Element|string|(() => Element|null)|null} [viewport=null] The element the rows
  *   scroll in. `'auto'` fits the page to its height; auto-load watches its scroll position. A
  *   function is asked again on `refit()`, for a host that swaps its views. Without one, auto-load
@@ -260,6 +269,7 @@ export class Pagination extends Component {
     mode: 'pages',
     autoLoad: false,
     showAutoLoad: false,
+    controls: null,
     viewport: null,
     rowHeight: null,
     perRow: 1,
@@ -314,6 +324,8 @@ export class Pagination extends Component {
     this._observedContent = null;
     /** @type {Toggle|null} */
     this._switch = null;
+    /** @type {Node[]} The application's controls, in the order they stand. */
+    this._controls = controlNodes(this.options.controls);
 
     if (!MODES.has(this.options.mode)) {
       throw new RangeError(`Unknown pagination mode: ${this.options.mode}`);
@@ -335,7 +347,8 @@ export class Pagination extends Component {
     // is reached last.
     if (this.options.showPageSize) children.push(this._renderPageSize());
     if (this.options.showAutoLoad) children.push(this._renderAutoLoad());
-    children.push(h('span', { class: 'zx-pagination__spacer' }));
+    children.push(...this._controls);
+    children.push(h('span', { class: 'zx-pagination__spacer', ref: 'spacer' }));
     // Both ends are built once; switching auto-load shows one and hides the other.
     children.push(this._renderPages(), this._renderLoadMore());
     root.replaceChildren(...children);
@@ -412,6 +425,31 @@ export class Pagination extends Component {
       if (moved) this._emitChange('mode', false);
     }
     this._schedule('load');
+    return this;
+  }
+
+  /**
+   * Replaces the application's own controls in the bar. One that stays keeps its focus; one that goes
+   * is handed back, not destroyed.
+   * @param {PaginationControl|PaginationControl[]|null} controls Nodes or components; null takes all away.
+   * @returns {this}
+   */
+  setControls(controls) {
+    if (this._destroyed) return this;
+    const next = controlNodes(controls);
+    const held = /** @type {HTMLElement|null} */ (this.el.ownerDocument?.activeElement ?? null);
+    for (const node of this._controls) {
+      if (!next.includes(node) && node.parentNode === this.el) this.el.removeChild(node);
+    }
+    /** @type {Node|null} */
+    let after = this.refs.spacer;
+    for (const node of [...next].reverse()) {
+      if (node.nextSibling !== after || node.parentNode !== this.el) this.el.insertBefore(node, after);
+      after = node;
+    }
+    this._controls = next;
+    // Moving a node takes the focus from it.
+    if (held && next.some((node) => node.contains(held))) held.focus({ preventScroll: true });
     return this;
   }
 
@@ -909,6 +947,19 @@ export class Pagination extends Component {
  * @event Pagination#autoload
  * @type {CustomEvent<{autoLoad: boolean}>}
  */
+
+/**
+ * The nodes of what an application gave as controls, each once; anything that is neither a node nor
+ * a component is left out.
+ * @param {unknown} value
+ * @returns {Node[]}
+ */
+function controlNodes(value) {
+  const nodes = (Array.isArray(value) ? value : [value])
+    .map((item) => typeof item?.toElement === 'function' ? item.toElement() : item)
+    .filter((item) => item && typeof item === 'object' && typeof item.nodeType === 'number');
+  return [...new Set(nodes)];
+}
 
 /** @param {unknown} value @returns {boolean} Whether a page-size value asks for the fitted size. */
 function isAuto(value) {

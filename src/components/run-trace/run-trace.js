@@ -18,6 +18,7 @@ import { statusIcon } from '../select/glyphs.js';
 /** @typedef {import('../../internal/agent-model.js').Author} Author */
 /** @typedef {import('../../internal/agent-model.js').AuthorFace} AuthorFace */
 /** @typedef {import('../../internal/agent-model.js').ItemRef} ItemRef */
+/** @typedef {import('../../internal/agent-model.js').PlainRef} PlainRef */
 /** @typedef {import('../../internal/agent-model.js').RunState} RunState */
 /** @typedef {import('../avatar/avatar.js').AvatarTone} AvatarTone */
 
@@ -550,7 +551,7 @@ export class RunTrace extends Component {
 
   /**
    * The step's links to the application's own things, as a list of quiet buttons, or null when it
-   * has none.
+   * has none. One the reader may not open is text.
    * @private
    * @param {TraceStep} step
    * @returns {HTMLElement|null}
@@ -559,7 +560,10 @@ export class RunTrace extends Component {
     const list = stepRefs(step);
     if (!list.length) return null;
     return h('ul', { class: 'zx-run-trace__refs' }, list.map(({ ref, index }) => h('li', {},
-      h('button', { type: 'button', class: 'zx-run-trace__ref', dataset: { action: 'ref', refIndex: String(index) } },
+      h(ref.disabled ? 'span' : 'button', {
+        type: ref.disabled ? null : 'button', class: 'zx-run-trace__ref',
+        dataset: ref.disabled ? { disabled: 'true' } : { action: 'ref', refIndex: String(index) }
+      },
         text(ref.icon) ? h('span', { class: 'zx-run-trace__ref-icon', 'aria-hidden': 'true' }, icon(text(ref.icon), { size: 14 })) : null,
         h('span', { class: 'zx-run-trace__ref-label' }, text(ref.label))))));
   }
@@ -906,7 +910,7 @@ export class RunTrace extends Component {
       this.emit('select', { id: entry.step.id });
     } else if (action === 'ref') {
       const ref = Array.isArray(entry.step.refs) ? entry.step.refs[Number(control.dataset.refIndex)] : null;
-      if (ref && typeof ref === 'object') this.emit('open', { step: { ...entry.step }, ref: { ...ref } });
+      if (ref && typeof ref === 'object' && !ref.disabled) this.emit('open', { step: { ...entry.step }, ref: { ...ref } });
     } else if (action === 'show-all') {
       this._whole.add(entry.step.id);
       this._paint(entry);
@@ -1036,7 +1040,7 @@ export function rowKind(step, options = {}) {
 /**
  * A step's links that can be drawn — objects with a label — with their place in `step.refs`.
  * @param {TraceStep} step
- * @returns {Array<{ref: ItemRef, index: number}>}
+ * @returns {Array<{ref: ItemRef|PlainRef, index: number}>}
  */
 function stepRefs(step) {
   const refs = Array.isArray(step?.refs) ? step.refs : [];

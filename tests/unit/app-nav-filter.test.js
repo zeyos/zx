@@ -94,3 +94,33 @@ test('marked text cuts a label into matched and unmatched runs, in the original 
   assert.deepEqual(markText('Templates', []), [{ text: 'Templates', match: false }]);
   assert.deepEqual(markText('', ['a']), []);
 });
+
+test('a folder that is somewhere to go is a result when its words match, and context when only its content does', () => {
+  const folders = navTree([
+    { id: 'clients', label: 'Clients', destination: true, children: [
+      { id: 'northwind', label: 'Northwind', destination: true, children: [{ id: 'offer', label: 'Offer' }] },
+      { id: 'contoso', label: 'Contoso', children: [{ id: 'brief', label: 'Brief' }] }
+    ] }
+  ]);
+  const byName = filterNavTree(folders, 'northwind');
+  assert.equal(byName.count, 2, 'the folder and what it holds');
+  const [clients] = byName.items;
+  assert.equal(clients.context, true, 'a folder kept for what it holds is not marked');
+  assert.deepEqual(clients.children.map((node) => [node.id, node.context]), [['northwind', false]]);
+  // A plain folder that matches is no result of its own: what it holds is.
+  assert.equal(filterNavTree(folders, 'contoso').count, 1);
+  assert.equal(filterNavTree(folders, 'offer').count, 1);
+  assert.equal(filterNavTree(folders, 'clients').count, 4);
+});
+
+test('keywords find an item, and a folder\'s what it holds, without being shown or marked', () => {
+  const words = navTree([
+    { id: 'people', label: 'Team', keywords: ['Staff', 'Mitarbeiter'], children: [
+      { id: 'leave', label: 'Absence', keywords: 'Urlaub holidays' }, { id: 'payroll', label: 'Payroll' }
+    ] }
+  ]);
+  assert.deepEqual(shape(filterNavTree(words, 'urlaub').items), [['people', ['leave']]]);
+  assert.deepEqual(shape(filterNavTree(words, 'staff').items), [['people', ['leave', 'payroll']]]);
+  assert.deepEqual(shape(filterNavTree(words, 'mitarbeiter holidays').items), [['people', ['leave']]]);
+  assert.equal(markText('Absence', queryWords('urlaub')).some((part) => part.match), false);
+});

@@ -40,7 +40,7 @@ const GROW_SIGN = Object.freeze({ start: 1, end: -1, top: 1, bottom: -1 });
  * @property {Array<number|string>|null} [snap=null] Detents the sheet settles on. A number at or
  *   below 1 is a fraction of the viewport along the sheet's axis, anything larger is pixels, and a
  *   string is any CSS length `resolveSize` understands (`'320px'`, `'90%'`).
- * @property {string} [title=''] Header title.
+ * @property {import('../dialog/dialog.js').DialogTitle} [title=''] Header title: text, or a node.
  * @property {Node|string|number|{toElement: () => Node|null}|null} [content=null] Body content.
  * @property {import('../dialog/dialog.js').DialogButton[]} [buttons=[]] Footer buttons.
  * @property {boolean} [closable=true] Whether Escape may close the sheet.
@@ -50,6 +50,7 @@ const GROW_SIGN = Object.freeze({ start: 1, end: -1, top: 1, bottom: -1 });
  * @property {Element|string|null} [scope=null] Element whose nearest Zx theme scope owns a floating sheet; defaults to the opener.
  * @property {(event: CustomEvent<Record<string, never>>) => void} [onopen] Open event listener.
  * @property {(event: CustomEvent<{result: unknown}>) => void} [onclose] Close event listener.
+ * @property {(event: CustomEvent<{result: unknown}>) => void} [onclosed] Listener for the end of the exit.
  * @property {(event: CustomEvent<import('../modal/modal.js').ModalCancelDetail>) => void} [oncancel] Cancel event listener.
  * @property {(event: CustomEvent<{size: number, ratio: number}>) => void} [onresize] Resize listener.
  * @property {(event: CustomEvent<{docked: boolean, dock: import('../dock/dock.js').Dock|null}>) => void} [ondockchange] Dock-state listener.
@@ -71,6 +72,7 @@ const GROW_SIGN = Object.freeze({ start: 1, end: -1, top: 1, bottom: -1 });
  * blocking while it is not.
  * @fires Sheet#open
  * @fires Sheet#close
+ * @fires Sheet#closed
  * @fires Sheet#cancel
  * @fires Sheet#resize
  * @fires Sheet#dockchange

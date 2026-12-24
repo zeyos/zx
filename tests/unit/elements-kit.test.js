@@ -238,5 +238,5 @@ test('the thread forwards everything a stream needs', () => {
 
 test('the composer forwards what an application drives it with', () => {
   const [, , { methods }] = KIT_ELEMENTS.find(([suffix]) => suffix === 'composer');
-  for (const name of ['setBusy', 'update', 'focus', 'clear']) assert.ok(name in methods, name);
+  for (const name of ['setBusy', 'setHeld', 'send', 'setFile', 'addControl', 'update', 'focus', 'clear']) assert.ok(name in methods, name);
 });

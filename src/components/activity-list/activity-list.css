@@ -88,7 +88,6 @@
 }
 
 .zx-activity-list[data-variant="compact"] .zx-activity-item__heading {
-  display: block;
   flex: 1 1 auto;
 }
 

@@ -1,4 +1,4 @@
-import { AccountMenu, AppSidebar, button, h } from '../../src/index.js';
+import { AccountMenu, AppSidebar, MenuButton, button, h } from '../../src/index.js';
 import { demoAppIcon } from '../demo-applications.js';
 // The outline set the layout gallery uses, registered under Font Awesome names (envelope, building…).
 import '../layouts/layout-icons.js';
@@ -97,6 +97,37 @@ function folderItems() {
   ];
 }
 
+// Folders that are somewhere to go as well as something to open: `destination: true`. The counts are
+// the documents filed in each, and change when one is dropped there.
+function filingFolders() {
+  return [
+    { id: 'recent', label: 'Recent', icon: 'mail' },
+    { section: true, id: 'filing', label: 'Folders', search: true, children: [
+      { id: 'clients', label: 'Clients', icon: 'folder', destination: true, badge: 2, children: [
+        { id: 'northwind', label: 'Northwind GmbH', icon: 'folder', badge: 5 },
+        { id: 'contoso', label: 'Contoso Ltd.', icon: 'folder', badge: 3 }
+      ] },
+      { id: 'internal', label: 'Internal', icon: 'folder', destination: true, badge: 8, children: [
+        { id: 'policies', label: 'Policies', icon: 'folder', badge: 4 }
+      ] }
+    ] }
+  ];
+}
+
+// Rows that switch something on rather than going somewhere: `pressed` says whether they are on.
+// `keywords` find a row in the navigation search by words its label does not say.
+function taskViews() {
+  return [
+    { id: 'all', label: 'All tasks', icon: 'list-check', badge: 24 },
+    { id: 'board', label: 'Board', icon: 'diagram-project' },
+    { section: true, id: 'filters', label: 'Show only', search: true, children: [
+      { id: 'mine', label: 'Assigned to me', icon: 'users', pressed: true, keywords: ['my', 'own'] },
+      { id: 'late', label: 'Overdue', icon: 'clock', pressed: false, keywords: ['late', 'missed'] },
+      { id: 'flagged', label: 'Flagged', icon: 'star', pressed: false, keywords: ['important', 'starred'] }
+    ] }
+  ];
+}
+
 // Sections whose headings fold their rows away: `collapsible: true` makes a heading a button,
 // and `collapsed: true` starts the section closed. Each has an `id`, which is how
 // `toggleSection()` and the `sectionchange` event name it.
@@ -120,9 +151,9 @@ function workspaceItems() {
 }
 
 // The modules layout: the top level is the modules, each with a tone and its own menu, under the
-// headings that group them. Sections group a menu without nesting it; a module's header and
-// content are its own panel content.
-function suiteModules({ compose, history }) {
+// headings that group them — `search: true` puts a search of the group into its heading. Sections
+// group a menu without nesting it; a module's header, content and footer are its own panel content.
+function suiteModules({ compose, history, invite }) {
   return [
     { id: 'home', label: 'Home', icon: 'house', tone: 'slate', href: '#home' },
     { section: true, label: 'Communication', children: [
@@ -136,8 +167,8 @@ function suiteModules({ compose, history }) {
       ] },
       { id: 'assistant', label: 'Assistant', icon: 'robot', tone: 'violet', content: history }
     ] },
-    { section: true, label: 'Business', children: [
-      { id: 'crm', label: 'Customers', icon: 'building', tone: 'pink', children: [
+    { section: true, id: 'business', label: 'Business', search: true, children: [
+      { id: 'crm', label: 'Customers', icon: 'building', tone: 'pink', keywords: ['crm', 'clients'], footer: invite, children: [
         { id: 'notifications', label: 'Notifications', icon: 'bell', href: '#notifications', badge: 3 },
         { section: true, label: 'Records', children: [
           { id: 'companies', label: 'Companies', icon: 'building', href: '#companies' },
@@ -187,7 +218,9 @@ export default {
         + 'module\u2019s menu. Choosing a module shows its menu (a preventable modulechange); a module '
         + 'without a panel is a destination. The arrow toward the panel moves into the menu, and '
         + 'Left Arrow on a top-level row comes back to the module. Sections group a menu without '
-        + 'nesting it, and sections of modules head them on the strip. Three presentations — both '
+        + 'nesting it, and sections of modules head them on the strip; the search in a heading looks '
+        + 'through the modules under it and their menus. A module\u2019s footer stays at the bottom of '
+        + 'its panel while the menu scrolls. Three presentations — both '
         + 'menus expanded, the module menu collapsed to icons beside the side menu, and both '
         + 'collapsed, where each menu opens beside its module — are chosen with a three-way switch '
         + 'at the foot of the strip, or, as here, in the account menu: presentationSwitch: false '
@@ -195,6 +228,7 @@ export default {
         + 'named, the avatar alone on icons.',
       render: ({ cleanup, log }) => {
         const compose = button({ label: 'Compose', kind: 'primary' });
+        const invite = button({ label: 'Import contacts', icon: 'plus', size: 'sm', onclick: () => log('import') });
         const history = h('ol', { style: 'margin: 0; padding-inline: var(--zx-space-3); display: grid; gap: var(--zx-space-2); color: var(--zx-color-text-muted)' },
           ['Quarterly report outline', 'Supplier email draft', 'Onboarding checklist'].map((title) => h('li', {}, title)));
         const account = new AccountMenu(null, {
@@ -205,7 +239,7 @@ export default {
         const sidebar = new AppSidebar(null, {
           layout: 'modules',
           label: 'ACME',
-          items: suiteModules({ compose, history }),
+          items: suiteModules({ compose, history, invite }),
           active: 'companies',
           railFooter: account,
           presentationSwitch: false,
@@ -338,6 +372,88 @@ export default {
         return h('div', { style: 'block-size: 360px; display: flex; gap: var(--zx-space-4)' }, sidebar.toElement(),
           h('div', { class: 'demo-card', style: 'flex: 1; display: grid; place-items: center; align-content: center; gap: var(--zx-space-3)' },
             h('span', {}, 'Document'), searchAll));
+      }
+    },
+    {
+      title: 'Folders to go to, and to drop on',
+      blurb: 'destination: true makes a folder somewhere to go: its row opens the folder\u2019s own page, '
+        + 'and the button at its end opens and closes what it holds. droppable says which rows take '
+        + 'what is dragged over them; the one that would take the drop is marked, itemdrop hands it '
+        + 'over, and a closed folder opens when the drag rests on it. Dragging must not be the only '
+        + 'way, so each document also has a \u201cMove to\u201d menu.',
+      layout: 'stack',
+      render: ({ cleanup, log }) => {
+        const counts = { clients: 2, northwind: 5, contoso: 3, internal: 8, policies: 4 };
+        const names = { clients: 'Clients', northwind: 'Northwind GmbH', contoso: 'Contoso Ltd.', internal: 'Internal', policies: 'Policies' };
+        const rows = new Map();
+        const file = (name, folder) => {
+          rows.get(name)?.remove();
+          counts[folder] += 1;
+          sidebar.setBadge(folder, counts[folder]);
+          log(`${name} \u2192 ${names[folder]}`);
+        };
+        const sidebar = new AppSidebar(null, {
+          label: 'Documents',
+          header: h('strong', {}, 'Documents'),
+          collapsible: false,
+          items: filingFolders(),
+          active: 'recent',
+          expanded: ['clients'],
+          droppable: (item, event) => item.id in counts && event.dataTransfer.types.includes('text/plain'),
+          onitemdrop: ({ detail }) => file(detail.event.dataTransfer.getData('text/plain'), detail.id),
+          onselect: (event) => {
+            event.preventDefault();
+            sidebar.setActive(event.detail.id);
+            log(`select ${event.detail.id}`);
+          }
+        });
+        const menus = ['Framework contract.pdf', 'Travel policy.pdf', 'Offer 2026-114.pdf'].map((name) => {
+          const menu = new MenuButton(null, {
+            label: 'Move to',
+            size: 'sm',
+            items: Object.entries(names).map(([value, label]) => ({ label, value })),
+            onselect: ({ detail }) => file(name, detail.value)
+          });
+          rows.set(name, h('li', {
+            draggable: 'true',
+            class: 'demo-card',
+            style: 'display: flex; align-items: center; justify-content: space-between; gap: var(--zx-space-3); cursor: grab',
+            ondragstart: (event) => event.dataTransfer.setData('text/plain', name)
+          }, name, menu.toElement()));
+          return menu;
+        });
+        cleanup(() => { menus.forEach((menu) => menu.destroy()); sidebar.destroy(); });
+        return h('div', { style: 'min-block-size: 300px; display: flex; gap: var(--zx-space-4)' }, sidebar.toElement(),
+          h('ul', { style: 'flex: 1; min-inline-size: 0; display: grid; align-content: start; gap: var(--zx-space-2); margin: 0; padding: 0; list-style: none' },
+            [...rows.values()]));
+      }
+    },
+    {
+      title: 'Rows that switch something on',
+      blurb: 'pressed on a row without a link makes it a toggle: a button with aria-pressed and the '
+        + 'selected fill, beside the neutral fill of the current page. Several can be on at once. The '
+        + 'application decides: here every choice of a filter calls setPressed(), which changes the row '
+        + 'in place. Search the section for \u201cstarred\u201d: keywords find a row its label does not name.',
+      layout: 'stack',
+      render: ({ cleanup, log }) => {
+        const on = { mine: true, late: false, flagged: false };
+        const sidebar = new AppSidebar(null, {
+          label: 'Tasks',
+          header: h('strong', {}, 'Tasks'),
+          collapsible: false,
+          items: taskViews(),
+          active: 'all',
+          onselect: ({ detail }) => {
+            if (detail.id in on) {
+              on[detail.id] = !on[detail.id];
+              sidebar.setPressed(detail.id, on[detail.id]);
+            } else sidebar.setActive(detail.id);
+            log(`${detail.id}: ${Object.keys(on).filter((id) => on[id]).join(', ') || 'no filter'}`);
+          }
+        });
+        cleanup(() => sidebar.destroy());
+        return h('div', { style: 'block-size: 300px; display: flex; gap: var(--zx-space-4)' }, sidebar.toElement(),
+          h('div', { class: 'demo-card', style: 'flex: 1; display: grid; place-items: center' }, 'Tasks'));
       }
     },
     {

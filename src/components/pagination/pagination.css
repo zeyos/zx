@@ -39,7 +39,7 @@
 .zx-pagination__select {
   min-block-size: calc(var(--zx-control-height) - var(--zx-space-1));
   padding-inline: var(--zx-space-2);
-  font-size: var(--zx-text-sm);
+  font-size: var(--zx-input-font-size, var(--zx-text-sm));
 }
 
 .zx-pagination__select:focus-visible {

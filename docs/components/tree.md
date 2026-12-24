@@ -11,20 +11,24 @@ loaded children never mutate the caller's data.
 
 - **Options** — `items` (nested), `valueKey: 'ID'`, `labelKey: 'name'`, `childrenKey: 'children'`,
   `expanded: []`, `selection: 'single'|'multi'|false`, `selected: []`, `checkboxes: false`
-  (tri-state), `checked: []`, `icons: true`, `renderLabel`, `load: (node)=>Promise<children>`
-  (lazy children; mark a branch with `hasChildren: true` — it counts as open only once its
-  children are loaded, so → and `toggle()` load it, `*` loads and opens lazy siblings, and
-  `expandAll()`, filtering and `expanded` leave unloaded branches closed), `filter`, `emptyText`, `height`,
-  `indent: 'normal'|'narrow'|'auto'|<pixels>|<CSS length>` (`auto` follows the tree's own width: the
-  normal 12px step from 750px wide, less as it narrows, down to 4px; the tree then takes its width
-  from its container, never from its rows), `rowActions: (node) => actions`, `moreLabel`,
-  `activation: 'double'|'single'`. Unset, `label`, `emptyText` and `moreLabel` read the
-  `tree.label`, `tree.noItems` and `tree.more` messages; `tree.empty` still wins over `emptyText`, and
-  `emptyText: null` shows no text.
+  (tri-state), `checked: []`, `icons: true`, `renderLabel`, `load: (node)=>Promise<children>` (lazy
+  children; mark a branch with `hasChildren: true` — it counts as open only once its children are
+  loaded, so → and `toggle()` load it, `*` loads and opens lazy siblings, and `expandAll()`, filtering
+  and `expanded` leave unloaded branches closed), `filter`, `emptyText`, `height`, `indent:
+  'normal'|'narrow'|'auto'|<pixels>|<CSS length>` (`auto` follows the tree's own width: the normal
+  12px step from 750px wide, less as it narrows, down to 4px; the tree then takes its width from its
+  container, never from its rows), `rowActions: (node) => actions`, `moreLabel`, `activation:
+  'double'|'single'`, `branches: 'toggle'|'navigate'|(node) => 'toggle'|'navigate'`. Unset, `label`,
+  `emptyText` and `moreLabel` read the `tree.label`, `tree.noItems` and `tree.more` messages;
+  `tree.empty` still wins over `emptyText`, and `emptyText: null` shows no text.
 - **Activation** — `activation: 'double'` (the default) selects on a click and activates a leaf, or
   opens and closes a branch, on a double click. `activation: 'single'` is for navigation: a click
   activates a leaf (selecting it first) and opens or closes a branch without selecting it, Enter on
   a branch opens or closes it too, and a double click adds nothing.
+- **Branches that go somewhere** — `branches: 'navigate'` treats a branch as a leaf, for folders that
+  have a page of their own: the click or double click of `activation`, and Enter, select and activate
+  it, and only its twisty and → ← open and close it. A function decides per node, in a tree that holds
+  both kinds. On `<zx-tree>` the attribute takes the two words, and the property a function too.
 - **Disabled nodes** — `disabled: true` on a node mutes its row and sets `aria-disabled`. It stays
   focusable and a disabled branch still opens and closes, but no click or key selects, checks or
   activates it — checking a branch above it leaves it as it is. `check()` and `setChecked()` still

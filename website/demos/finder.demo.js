@@ -102,6 +102,25 @@ export default {
         cleanup(() => finder.destroy());
         return finder.toElement();
       }
+    },
+    {
+      title: 'Opening with one click',
+      blurb: 'activation: single opens a file with the click that selects it, for a browser whose '
+        + 'files open beside it. source on the activate event says whether a click, a double click '
+        + 'or Enter did it. Folders open their column with one click either way.',
+      render: ({ cleanup, log }) => {
+        const finder = new Finder(null, {
+          items: library(),
+          path: ['projects', 'p-warehouse'],
+          activation: 'single',
+          columnWidth: 200,
+          height: 240,
+          rootLabel: 'Library',
+          onactivate: ({ detail }) => log(`open ${detail.node.name} (${detail.source})`)
+        });
+        cleanup(() => finder.destroy());
+        return finder.toElement();
+      }
     }
   ]
 };

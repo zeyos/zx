@@ -7,12 +7,22 @@ Full reference: https://zx.zeyos.com/docs/llms.md · Live demo: https://zx.zeyos
 Thin overlay on the native `<dialog>` element. The surface uses the shared, reading-sized overlay
 panel material; the backdrop uses `--zx-color-overlay-backdrop`, and focus returns to the opener on close.
 
-- **Options** — `content`, `width: 'auto'`, `closable: true`, `lightDismiss: false`,
-  `destroyOnClose: false`, `scope: null` (the opener's nearest Zx theme scope by default). The
-  scope is resolved again on every `open()`; a `scope` element not yet in the document leaves the
-  dialog detached until then, rather than parking it on `<body>` outside the theme.
-- **Methods** — `open()`, `close(result?)`, `setContent()`, `isOpen()`.
-- **Events** — `open`, `close {result}`, `cancel {reason}`.
+- **Options** — `content`, `width: 'auto'`, `fullscreen: false`, `closable: true`,
+  `lightDismiss: false`, `destroyOnClose: false`, `scope: null` (the opener's nearest Zx theme scope
+  by default). The scope is resolved again on every `open()`; a `scope` element not yet in the
+  document leaves the dialog detached until then, rather than parking it on `<body>` outside the theme.
+- **Methods** — `open()`, `close(result?)`, `setContent()`, `setSize(width)` (what `width` takes, open
+  or closed), `isOpen()`.
+- **Small screens** — `fullscreen: 'auto'` fills the screen while the viewport is narrower than 640px
+  and floats above that, also when it changes while the panel is open; `'always'` fills any screen.
+  Filled, the panel is opaque, has no frame, and keeps clear of a phone's notch and home bar; the root
+  carries `data-fullscreen`. Use `'auto'` for a form or a long read, and leave a short question
+  floating. A Sheet has sizes of its own and takes no `fullscreen`.
+- **Events** — `open`, `close {result}`, `closed {result}`, `cancel {reason}`. `close` says what was
+  decided, while the panel is still leaving the screen; `closed` follows every `close` once the exit is
+  over — at once where nothing moves — unless the dialog was opened again meanwhile. Empty the panel, or
+  free what it held, on `closed`. It comes before `destroyOnClose` removes the dialog, and `destroy()`
+  during the exit, or on an open dialog, fires it first.
 - **Motion** — a dialog rises a little and settles: a fade on `--zx-dur-fast`, a move and scale on
   `--zx-dur-slow` with `--zx-ease-enter`, the backdrop on `--zx-dur-base`. It leaves on
   `--zx-dur-base` and takes no pointer input on its way out; `close` is emitted as before, and

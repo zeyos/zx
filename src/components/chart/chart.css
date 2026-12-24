@@ -62,6 +62,7 @@
   text-align: center;
 }
 
+.zx-chart__description[data-visibility="hidden"],
 .zx-chart__summary[data-summary="hidden"] {
   position: absolute;
   inline-size: 1px;

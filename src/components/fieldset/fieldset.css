@@ -15,6 +15,14 @@
   inline-size: 100%;
 }
 
+/* Fields inside something that already draws the box. */
+.zx-fieldset[data-variant="plain"] {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
 /* A caption for the group, in sentence case and the same quiet voice as the field labels inside
    it — the fields are the content. */
 .zx-fieldset__legend {
@@ -22,6 +30,11 @@
   color: var(--zx-color-text-muted);
   font-size: var(--zx-text-sm);
   font-weight: var(--zx-weight-medium);
+}
+
+.zx-fieldset[data-variant="plain"] > .zx-fieldset__legend {
+  margin-block-end: var(--zx-space-3);
+  padding-inline: 0;
 }
 
 .zx-fieldset__grid {

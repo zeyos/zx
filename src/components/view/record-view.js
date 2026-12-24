@@ -326,6 +326,9 @@ export class RecordView extends Component {
   mountFieldControls(target) {
     const controls = this.getFieldControls();
     if (!controls) return null;
+    // A composed Table moves its own chooser and knows where it is, whoever asked for it.
+    const table = this._fieldTable();
+    if (table?.mountColumnControls && table.getColumnControls?.() === controls) return table.mountColumnControls(target);
     if (target === null || target === undefined) {
       const home = this._viewFieldHome;
       if (!home) return controls;
@@ -650,12 +653,17 @@ export class RecordView extends Component {
    */
   _nativeFieldControls() {
     if (!this._viewFieldSettings?.enabled) return null;
-    const self = /** @type {{getTable?: () => unknown}} */ (/** @type {unknown} */ (this));
-    const table = typeof self.getTable === 'function' ? /** @type {{el?: Element|null}|null} */ (self.getTable()) : null;
-    const root = table?.el;
-    if (!root || typeof root.querySelector !== 'function') return null;
-    const own = /** @type {HTMLElement|null} */ (root.querySelector('.zx-table__column-controls'));
-    return own ?? this._viewNativeMounted;
+    return this._fieldTable()?.getColumnControls?.() ?? null;
+  }
+
+  /**
+   * The `Table` a view is made of, where it publishes one through `getTable()`.
+   * @private
+   * @returns {Partial<Pick<import('../table/table.js').Table, 'getColumnControls'|'mountColumnControls'>>|null}
+   */
+  _fieldTable() {
+    const self = /** @type {{getTable?: () => any}} */ (/** @type {unknown} */ (this));
+    return typeof self.getTable === 'function' ? self.getTable() ?? null : null;
   }
 
   /**

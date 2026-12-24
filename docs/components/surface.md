@@ -18,7 +18,8 @@ in `src/components/surface/catalog.js` and `validate.js`, importable on a server
   the surface starts as its receipt), `labelledBy: null` (the id of a title shown by a host),
   `chartAdapter` (draws `chart` nodes: a shared `SvgChartAdapter` by default, offering each chart's
   data table behind a toggle; pass another adapter to draw with it, or `null` to draw none and show
-  each chart's data table instead), `msg`.
+  each chart's data table instead), `byline: true` (false leaves out "Composed by …" where the author is
+  named already; a surface without a title is still named by it), `msg`.
 - **Methods** — `apply(op)`, `write(chunk)` (operation lines in chunks), `end()` (the stream is
   over), `getValues()`, `getErrors()`, `cancel(reason)`, `supersede()`, `focus()`, `toDocument()`,
   `getReply()`, `destroy()`.
@@ -138,7 +139,8 @@ in `src/components/surface/catalog.js` and `validate.js`, importable on a server
   `EntityRef`; links are `https:` only, show their host, and pass `resolve.link`, which may refuse
   them; nothing is loaded from an address the surface gives.
 - **Accessibility** — a surface that asks is a `<form>` labelled by its title, any other a labelled
-  region; the title is at `headingLevel` and its `heading` nodes one and two below, up to h6; a chart offers its data table; the byline says
+  region; the title is at `headingLevel` and its `heading` nodes one and two below, up to h6; a chart offers its data table, unless it has no labels or no number at all: then it says the
+  node's `empty` text, or "No chart data"; the byline says
   "Composed by <author>".
 
 ```js

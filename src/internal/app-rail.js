@@ -19,12 +19,24 @@ import { AGENT_ITEM_KEYS, agentAvatarOptions } from './agent-model.js';
  *   at the small level of detail and flat, whatever the slot measures, and the activity's word
  *   joins the control's accessible name ("Ledger, Needs you").
  * @property {string|number} [badge] Count or status badge.
+ * @property {string|string[]} [keywords] Words that find the item though its label does not say
+ *   them: in the navigation search, where a folder's words find what it holds, in the filter of the
+ *   "All modules" catalogue, and in `appNavLauncherItems()`. Never shown.
  * @property {unknown} [value] Emitted value; defaults to `id`.
  * @property {string} [href] Native navigation target; executable/data schemes are disabled.
  * @property {string} [target] Native link browsing context.
- * @property {() => void} [invoke] Application-owned non-link action.
+ * @property {(event: Event) => void} [invoke] Application-owned non-link action, called with the event
+ *   that chose the item: the click, or the one `activate()` was given.
  * @property {boolean} [disabled] Whether activation is unavailable.
  * @property {AppNavItem[]} [children] Child destinations/actions.
+ * @property {boolean} [destination] Makes an item with `children` somewhere to go as well as a folder:
+ *   choosing it does what choosing an item without children does, and a button of its own opens and
+ *   closes it. In a flyout it is the first row. Not read on a section, nor on a module of a module
+ *   strip, whose tile shows its panel or menu.
+ * @property {boolean} [pressed] Makes a row without an `href` a toggle: `aria-pressed` and the
+ *   selected fill, whatever `active` says, on as many rows as say so. The application decides —
+ *   choosing the row changes nothing by itself — and `setPressed()` changes one in place. Not read on
+ *   links, plain folders, sections and modules.
  * @property {boolean} [section] Makes the item a section: a quiet heading over its `children`, which
  *   render at the same level. A section is never selected, and needs no `id`.
  * @property {boolean} [collapsible] On a section with children in AppSidebar's tree, makes its
@@ -33,8 +45,9 @@ import { AGENT_ITEM_KEYS, agentAvatarOptions } from './agent-model.js';
  *   and a section that heads modules on a strip never folds.
  * @property {boolean} [collapsed] Whether a `collapsible` section starts closed.
  * @property {boolean|{label?: string, placeholder?: string}} [search] On a section of AppSidebar's
- *   tree, a search button in its heading that opens the navigation search over the section's
- *   folders and destinations (`AppSidebar.openSearch()`). `label` names the button and the search,
+ *   tree, or one that heads modules on a strip that prints their names, a search button in its
+ *   heading that opens the navigation search over the section's folders and destinations
+ *   (`AppSidebar.openSearch()`). `label` names the button and the search,
  *   `placeholder` fills its field; omitted, both name the section ("Search Lists").
  * @property {Node|{toElement: () => Node|null}|Array<import('./row-actions.js').RowAction|Node>} [actions]
  *   On a section, trailing controls beside its heading, such as an add button, always shown. On a
@@ -75,6 +88,12 @@ import { AGENT_ITEM_KEYS, agentAvatarOptions } from './agent-model.js';
  */
 /** @typedef {{item: AppNavItem, id: string|number, value: unknown, href: string|null, event: Event}} AppNavSelectDetail */
 /** @typedef {{key: string, parentKey: string|null, item: AppNavItem, trigger: HTMLElement, panel: HTMLElement, dropdown: Dropdown}} RailFlyout */
+/**
+ * Where focus is on a rail: the way to the control that holds it, from the list through the flyouts,
+ * each step with its place among its neighbours.
+ * @typedef {{path: Array<{key: string, index: number}>, open: boolean}} RailFocusSpot `open`: whether
+ *   the control's own flyout is open.
+ */
 
 /**
  * Minimized application navigation; descendants always open in hover/focus flyouts, never inline.
@@ -169,6 +188,27 @@ export class AppRailPresenter extends Component {
     return this._items.map((item) => ({ ...item, children: item.children?.map((child) => ({ ...child })) }));
   }
 
+  /**
+   * Changes one row's `pressed` in place: on the rail and in the flyouts.
+   * @param {string|number} id Item id.
+   * @param {boolean|null} pressed New state; null makes the row a plain action again.
+   * @returns {this}
+   */
+  setPressed(id, pressed) {
+    const key = String(id);
+    const item = findItem(this._items, key);
+    if (!item) return this;
+    writePressed(item, pressed);
+    for (const root of [this.refs.list, ...[...this._flyouts.values()].map((flyout) => flyout.panel)]) {
+      for (const control of root.querySelectorAll('.zx-app-rail__item, .zx-app-rail__flyout-item')) {
+        // A control that opens a flyout is no toggle; the folder's own row inside it is.
+        if (control.getAttribute('data-app-nav-value-id') === key
+          && !this._flyouts.has(String(control.getAttribute('data-app-nav-id')))) syncPressed(control, item);
+      }
+    }
+    return this;
+  }
+
   /** Opens one item's flyout, optionally focusing its first action. @param {string|number} id @param {{focus?: boolean}} [options={}] @returns {this} */
   openFlyout(id, { focus = false } = {}) {
     const flyout = this._resolveFlyout(id);
@@ -246,8 +286,12 @@ export class AppRailPresenter extends Component {
     if (!this._createdRoot && original) restoreTarget(this.el, original);
   }
 
-  /** @returns {void} */
+  /**
+   * Draws every control again. Focus on one of them goes to the control that replaces it.
+   * @returns {void}
+   */
   _rebuild() {
+    const spot = this._focusSpot();
     this._clearArtifacts();
     this.refs.list.replaceChildren();
     this._interaction = new RailListenerScope(/** @type {HTMLElement} */ (this.el));
@@ -288,6 +332,79 @@ export class AppRailPresenter extends Component {
     // anchored inside its parent's panel, counts as part of that parent.
     this._afterRebuild();
     this._syncActive();
+    if (spot) this._returnFocus(spot);
+  }
+
+  /**
+   * Where focus is, read before a rebuild takes the control away.
+   * @returns {RailFocusSpot|null} Null when no control of the rail or its flyouts holds it.
+   */
+  _focusSpot() {
+    const active = document.activeElement;
+    let flyout = [...this._flyouts.values()].find(({ panel }) => panel.contains(active)) ?? null;
+    let control = this._focusControls(flyout?.panel ?? this.refs.list).find((candidate) => candidate.contains(active));
+    if (!control) return null;
+    const open = this._flyouts.get(this._focusKey(control))?.dropdown.isOpen() ?? false;
+    const path = [];
+    while (control) {
+      const container = flyout?.panel ?? this.refs.list;
+      path.unshift({ key: this._focusKey(control), index: this._focusControls(container).indexOf(control) });
+      control = flyout?.trigger;
+      flyout = flyout?.parentKey == null ? null : this._flyouts.get(flyout.parentKey) ?? null;
+    }
+    return { path, open };
+  }
+
+  /**
+   * Gives focus back after a rebuild, with the flyouts that led to it open again. For the reader they
+   * never closed, so nothing is reported and no entrance plays. Where the way ends — a control is
+   * gone, or opens nothing any more — focus goes to the control in its place, or to the one that
+   * owned the flyout.
+   * @param {RailFocusSpot} spot
+   * @returns {void}
+   */
+  _returnFocus({ path, open }) {
+    let container = this.refs.list;
+    /** @type {HTMLElement|null} */
+    let target = null;
+    /** @type {RailFlyout|null} */
+    let shown = null;
+    for (const [depth, { key, index }] of path.entries()) {
+      const controls = this._focusControls(container);
+      const found = controls.find((control) => this._focusKey(control) === key);
+      target = found ?? this._focusStandIn(key) ?? controls[Math.min(index, controls.length - 1)] ?? target;
+      const flyout = found ? this._flyouts.get(key) ?? null : null;
+      if (!flyout || flyout.item.disabled || (depth === path.length - 1 && !open)) break;
+      shown = flyout;
+      container = flyout.panel;
+    }
+    if (shown) {
+      this._silenceFlyoutEvents = true;
+      this.openFlyout(shown.key);
+      this._silenceFlyoutEvents = false;
+      for (const { dropdown, panel } of this._flyouts.values()) if (dropdown.isOpen()) settleEntrance(panel);
+    }
+    if (target) this._restoreFocus(target);
+  }
+
+  /**
+   * The controls of the list, or of a flyout, that can hold focus, in the order they are drawn.
+   * @param {HTMLElement} container The rail's list or a flyout's panel.
+   * @returns {HTMLElement[]}
+   * @protected
+   */
+  _focusControls(container) {
+    return /** @type {HTMLElement[]} */ ([...container.querySelectorAll('[data-app-nav-id]')]);
+  }
+
+  /** What a control and its replacement after a rebuild have in common. @param {HTMLElement} control @returns {string} @protected */
+  _focusKey(control) {
+    return String(control.getAttribute('data-app-nav-id'));
+  }
+
+  /** The control that stands for one that is there but not shown. @param {string} key @returns {HTMLElement|null} @protected */
+  _focusStandIn(key) {
+    return null;
   }
 
   /** @returns {string} The BEM block of the rail's own parts. @protected */
@@ -336,14 +453,16 @@ export class AppRailPresenter extends Component {
   /** @param {AppNavItem} item @param {HTMLElement} trigger @param {string} key @param {string|null} parentKey @returns {void} */
   _buildFlyout(item, trigger, key, parentKey) {
     const list = h('ul', { class: 'zx-app-rail__flyout-list' });
-    for (const child of railEntries(item.children ?? [], true)) {
+    // A folder that is somewhere to go leads its own flyout, in place of the caption.
+    const leads = isFolderDestination(item);
+    for (const child of [...(leads ? [item] : []), ...railEntries(item.children ?? [], true)]) {
       if (child.section) {
         // A caption, not a destination: keyboard movement skips it with every other non-action.
         list.append(h('li', { class: 'zx-app-rail__flyout-section' }, child.label));
         continue;
       }
       const childKey = `${key}/${child.id}`;
-      const hasChildren = Boolean(child.children?.length);
+      const hasChildren = child !== item && Boolean(child.children?.length);
       const control = navControl(child, {
         className: 'zx-app-rail__flyout-item',
         index: childKey,
@@ -358,7 +477,7 @@ export class AppRailPresenter extends Component {
           location: 'flyout'
         })
       });
-      list.append(h('li', {}, control));
+      list.append(h('li', { class: child === item ? 'zx-app-rail__flyout-lead' : null }, control));
       if (hasChildren) this._buildFlyout(child, control, childKey, key);
       else this._interaction.listen(control, 'click', (event) => {
         const held = this._flyouts.get(key)?.panel.contains(document.activeElement) ?? false;
@@ -368,7 +487,7 @@ export class AppRailPresenter extends Component {
     }
     const panel = h('div', {
       class: 'zx-app-rail__flyout'
-    }, h('div', { class: 'zx-app-rail__flyout-title' }, item.label), list);
+    }, leads ? null : h('div', { class: 'zx-app-rail__flyout-title' }, item.label), list);
     const dropdown = new Dropdown(trigger, {
       openOn: 'manual',
       placement: parentKey === null ? flyoutPlacement(this.el.dataset.side)
@@ -458,7 +577,7 @@ export class AppRailPresenter extends Component {
     if (selected.defaultPrevented) event.preventDefault();
     else if (!item.href) {
       event.preventDefault();
-      item.invoke?.();
+      item.invoke?.(event);
     }
     return selected;
   }
@@ -723,6 +842,57 @@ function railEntries(items, labels = false) {
 }
 
 /**
+ * Whether an item with children is somewhere to go as well as a folder.
+ * @param {AppNavItem} item Normalized item.
+ * @returns {boolean}
+ */
+export function isFolderDestination(item) {
+  return item.destination === true && !item.section && (item.children?.length ?? 0) > 0;
+}
+
+/**
+ * Whether choosing an item goes somewhere: everything but a section and a plain folder.
+ * @param {AppNavItem} item Normalized item.
+ * @returns {boolean}
+ */
+export function isNavDestination(item) {
+  return !item.section && (!item.children?.length || isFolderDestination(item));
+}
+
+/**
+ * A row's `aria-pressed`: only a button that goes nowhere and opens nothing is a toggle.
+ * @param {AppNavItem} item Normalized item.
+ * @returns {'true'|'false'|null}
+ */
+export function pressedState(item) {
+  return typeof item.pressed === 'boolean' && !item.href && isNavDestination(item)
+    ? /** @type {'true'|'false'} */ (String(item.pressed)) : null;
+}
+
+/**
+ * Writes an item's `pressed`; anything but a boolean takes it off, and the row is a plain action again.
+ * @param {AppNavItem} item Normalized item.
+ * @param {boolean|null} pressed
+ * @returns {void}
+ */
+export function writePressed(item, pressed) {
+  if (typeof pressed === 'boolean') item.pressed = pressed;
+  else delete item.pressed;
+}
+
+/**
+ * Brings a row's `aria-pressed` to its item.
+ * @param {Element} control The row's control.
+ * @param {AppNavItem} item Normalized item.
+ * @returns {void}
+ */
+export function syncPressed(control, item) {
+  const pressed = pressedState(item);
+  if (pressed === null) control.removeAttribute('aria-pressed');
+  else control.setAttribute('aria-pressed', pressed);
+}
+
+/**
  * Normalizes an application navigation tree without mutating caller data. A section written
  * without an `id` gets one from where it sits — `section:<index>:<label>` at the top level,
  * `section:<parent id>/<index>:<label>` under an item — so two sections of the same name in two
@@ -764,8 +934,10 @@ function normalizeItems(items, parent) {
       if (href !== null) normalized.href = href;
       else {
         delete normalized.href;
-        if (normalized.children.length === 0 && typeof normalized.invoke !== 'function') {
-          normalized.disabled = true;
+        if (typeof normalized.invoke !== 'function') {
+          // Nowhere left to go: a destination is unavailable, a folder only a folder.
+          if (normalized.children.length === 0) normalized.disabled = true;
+          else delete normalized.destination;
         }
       }
       return normalized;
@@ -845,6 +1017,7 @@ function navControl(item, { className, index, iconOnly, disclosure, disclosureIc
     rel: tag === 'a' ? 'noopener' : null,
     ariaLabel: iconOnly ? appNavName(item, visual) : named ? appNavName(item, visual, true) : null,
     ariaDisabled: item.disabled ? 'true' : null,
+    ariaPressed: disclosure ? null : pressedState(item),
     dataset: { appNavId: index, appNavValueId: String(item.id) }
   },
   visual ? h('span', { class: `${className}-icon`, ariaHidden: 'true' }, visual) : null,
@@ -885,6 +1058,15 @@ function actions(root) {
   return /** @type {HTMLElement[]} */ ([...root.querySelectorAll('a:not([aria-disabled="true"]), button:not([aria-disabled="true"])')]);
 }
 
+/**
+ * Ends a panel's entrance where it is going, for one that takes the place of a panel already there.
+ * @param {Element} panel
+ * @returns {void}
+ */
+export function settleEntrance(panel) {
+  for (const animation of panel.getAnimations?.() ?? []) animation.finish();
+}
+
 /** @param {Element} root @returns {HTMLElement|null} */
 function firstAction(root) {
   return actions(root)[0] ?? null;
@@ -893,6 +1075,15 @@ function firstAction(root) {
 /** @param {Element} list @returns {HTMLElement[]} */
 function topLevelControls(list) {
   return /** @type {HTMLElement[]} */ ([...list.children].map((row) => row.querySelector('[data-app-nav-id]')).filter(Boolean));
+}
+
+/** @param {AppNavItem[]} items @param {string} id @returns {AppNavItem|null} */
+function findItem(items, id) {
+  for (const item of items) {
+    const found = String(item.id) === id ? item : findItem(item.children ?? [], id);
+    if (found) return found;
+  }
+  return null;
 }
 
 /** @param {AppNavItem[]} items @param {string} id @returns {boolean} */

@@ -57,6 +57,94 @@
   inline-size: 100%;
 }
 
+/* A value with something beside it, a currency or a unit or the eye of a password: the frame is
+   drawn once, around all of it, and the input inside it has none. */
+.zx-field__frame {
+  display: flex;
+  align-items: stretch;
+  min-block-size: var(--zx-control-height);
+  border: 1px solid var(--zx-color-border-control);
+  border-radius: var(--zx-control-radius);
+  background: var(--zx-color-bg-control);
+  color: var(--zx-color-text);
+  font-size: var(--zx-input-font-size, var(--zx-control-font-size));
+}
+
+.zx-field__frame:has(> input:focus-visible) {
+  box-shadow: var(--zx-focus-ring);
+}
+
+.zx-field__frame > input {
+  flex: 1 1 auto;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 0;
+  border: 0;
+  /* What a browser fills in brings a fill of its own, which follows the frame's corners. */
+  border-radius: calc(var(--zx-control-radius) - 1px);
+  background: none;
+}
+
+.zx-field__frame > input:focus-visible {
+  box-shadow: none;
+}
+
+.zx-field__adornment + input {
+  padding-inline-start: var(--zx-space-2);
+}
+
+.zx-field__frame > input:has(+ *) {
+  padding-inline-end: var(--zx-space-2);
+}
+
+.zx-field__adornment {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--zx-color-text-muted);
+  white-space: nowrap;
+}
+
+.zx-field__adornment[data-side="start"] {
+  padding-inline-start: var(--zx-control-pad-x);
+}
+
+.zx-field__adornment[data-side="end"] {
+  padding-inline-end: var(--zx-control-pad-x);
+}
+
+/* A control as an adornment brings its own padding. */
+.zx-field__adornment:has(> :is(button, a, select)) {
+  padding-inline: var(--zx-space-1);
+}
+
+.zx-field__frame > .zx-icon-btn.zx-field__reveal {
+  block-size: auto;
+  inline-size: calc(var(--zx-control-height) - 2px);
+  border-radius: calc(var(--zx-control-radius) - 1px);
+}
+
+[data-zx-fields="quiet"] .zx-field__frame {
+  border-color: transparent;
+  background: transparent;
+}
+
+[data-zx-fields="quiet"] .zx-field:not([data-disabled="true"], [data-readonly="true"]) .zx-field__frame:hover {
+  background: var(--zx-color-bg-hover);
+}
+
+[data-zx-fields="quiet"] .zx-field:not([data-disabled="true"], [data-readonly="true"]) .zx-field__frame:has(> input:focus) {
+  border-color: var(--zx-color-border-control);
+  background: var(--zx-color-bg-control);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .zx-field__frame {
+    transition: background-color var(--zx-dur-fast) var(--zx-ease), border-color var(--zx-dur-fast) var(--zx-ease),
+      box-shadow var(--zx-dur-fast) var(--zx-ease);
+  }
+}
+
 .zx-field__control > textarea {
   min-block-size: calc(var(--zx-control-height) * 2.5);
   padding-block: var(--zx-space-2);
@@ -107,6 +195,7 @@
 }
 
 .zx-field[data-state="danger"] .zx-field__control > input,
+.zx-field[data-state="danger"] .zx-field__frame,
 .zx-field[data-state="danger"] .zx-field__control > select,
 .zx-field[data-state="danger"] .zx-field__control > textarea,
 .zx-field[data-state="danger"] .zx-field__option-list {

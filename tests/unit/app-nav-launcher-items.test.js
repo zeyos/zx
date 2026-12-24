@@ -91,3 +91,33 @@ test('an empty or missing tree gives no items, and a number id matches its activ
   assert.equal(items[0].current, true);
   assert.equal(items[0].value, 7);
 });
+
+test('a folder that is somewhere to go opens its page with itself, and a query finds it', () => {
+  const items = appNavLauncherItems([
+    { id: 'clients', label: 'Clients', icon: 'folder', destination: true, href: '#clients', children: [
+      { id: 'northwind', label: 'Northwind', destination: true, children: [{ id: 'offer', label: 'Offer' }] }
+    ] }
+  ], { active: 'clients' });
+  const [page] = shown(items, 'empty');
+  assert.equal(page.id, 'clients');
+  assert.deepEqual(shown(page.items, 'empty').map((item) => [item.id, Boolean(item.items), item.current ?? false]), [
+    ['clients', false, true], ['northwind', true, false]
+  ]);
+  assert.deepEqual(shown(items, 'query').map((item) => [item.id, item.description ?? null]), [
+    ['clients', null], ['northwind', 'Clients'], ['offer', 'Clients › Northwind']
+  ]);
+  // On the folder's own page a query finds the folder as well.
+  assert.deepEqual(shown(page.items, 'query').map((item) => item.id), ['clients', 'northwind', 'offer']);
+  const ids = page.items.map((item) => `${item.when}:${item.id}`);
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test('keywords are passed on, a folder\'s to what it holds, and stay out of the description', () => {
+  const items = shown(appNavLauncherItems([
+    { id: 'people', label: 'Team', keywords: ['Staff'], children: [{ id: 'leave', label: 'Absence', keywords: 'Holidays' }] },
+    { id: 'plain', label: 'Plain' }
+  ]), 'query');
+  assert.deepEqual(items.map((item) => [item.id, item.keywords ?? null, item.description ?? null]), [
+    ['leave', ['Team', 'Staff', 'Holidays'], 'Team'], ['plain', null, null]
+  ]);
+});

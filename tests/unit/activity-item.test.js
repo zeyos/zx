@@ -69,6 +69,32 @@ test('activity timestamps expose machine-readable dates and retain invalid displ
   assert.equal(normalizeActivityTimestamp(null, null), null);
 });
 
+test('an activity range names both ends, in order, and is a point in time where it is one', () => {
+  const start = '2026-08-31T10:00:00.000Z';
+  const end = '2026-08-31T11:30:00.000Z';
+  const range = normalizeActivityTimestamp({ start, end }, null);
+  assert.equal(range.dateTime, start);
+  assert.deepEqual(range.parts.map((part) => part.dateTime).filter(Boolean), [start, end]);
+  assert.equal(range.parts.map((part) => part.text).join(''), range.label);
+  assert.deepEqual(normalizeActivityTimestamp({ start: end, end: start }, null), range, 'ends the wrong way round are swapped');
+
+  assert.deepEqual(normalizeActivityTimestamp({ start, end }, ['10 am', '11:30']), {
+    dateTime: start, label: '10 am – 11:30',
+    parts: [{ text: '10 am', dateTime: start }, { text: ' – ', dateTime: null }, { text: '11:30', dateTime: end }]
+  });
+  assert.deepEqual(normalizeActivityTimestamp({ start: end, end: start }, ['ended', 'began']).parts.map((part) => part.text),
+    ['began', ' – ', 'ended'], 'a label stays with its end');
+  assert.deepEqual(normalizeActivityTimestamp({ start, end }, '90 minutes'), { dateTime: start, label: '90 minutes' });
+
+  const point = normalizeActivityTimestamp(start, null);
+  for (const one of [{ start }, { end: start }, { start, end: null }, { start, end: start }, { start, end: 'soon' }]) {
+    assert.deepEqual(normalizeActivityTimestamp(one, null), point, JSON.stringify(one));
+  }
+  assert.equal(normalizeActivityTimestamp({}, null), null);
+  assert.deepEqual(normalizeActivityTimestamp({}, 'Later'), { dateTime: null, label: 'Later' });
+  assert.deepEqual(normalizeActivityTimestamp(start, ['One', 'Two']), { dateTime: start, label: 'One' });
+});
+
 test('ActivityItem keeps DOM handling delegated, lifecycle-safe, and text-safe', () => {
   const source = readFileSync(
     new URL('../../src/components/activity-item/activity-item.js', import.meta.url), 'utf8'

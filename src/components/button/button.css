@@ -152,6 +152,27 @@
   flex: none;
 }
 
+/* `truncate`: the button stops at its container and its label gives way, not the icon or the key.
+   The padding, taken back by the margin, leaves room for descenders, which the clipping would cut
+   at a line height of 1. */
+.zx-btn[data-truncate] {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.zx-btn[data-truncate] > .zx-btn__label {
+  min-inline-size: 0;
+  margin-block: calc(var(--zx-space-1) * -1);
+  overflow: hidden;
+  padding-block: var(--zx-space-1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zx-btn[data-truncate] > .zx-btn__shortcut {
+  flex: none;
+}
+
 .zx-btn-group {
   display: inline-flex;
 }

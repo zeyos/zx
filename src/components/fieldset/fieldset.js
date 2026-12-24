@@ -8,6 +8,8 @@ import { externalAdapter, readExternalDisabled, readExternalReadonly, readExtern
  * @typedef {Object} FieldsetOptions
  * @property {string} [title=''] Legend text.
  * @property {1|2|3} [columns=1] Grid column count.
+ * @property {'box'|'plain'} [variant='box'] `'plain'` draws no border, fill or padding, for fields
+ *   inside a card, a dialog or a settings row that already draws the box.
  * @property {Record<string, FieldOptions|Field|Element|Component>} [fields={}] Initial fields.
  * @property {string|null} [idPrefix=null] Prefix of the DOM ids generated for the fields, as
  *   `<idPrefix>-<key>`. Null generates one per instance, so the same fieldset mounted twice
@@ -24,7 +26,7 @@ export class Fieldset extends Component {
   static cssName = 'fieldset';
 
   /** @type {FieldsetOptions} */
-  static defaults = { title: '', columns: 1, fields: {}, idPrefix: null };
+  static defaults = { title: '', columns: 1, variant: 'box', fields: {}, idPrefix: null };
 
   /** @returns {HTMLElement} */
   render() {
@@ -36,8 +38,10 @@ export class Fieldset extends Component {
     this._ownedNodes = [];
     this._idPrefix = this.options.idPrefix ? String(this.options.idPrefix) : uid('zx-fieldset');
     this._columnAttribute = root.getAttribute('data-columns');
+    this._variantAttribute = root.getAttribute('data-variant');
     const columns = [1, 2, 3].includes(Number(this.options.columns)) ? Number(this.options.columns) : 1;
     root.dataset.columns = String(columns);
+    if (this.options.variant === 'plain') root.dataset.variant = 'plain';
 
     if (this.options.title) {
       const legend = h('legend', { class: 'zx-fieldset__legend' }, String(this.options.title));
@@ -282,6 +286,8 @@ export class Fieldset extends Component {
     for (const node of this._ownedNodes ?? []) node.remove();
     if (this._columnAttribute === null) this.el.removeAttribute('data-columns');
     else this.el.setAttribute('data-columns', this._columnAttribute);
+    if (this._variantAttribute === null) this.el.removeAttribute('data-variant');
+    else this.el.setAttribute('data-variant', this._variantAttribute);
     super.destroy();
   }
 }

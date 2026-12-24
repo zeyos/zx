@@ -137,6 +137,31 @@ test('the geometry and material tokens are declared on :root, never on a theme b
   }
 });
 
+test('the field size is set on :root for touch screens only, and every field with a size of its own takes it', () => {
+  const declared = TOKEN_FILES.flatMap((file) => rules(tokenCss(file)).flatMap((rule) =>
+    rule.declarations.filter(([name]) => name === '--zx-input-font-size')
+      .map(([, value]) => [rule.atRules.join(' '), rule.selector, value])));
+  assert.deepEqual(declared, [['@media (pointer: coarse)', ':root', 'max(16px, var(--zx-control-font-size))']]);
+
+  const components = new URL('../../src/components/', import.meta.url);
+  const field = /(?:^|[\s>])(?:input|textarea|select)$|__[\w-]*input$/;
+  let fields = 0;
+  const offenders = [];
+  for (const entry of readdirSync(fileURLToPath(components), { recursive: true })) {
+    const name = String(entry);
+    if (!name.endsWith('.css')) continue;
+    const css = readFileSync(fileURLToPath(new URL(name.replaceAll('\\', '/'), components)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (!/(?:^|[\s;])font(?:-size)?\s*:/.test(body)) continue;
+      if (!selector.split(',').some((part) => field.test(part.trim()))) continue;
+      fields += 1;
+      if (!body.includes('--zx-input-font-size')) offenders.push(`${name}: ${selector.trim().replace(/\s+/g, ' ')}`);
+    }
+  }
+  assert.ok(fields >= 7, `expected the fields with a size of their own; found ${fields}`);
+  assert.deepEqual(offenders, [], 'a phone zooms into a field under 16px:\n' + offenders.join('\n'));
+});
+
 test('the classifier tells colours from geometry', () => {
   assert.equal(isColourToken('--zx-control-height', '30px'), false);
   assert.equal(isColourToken('--zx-glass-filter-icon', 'blur(4px) saturate(118%)'), false);

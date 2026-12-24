@@ -84,6 +84,8 @@ import { statusIcon } from '../select/glyphs.js';
  *   so a summary that changes as the run goes on never changes it. The face takes the run's
  *   expression — working while it runs, looking up at you while it waits, blocked when blocked or
  *   failed, at rest otherwise. It is decorative, and the compact pill leaves it out.
+ * @property {boolean} [smile=true] Whether the agent's face smiles once the run is done; at rest
+ *   without it.
  * @property {RunStatusAction[]} [actions=[]] Buttons under the summary.
  * @property {boolean} [ticking=true] While the state is `running`, the working time counts on
  * once a second from `workMs` and the moment of the last `update()`. One interval, which sleeps
@@ -142,7 +144,7 @@ const MESSAGES = Object.freeze({
 
 /** The values `update()` merges; everything else is fixed at construction. */
 const VALUE_KEYS = Object.freeze(['state', 'summary', 'steps', 'started', 'finished', 'workMs', 'waitingSince',
-  'tokens', 'tokenBudget', 'cost', 'model', 'agent', 'actions', 'ticking', 'compact']);
+  'tokens', 'tokenBudget', 'cost', 'model', 'agent', 'smile', 'actions', 'ticking', 'compact']);
 
 /** The label of the "finished" row for each state that ends a run. */
 const FINISHED_KEYS = Object.freeze({
@@ -194,6 +196,7 @@ export class RunStatus extends Component {
     cost: null,
     model: null,
     agent: null,
+    smile: true,
     actions: [],
     ticking: true,
     compact: false,
@@ -457,8 +460,9 @@ export class RunStatus extends Component {
       this._faceKey = key;
     }
     if (!this._avatar) return null;
-    // A finished run is at rest, and glad of it.
-    this._avatar.set({ activity: RUN_ACTIVITY[state], activityLabel: null, expression: state === 'done' ? 'happy' : null });
+    // A finished run is at rest, and glad of it unless told not to be.
+    const smiles = state === 'done' && this._values.smile !== false;
+    this._avatar.set({ activity: RUN_ACTIVITY[state], activityLabel: null, expression: smiles ? 'happy' : null });
     return this._avatar.toElement();
   }
 

@@ -37,11 +37,13 @@ pager.on('change', async ({ detail }) => {
 
 - **Options** — `page: 1`, `pageSize: 25` (or `'auto'`), `total: 0`, `pageSizes: [25, 50, 100]`
   (may include `'auto'`), `siblings: 1`, `boundaries: 1`, `showPageSize: true`, `showSummary: true`
-  (renders "26–50 of 312"), `mode: 'pages'|'loadmore'`, `autoLoad: false`, `showAutoLoad: false`,
+  (renders "26–50 of 312"), `controls: null` (nodes or components of the application, placed after the
+  page size and Auto-load), `mode: 'pages'|'loadmore'`, `autoLoad: false`, `showAutoLoad: false`,
   `viewport: null` (element, selector, or function), `rowHeight`, `perRow: 1`, `reserve`,
   `minPageSize: 5`, `maxPageSize: 200`, `autoLoadMargin: null`, `disabled: false`.
 - **Methods** — `setPage(n)`, `setTotal(n)`, `setPageSize(n|'auto')`, `setState({page, pageSize,
-  total}, {silent})`, `setAutoLoad(on, {silent})`, `refit()`, `getState()` → `{page, pageSize,
+  total}, {silent})`, `setAutoLoad(on, {silent})`, `setControls(nodes|null)` (they stay the
+  application's: the pager neither disables nor destroys them), `refit()`, `getState()` → `{page, pageSize,
   total, pages, offset, auto, autoLoad, mode}`, `enable()`/`disable()`, `destroy()`.
 - **Events** — `change {page, pageSize, offset, total, pages, auto, autoLoad, mode, reason,
   append}`, where `reason` is `page`, `pageSize`, `fit`, `more`, `scroll`, `mode`, or `state`, and

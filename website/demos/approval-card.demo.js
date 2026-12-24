@@ -136,6 +136,56 @@ export default {
       }
     },
     {
+      title: 'What became of the answer',
+      blurb: 'An approval is a promise to act. The application says how it goes with setStatus(): '
+        + 'applying while it works, then approved or failed, with a `note` of one line. `link` leads to '
+        + 'the result. With `collapsible` the card folds to one line once it is answered; the line '
+        + 'opens the whole record again.',
+      layout: 'stack',
+      width: '640px',
+      render: ({ cleanup, log }) => {
+        let timer = 0;
+        let fails = false;
+        const card = new ApprovalCard(null, {
+          title: 'Send 3 payment reminders?',
+          description: 'Sent mail can’t be recalled.',
+          icon: 'mail',
+          collapsible: true,
+          details: reminderRecipients(),
+          onapprove: () => {
+            card.setStatus('applying', { note: 'Sending 3 emails' });
+            timer = window.setTimeout(() => {
+              if (fails) {
+                card.setStatus('failed', { note: 'The mail server refused 1 of 3 recipients.' });
+              } else {
+                card.update({ link: { id: 'outbox', label: 'Outbox', icon: 'mail' } });
+                card.setStatus('approved', { note: '3 emails sent' });
+              }
+              log(card.getStatus());
+            }, 2000);
+          },
+          onopen: ({ detail }) => log(`open ${detail.link.id}`),
+          ontoggle: ({ detail }) => log(detail.open ? 'opened' : 'folded')
+        });
+        const ask = (failing) => {
+          window.clearTimeout(timer);
+          fails = failing;
+          card.update({ link: null });
+          card.setStatus('pending');
+        };
+        cleanup(() => {
+          window.clearTimeout(timer);
+          card.destroy();
+        });
+        return [
+          card.toElement(),
+          h('div', { class: 'demo-row' },
+            button({ label: 'Ask again', onclick: () => ask(false) }),
+            button({ label: 'Ask again, and fail', onclick: () => ask(true) }))
+        ];
+      }
+    },
+    {
       title: 'Typed confirmation',
       blurb: 'With `confirmText`, Approve first asks for that text in a confirmation dialog, and '
         + 'only a confirmed approval goes through. `reason: \'required\'` holds Reject until the '

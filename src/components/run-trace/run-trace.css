@@ -266,17 +266,26 @@ button.zx-run-trace__row:hover {
   text-underline-offset: 3px;
 }
 
+/* One the reader may not open: the words, without what makes the others links. */
+.zx-run-trace__ref[data-disabled] {
+  cursor: default;
+}
+
+.zx-run-trace__ref[data-disabled] > .zx-run-trace__ref-label {
+  text-decoration: none;
+}
+
 .zx-run-trace__ref-icon {
   display: inline-flex;
   flex: 0 0 auto;
   color: var(--zx-color-text-subtle);
 }
 
-.zx-run-trace__ref:hover {
+.zx-run-trace__ref:not([data-disabled]):hover {
   color: var(--zx-color-text);
 }
 
-.zx-run-trace__ref:hover > .zx-run-trace__ref-label {
+.zx-run-trace__ref:not([data-disabled]):hover > .zx-run-trace__ref-label {
   text-decoration-color: currentColor;
 }
 

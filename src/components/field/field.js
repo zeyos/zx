@@ -1,5 +1,6 @@
 import { Component } from '../../core/component.js';
 import { h } from '../../core/dom.js';
+import { ICON_SIZE, icon } from '../../core/icons.js';
 import { uid } from '../../core/util.js';
 
 /**
@@ -20,10 +21,24 @@ import { uid } from '../../core/util.js';
  *   `zxselect`, `date`, `time`, …) ignore it.
  * @property {string[]|Record<string, string>|null} [options=null] Select or option-list values.
  * @property {'stack'|'inline'} [layout='stack'] Label/control layout.
+ * @property {boolean} [reveal=false] Whether a `password` field has a button that shows what is typed
+ *   and hides it again. A reset and the form's submit hide it too. Other types ignore it.
+ * @property {FieldAdornment|null} [adornment=null] What stands inside the control, before and after
+ *   the value: a currency, a protocol, a unit, an icon. For every type whose control is a single-line
+ *   `<input>`; the others ignore it. A `number` field has a `unit` of its own.
  * @property {Record<string, unknown>} [props={}] Adapter-specific control properties.
  * @property {FieldAdapterFactory} [adapter] Adapter used by the `custom` type.
  * @property {(event: CustomEvent<{value: unknown}>) => void} [onchange] Value change listener.
  * @property {(event: CustomEvent<{message: string}>) => void} [oninvalid] Validation failure listener.
+ */
+
+/**
+ * Text is read as part of the control's description. A node names itself, or is marked
+ * `aria-hidden="true"` where it only decorates; a button in it is `size: 'sm'` to fit. The field
+ * gives a node back to where it was when it is destroyed.
+ * @typedef {Object} FieldAdornment
+ * @property {string|Node|null} [start] Before the value.
+ * @property {string|Node|null} [end] After the value.
  */
 
 /**
@@ -69,6 +84,8 @@ export class Field extends Component {
     readonly: false,
     options: null,
     layout: 'stack',
+    reveal: false,
+    adornment: null,
     props: {},
     msg: {
       'field.int': 'Enter a whole number.',
@@ -116,6 +133,10 @@ export class Field extends Component {
     const layout = this.options.layout === 'inline' ? 'inline' : 'stack';
     this._ownedComponents = new Set();
     this._ownedNodes = [];
+    /** @type {Array<{node: Node, parent: Node|null, next: Node|null}>} Adornments of the page's. */
+    this._adornments = [];
+    /** @type {HTMLButtonElement|null} */
+    this._reveal = null;
     this._rootAttributes = rememberAttributes(root, ['data-layout', 'data-field-type', 'data-disabled', 'data-readonly', 'data-state']);
     root.dataset.layout = layout;
     root.dataset.fieldType = type;
@@ -190,7 +211,7 @@ export class Field extends Component {
       });
     }
     this._baseDescribedBy = labelled.getAttribute('aria-describedby') ?? '';
-    controlSlot.append(control);
+    controlSlot.append(this._frame(control, type) ?? control);
     this._descriptionId = String(this.options.description ?? '') ? descriptionId : '';
     this._highlightId = highlightId;
     this._highlight = highlight;
@@ -243,6 +264,7 @@ export class Field extends Component {
   reset() {
     this.setValue(this.initialValue, { silent: true });
     this.clearHighlight();
+    this._setRevealed(false);
     return this;
   }
 
@@ -254,6 +276,7 @@ export class Field extends Component {
   setDisabled(disabled) {
     const value = Boolean(disabled);
     this.adapter.setDisabled(value);
+    if (this._reveal) this._reveal.disabled = value;
     this.el.dataset.disabled = String(value);
     return this;
   }
@@ -329,6 +352,79 @@ export class Field extends Component {
     return component;
   }
 
+  /**
+   * The frame around a single-line input that has something beside its value, or null.
+   * @param {Element} control The adapter's control.
+   * @param {string} type Field type.
+   * @returns {HTMLElement|null}
+   */
+  _frame(control, type) {
+    const { start = null, end = null } = this.options.adornment ?? {};
+    const reveal = Boolean(this.options.reveal) && type === 'password';
+    if ((isBlank(start) && isBlank(end) && !reveal) || !isTextInput(control)) return null;
+    const frame = h('div', { class: 'zx-field__frame' },
+      this._adorn(start, 'start'), control, this._adorn(end, 'end'));
+    if (reveal) {
+      // Shown, a secret is ordinary text to the browser: no spelling service, no capitals.
+      for (const [name, value] of [['spellcheck', 'false'], ['autocapitalize', 'none'], ['autocorrect', 'off']]) {
+        if (!control.hasAttribute(name)) control.setAttribute(name, value);
+      }
+      this._reveal = /** @type {HTMLButtonElement} */ (h('button', { type: 'button', class: 'zx-icon-btn zx-field__reveal' }));
+      frame.append(this._reveal);
+      this._setRevealed(false);
+      this.listen(this._reveal, 'click', () => this._setRevealed(/** @type {HTMLInputElement} */ (control).type === 'password'));
+    }
+    // A press beside the value is a press on the field, and one on the eye leaves the caret alone.
+    this.listen(frame, 'mousedown', (event) => {
+      const target = /** @type {Element} */ (event.target);
+      if (target === control) return;
+      if (this._reveal?.contains(target)) event.preventDefault();
+      else if (!target.closest('button, a, input, select, textarea, label, [tabindex]')) {
+        event.preventDefault();
+        this.adapter.focus();
+      }
+    });
+    return frame;
+  }
+
+  /**
+   * @param {string|Node|null} content Text or node.
+   * @param {'start'|'end'} side Where it stands.
+   * @returns {HTMLElement|null}
+   */
+  _adorn(content, side) {
+    if (isBlank(content)) return null;
+    const node = content !== null && typeof content === 'object' ? content : null;
+    if (node) this._adornments.push({ node, parent: node.parentNode, next: node.nextSibling });
+    const id = `${this.controlId}-${side}`;
+    if (!node) this._baseDescribedBy = `${this._baseDescribedBy} ${id}`;
+    return h('span', { class: 'zx-field__adornment', id, dataset: { side } }, node ?? String(content));
+  }
+
+  /**
+   * Shows or hides what is typed in a password field with `reveal`.
+   * @param {boolean} shown
+   * @returns {void}
+   */
+  _setRevealed(shown) {
+    if (!this._reveal) return;
+    const input = /** @type {HTMLInputElement} */ (this.adapter.el);
+    const type = shown ? 'text' : 'password';
+    if (input.type !== type) {
+      const held = input.ownerDocument.activeElement === input ? [input.selectionStart, input.selectionEnd] : null;
+      input.type = type;
+      if (held) input.setSelectionRange(held[0], held[1]);
+    }
+    const name = String(this.options.label || input.getAttribute('aria-label') || '');
+    this._reveal.setAttribute('aria-label', this.msg(shown ? 'field.hide' : 'field.show', name).trim());
+    this._reveal.replaceChildren(icon(shown ? 'eye-slash' : 'eye', { size: ICON_SIZE.control }));
+    // Submitted as text, the secret would go into the browser's list of earlier entries.
+    if (shown && input.form && input.form !== this._revealForm) {
+      this._revealForm = input.form;
+      this.listen(input.form, 'submit', () => this._setRevealed(false), { capture: true });
+    }
+  }
+
   /** @param {boolean} [highlighted=false] @returns {void} */
   _syncDescription(highlighted = false) {
     const ids = [this._baseDescribedBy, this._descriptionId, highlighted ? this._highlightId : '']
@@ -346,6 +442,7 @@ export class Field extends Component {
     this.adapter?.destroy?.();
     for (const component of this._ownedComponents ?? []) component.destroy();
     this._ownedComponents?.clear();
+    for (const adornment of [...this._adornments ?? []].reverse()) restoreAdopted(adornment);
     for (const node of this._ownedNodes ?? []) node.remove();
     restoreAttributes(this.el, this._rootAttributes ?? new Map());
     super.destroy();
@@ -457,6 +554,19 @@ function errorAdapter(message, id) {
 /** @param {Element} element @returns {boolean} */
 function isLabelable(element) {
   return ['BUTTON', 'INPUT', 'METER', 'OUTPUT', 'PROGRESS', 'SELECT', 'TEXTAREA'].includes(element.tagName);
+}
+
+/** Input types that are not a line of text, so nothing stands beside a value in them. */
+const NOT_TEXT = new Set(['checkbox', 'radio', 'range', 'color', 'file', 'hidden', 'image', 'button', 'submit', 'reset']);
+
+/** @param {Element} control @returns {boolean} Whether a control is a single line of text. */
+function isTextInput(control) {
+  return control.tagName === 'INPUT' && !NOT_TEXT.has(/** @type {HTMLInputElement} */ (control).type);
+}
+
+/** @param {unknown} content @returns {boolean} Whether an adornment is left out. */
+function isBlank(content) {
+  return content === null || content === undefined || content === '';
 }
 
 /**

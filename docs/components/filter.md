@@ -26,6 +26,10 @@ adapter to compile into its own backend query language.
   of `RELATIVE_DATE_UNITS` (`'days'|'weeks'|'months'`), e.g. `[7, 'days']`. `validate()` requires a
   positive whole amount and a known unit; `relativeDateValueError(value)` is the same check for an
   adapter. A value that is not such a pair (two dates) shows as an empty amount.
+- **Calendar dates** — pass `operators: filterCalendarOperators` to offer `isToday`, `isYesterday`,
+  `isThisWeek`, `isThisMonth` and `isBeforeToday` on date fields. They take no value and are translated
+  like the built-in ones. They are not offered by default, because the adapter has to compile them, in
+  the time zone and with the first day of the week of the person who filters.
 - **Options** — `fields`, `value`, `operators`, `allowGroups: true`, `maxDepth: 3`,
   `maxConditions: 50`, `autoApply: false`, `readonly`, `disabled`, `applyLabel`, `clearLabel`,
   `searchable: false`, `layout: 'standard'|'compact'`, `rootLogic: null|'and'|'or'`,

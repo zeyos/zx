@@ -98,8 +98,13 @@
   padding-inline: var(--zx-space-4);
 }
 
-.zx-tabbox[data-variant="divided"] .zx-tabbox__tab:last-child {
+/* The last tab in view: one after it may be hidden. */
+.zx-tabbox[data-variant="divided"] .zx-tabbox__tab:not(:has(~ .zx-tabbox__tab:not([hidden]))) {
   border-inline-end: 0;
+}
+
+.zx-tabbox .zx-tabbox__tab[hidden] {
+  display: none;
 }
 
 .zx-tabbox[data-variant="divided"] .zx-tabbox__tab:hover:not([aria-disabled="true"]):not([aria-selected="true"]) {

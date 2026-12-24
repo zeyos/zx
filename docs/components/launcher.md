@@ -43,10 +43,10 @@ permissions, recent-history/cache policy, and the route or command ultimately in
   opening starts on the root. Pages nest. `open({page})` opens straight into a page — a local page
   id (at any depth of array pages, the path becoming the back stack) or a page item. A polite
   status line announces each change ("Agents, 7 results").
-- **Navigation trees** — `appNavLauncherItems(items, {active, separator})` turns AppSidebar items
-  (or any subtree) into Launcher items: folders as pages, destinations with their folder path, the
-  nav id as `value` for `AppSidebar.activate()` — for an application that puts its navigation in its
-  own Launcher.
+- **Navigation trees** — `appNavLauncherItems(items, {active, separator})` turns AppSidebar items (or
+  any subtree) into Launcher items: folders as pages, a folder with `destination: true` as the first
+  entry of its own page, destinations with their folder path and `keywords`, the nav id as `value` for
+  `AppSidebar.activate()` — for an application that puts its navigation in its own Launcher.
 - **Methods** — `open({page}?)`, `close()`, `toggle()`, `isOpen()`, `focus()`, `setQuery()`,
   `getQuery()`, `back()`, `getPage()`, `setItems()` (the root's items), `setCurrent()`,
   `setSources()`, `destroy()`.

@@ -21,7 +21,8 @@ in component CSS.
   reduced-motion region — the curves `--zx-ease`, `--zx-ease-enter`, `--zx-ease-spring`,
   `--zx-ease-drawer`, and `--zx-press-scale` `.97`, 1 under reduced motion).
 - **Tier 2** — the semantic set, the only tokens components may use: `--zx-color-*`,
-  `--zx-control-*`, `--zx-focus-ring`, `--zx-surface-shadow` (the contact shadow of a resting
+  `--zx-control-*`, `--zx-input-font-size` (the text of fields: set to 16px or more on touch screens,
+  read with the field's own size as the fallback), `--zx-focus-ring`, `--zx-surface-shadow` (the contact shadow of a resting
   surface: a panel, an outlined card in a lane, a slider thumb), `--zx-overlay-shadow`,
   `--zx-drag-shadow` (an item being dragged; its own value in dark, with a faint light rim). The
   lint also rejects the accent ramp `--zx-accent-*`, the module palette `--zx-module-*`, and the
@@ -73,6 +74,11 @@ record: native inputs, selects, and textareas inside it drop their border and fi
 (`--zx-color-bg-hover`) or focus (the normal border, the control fill, and the focus ring), so values
 read as text rather than as a wall of boxes. Read-only and disabled fields stay quiet. The rules have
 zero specificity, so a component's own input styling still wins.
+
+**Buttons you draw yourself.** `.zx-scope` gives every plain `<button>` the look of a control. A button
+that is part of something else — a swatch, a segment of a chip — says so with `data-zx-bare`: it keeps
+the cursor, the inherited type and the focus ring, and one class of the application draws the rest. Put
+it on the button itself, never on a container.
 
 **Revealed actions.** Mark a row or a section heading `data-zx-reveal-host` and a secondary action
 inside it `data-zx-reveal`: the action rests invisible and appears while the host is pointed at,

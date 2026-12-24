@@ -5,6 +5,8 @@
  * the rules are unit tested apart from the dialog.
  */
 
+import { isNavDestination } from '../../internal/app-rail.js';
+
 /** @typedef {import('../../internal/app-rail.js').AppNavItem} AppNavItem */
 
 /**
@@ -15,6 +17,7 @@
  * @property {NavTreeNode[]} [children] A folder's entries.
  * @property {string|number} [badge] The item's count.
  * @property {boolean} [disabled] Whether the item is disabled.
+ * @property {boolean} [context] In a query's result: a folder that did not match, kept for what it holds.
  * @property {AppNavItem} item The navigation item itself, for its icon and agent.
  */
 
@@ -23,7 +26,7 @@
  * @property {NavTreeNode[]} items The rows a query keeps: every matching destination, with the
  *   folders above it.
  * @property {Array<string|number>} open The id of every folder kept, which the browser shows open.
- * @property {number} count How many destinations matched.
+ * @property {number} count How many destinations matched, folders that are somewhere to go included.
  * @property {string[]} words The query's words, folded as they are matched.
  */
 
@@ -50,7 +53,8 @@ export function navTree(items) {
  * Filters the tree for a query. The query's words are matched ignoring case and diacritics; a
  * destination matches when every word occurs in its own label or in the label of a folder above
  * it, so a folder's name finds everything it holds and "northwind offer" finds the offers filed
- * under Northwind. An empty query keeps the whole tree and opens nothing.
+ * under Northwind. An item's `keywords` count as its label does. A folder that is somewhere to go
+ * matches the same way; one kept only for what it holds is marked `context`. An empty query keeps the whole tree and opens nothing.
  * @param {NavTreeNode[]} nodes The tree, from `navTree()`.
  * @param {string} query What was typed.
  * @returns {NavFilterResult}
@@ -63,17 +67,15 @@ export function filterNavTree(nodes, query) {
   let count = 0;
   /** @param {NavTreeNode[]} level @param {string[]} path @returns {NavTreeNode[]} */
   const keep = (level, path) => level.flatMap((node) => {
-    const label = fold(node.label).text;
-    if (node.children) {
-      const kept = keep(node.children, [...path, label]);
-      if (kept.length === 0) return [];
-      open.push(node.id);
-      return [{ ...node, children: kept }];
-    }
-    const haystack = [...path, label];
-    if (!words.every((word) => haystack.some((text) => text.includes(word)))) return [];
-    count += 1;
-    return [node];
+    const haystack = [...path, ...[node.label].concat(node.item.keywords ?? []).map((text) => fold(String(text)).text)];
+    const matches = words.every((word) => haystack.some((text) => text.includes(word)));
+    if (matches && isNavDestination(node.item)) count += 1;
+    if (!node.children) return matches ? [node] : [];
+    // What a folder holds is found by the folder's words too, so a match keeps all of it.
+    const kept = keep(node.children, haystack);
+    if (kept.length === 0) return [];
+    open.push(node.id);
+    return [{ ...node, children: kept, context: !matches }];
   });
   return { items: keep(nodes, []), open, count, words };
 }

@@ -188,6 +188,39 @@
   white-space: normal;
 }
 
+/* Out of the flow, so a heading is as tall with its search button as without it. */
+.zx-module-bar__heading:has(> .zx-module-bar__heading-search) {
+  --zx-module-bar-search: calc(var(--zx-control-height) - var(--zx-space-1) - 2px);
+  padding-inline-end: calc(var(--zx-module-bar-search) + var(--zx-space-2));
+}
+
+.zx-module-bar .zx-module-bar__heading-search {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: var(--zx-space-1);
+  translate: 0 -50%;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--zx-module-bar-search);
+  block-size: var(--zx-module-bar-search);
+  min-block-size: 0;
+  border: 0;
+  border-radius: var(--zx-radius-sm);
+  background: none;
+  padding: 0;
+  color: var(--zx-color-text-muted);
+}
+
+.zx-module-bar .zx-module-bar__heading-search:hover {
+  background: var(--zx-color-bg-hover);
+  color: var(--zx-color-text);
+}
+
+.zx-module-bar .zx-module-bar__heading-search:focus-visible {
+  outline-color: transparent;
+  box-shadow: inset var(--zx-focus-ring);
+}
+
 .zx-module-bar__item {
   position: relative;
   display: grid;
@@ -383,7 +416,7 @@
   padding-inline: var(--zx-control-pad-x);
   color: var(--zx-color-text);
   font: inherit;
-  font-size: var(--zx-control-font-size);
+  font-size: var(--zx-input-font-size, var(--zx-control-font-size));
 }
 
 .zx-module-bar__filter::placeholder { color: var(--zx-color-text-placeholder); }

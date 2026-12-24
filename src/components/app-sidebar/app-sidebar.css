@@ -368,6 +368,14 @@
   color: var(--zx-color-text);
 }
 
+/* A row that is switched on was picked, so it has the accent's selected fill, not the neutral one of
+   the current page. */
+.zx-app-sidebar__item[aria-pressed="true"] {
+  background: var(--zx-color-bg-selected);
+  color: var(--zx-color-text);
+}
+.zx-app-sidebar__item[aria-pressed="true"]:active { background: var(--zx-app-sidebar-press); }
+
 /* Unavailable, and still readable. A blanket `opacity` on the row took the label under 3:1, which
    is the one thing a destination a user cannot reach still has to do: say where it would go. The
    icon carries the dimming instead, and the label keeps the muted text role. */
@@ -381,6 +389,21 @@
 .zx-app-sidebar__item[aria-disabled="true"]:hover,
 .zx-app-sidebar__item[aria-disabled="true"]:active { background: transparent; }
 
+/* The row a drag would drop on, current or not. */
+.zx-app-sidebar .zx-app-sidebar__item[data-state="dropping"] {
+  background: var(--zx-color-bg-selected);
+  box-shadow: inset 0 0 0 1px var(--zx-color-accent);
+  color: var(--zx-color-text);
+}
+
+@media (forced-colors: active) {
+  .zx-app-sidebar .zx-app-sidebar__item[data-state="dropping"] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}
+
 /*
  * Row actions. A destination with actions puts its control and the action strip on one line, the
  * reveal host (`data-zx-reveal-host` in base.css): the strip rests out of sight over the end of the
@@ -389,15 +412,40 @@
  */
 .zx-app-sidebar__line {
   --zx-app-sidebar-action-size: calc(var(--zx-control-height) - var(--zx-space-1) - 2px);
+  --zx-app-sidebar-reserve: calc(min(var(--zx-app-sidebar-actions), 1) * var(--zx-space-1)
+    + var(--zx-app-sidebar-actions) * (var(--zx-app-sidebar-action-size) + 2px));
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
 
 .zx-app-sidebar__line > .zx-app-sidebar__item {
   grid-area: 1 / 1;
-  padding-inline-end: calc(var(--zx-app-sidebar-pad-x) + var(--zx-space-1)
-    + var(--zx-app-sidebar-actions, 1) * (var(--zx-app-sidebar-action-size) + 2px));
+  padding-inline-end: calc(var(--zx-app-sidebar-pad-x) + var(--zx-app-sidebar-reserve));
 }
+
+/*
+ * A folder that is somewhere to go: its control goes there, and a toggle of its own opens and closes
+ * it, centred where a plain folder draws its chevron.
+ */
+.zx-app-sidebar__line:has(> .zx-app-sidebar__toggle) > .zx-app-sidebar__item {
+  padding-inline-end: calc(var(--zx-app-sidebar-pad-x) + var(--zx-app-sidebar-action-size) + var(--zx-app-sidebar-reserve));
+}
+
+.zx-app-sidebar__toggle {
+  position: relative;
+  grid-area: 1 / 1;
+  align-self: center;
+  justify-self: end;
+  margin-inline-end: calc(var(--zx-app-sidebar-pad-x) + (14px - var(--zx-app-sidebar-action-size)) / 2 + var(--zx-app-sidebar-reserve));
+}
+
+.zx-app-sidebar__item:is(:hover, :focus-visible, [aria-current="page"]) + .zx-app-sidebar__toggle { color: var(--zx-color-text); }
+
+.zx-app-sidebar__line:has(> .zx-app-sidebar__toggle[aria-expanded="false"]) > .zx-app-sidebar__item[data-active-descendant="true"] {
+  color: var(--zx-color-text);
+  font-weight: var(--zx-weight-semibold);
+}
+
 
 .zx-app-sidebar__actions {
   position: relative;
@@ -415,13 +463,13 @@
   opacity: 1;
 }
 
-/* Pointing at the strip is still pointing at the row. */
-.zx-app-sidebar__line:has(> .zx-app-sidebar__actions:hover) > .zx-app-sidebar__item:not([aria-current="page"], [aria-disabled="true"]) {
+/* Pointing at the strip, or at the folder's toggle, is still pointing at the row. */
+.zx-app-sidebar__line:has(> :is(.zx-app-sidebar__actions, .zx-app-sidebar__toggle):hover) > .zx-app-sidebar__item:not([aria-current="page"], [aria-pressed="true"], [aria-disabled="true"]) {
   background: var(--zx-app-sidebar-hover);
   color: var(--zx-color-text);
 }
 
-.zx-app-sidebar .zx-app-sidebar__action {
+.zx-app-sidebar :is(.zx-app-sidebar__action, .zx-app-sidebar__toggle) {
   display: inline-grid;
   place-items: center;
   inline-size: var(--zx-app-sidebar-action-size);
@@ -434,14 +482,27 @@
   color: var(--zx-color-text-muted);
 }
 
-.zx-app-sidebar .zx-app-sidebar__action:is(:hover, [aria-expanded="true"]):not(:disabled) {
+.zx-app-sidebar :is(.zx-app-sidebar__toggle:hover, .zx-app-sidebar__action:is(:hover, [aria-expanded="true"])):not(:disabled) {
   background: var(--zx-app-sidebar-hover);
   color: var(--zx-color-text);
 }
 
-.zx-app-sidebar .zx-app-sidebar__action:focus-visible {
+.zx-app-sidebar :is(.zx-app-sidebar__action, .zx-app-sidebar__toggle):focus-visible {
   outline-color: transparent;
   box-shadow: inset var(--zx-focus-ring);
+}
+
+/* By touch the target is 40px, kept inside the row; the chevron stays on its line. */
+@media (pointer: coarse) {
+  .zx-app-sidebar .zx-app-sidebar__toggle {
+    inline-size: 40px;
+    block-size: 40px;
+    margin-inline-end: var(--zx-app-sidebar-reserve);
+    padding-inline-start: max(0px, 26px - 2 * var(--zx-app-sidebar-pad-x));
+  }
+  .zx-app-sidebar__line:has(> .zx-app-sidebar__toggle) > .zx-app-sidebar__item {
+    padding-inline-end: calc(40px + var(--zx-app-sidebar-reserve));
+  }
 }
 
 .zx-app-sidebar .zx-app-sidebar__action .zx-btn__label:empty {
@@ -576,7 +637,8 @@
 
 .zx-app-sidebar__panel {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-auto-rows: auto;
   inline-size: min(14rem, 100vw - var(--zx-control-height) * 3);
   min-block-size: 0;
 }
@@ -614,6 +676,14 @@
   padding: var(--zx-space-1) var(--zx-space-3) 0;
 }
 
+/* The module's own foot stays while its menu scrolls, above the sidebar's. */
+.zx-app-sidebar__panel-footer {
+  min-inline-size: 0;
+  border-block-start: 1px solid var(--zx-color-border);
+  padding: var(--zx-space-2) var(--zx-space-3);
+}
+.zx-app-sidebar__panel-footer[hidden] { display: none; }
+
 .zx-app-sidebar__panel-content {
   min-inline-size: 0;
   padding: 0 var(--zx-app-sidebar-gutter) var(--zx-space-3);
@@ -644,6 +714,11 @@
 
 .zx-app-sidebar__rail .zx-app-rail__item[aria-current="page"] {
   background: var(--zx-app-sidebar-current);
+  color: var(--zx-color-text);
+}
+
+.zx-app-sidebar__rail .zx-app-rail__item[aria-pressed="true"]:not(:active) {
+  background: var(--zx-color-bg-selected);
   color: var(--zx-color-text);
 }
 
@@ -734,8 +809,9 @@
 /* Forced colours drop author backgrounds, so the current fill would disappear. The system's own
    selected-item pair carries the state there instead. */
 @media (forced-colors: active) {
-  .zx-app-sidebar__item[aria-current="page"],
+  .zx-app-sidebar__item:is([aria-current="page"], [aria-pressed="true"]),
   .zx-app-sidebar__rail .zx-app-rail__item[aria-current="page"],
+  .zx-app-sidebar__rail .zx-app-rail__item[aria-pressed="true"]:not(:active),
   .zx-app-sidebar__rail .zx-app-rail__item-badge {
     background: Highlight;
     color: HighlightText;
@@ -803,7 +879,7 @@
   outline-color: transparent;
   background: transparent;
   color: var(--zx-color-text);
-  font-size: var(--zx-text-lg);
+  font-size: max(var(--zx-text-lg), var(--zx-input-font-size, 0px));
 }
 
 .zx-app-sidebar__browser-input:focus-visible {

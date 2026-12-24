@@ -46,11 +46,26 @@ export const filterOperators = Object.freeze([
   op('isNotEmpty', 'is not empty', 'none', ['text', 'number', 'money', 'date', 'datetime', 'boolean', 'enum', 'status', 'priority', 'country', 'currency', 'unit', 'entity', 'tags'])
 ]);
 
+/**
+ * Operators for dates as a calendar names them. They take no value, so a saved filter means today on
+ * the day it is read. Pass them to a filter whose backend knows them, `new Filter(el, { operators:
+ * filterCalendarOperators })`: they are not among {@link filterOperators}, which every filter
+ * offers. Zx does not evaluate them. When a week starts, and in which time zone a day begins, is for
+ * the backend to say.
+ */
+export const filterCalendarOperators = Object.freeze([
+  op('isToday', 'is today', 'none', ['date', 'datetime']),
+  op('isYesterday', 'is yesterday', 'none', ['date', 'datetime']),
+  op('isThisWeek', 'is this week', 'none', ['date', 'datetime']),
+  op('isThisMonth', 'is this month', 'none', ['date', 'datetime']),
+  op('isBeforeToday', 'is before today', 'none', ['date', 'datetime'])
+]);
+
 /** The catalogue, for code that runs without a component. @type {FilterText} */
 export const filterText = (key, ...args) => translate(key, args);
 
 /** Built-in English labels by operator ID. */
-const BUILT_IN_LABELS = new Map(filterOperators.map((operator) => [operator.id, operator.label]));
+const BUILT_IN_LABELS = new Map([...filterOperators, ...filterCalendarOperators].map((operator) => [operator.id, operator.label]));
 
 /**
  * The name to show for an operator. A built-in reads its `filter.op.<id>` message. A host-supplied

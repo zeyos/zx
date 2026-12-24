@@ -15,6 +15,7 @@ import {
   mergeEditedKeys,
   normalizeApprovalStatus,
   normalizeEditedKeys,
+  normalizeLink,
   normalizeReasonMode,
   sameValue,
   toDate
@@ -22,9 +23,11 @@ import {
 import { STATUS } from '../../src/internal/agent-model.js';
 
 test('every request status is drawn through a run state with a glyph and a tone', () => {
-  assert.deepEqual(Object.keys(APPROVAL_STATES), ['pending', 'approved', 'rejected', 'expired']);
+  assert.deepEqual(Object.keys(APPROVAL_STATES), ['pending', 'approved', 'applying', 'failed', 'rejected', 'expired']);
   assert.equal(APPROVAL_STATES.pending, 'waiting');
   assert.equal(APPROVAL_STATES.approved, 'done');
+  assert.equal(APPROVAL_STATES.applying, 'running');
+  assert.equal(APPROVAL_STATES.failed, 'failed');
   assert.equal(APPROVAL_STATES.rejected, 'skipped');
   assert.equal(APPROVAL_STATES.expired, 'stopped');
   for (const state of Object.values(APPROVAL_STATES)) {
@@ -35,9 +38,9 @@ test('every request status is drawn through a run state with a glyph and a tone'
 });
 
 test('normalizeApprovalStatus reads known statuses, and never offers the answer for an unknown one', () => {
-  for (const status of ['pending', 'approved', 'rejected', 'expired']) assert.equal(normalizeApprovalStatus(status), status);
+  for (const status of ['pending', 'approved', 'applying', 'failed', 'rejected', 'expired']) assert.equal(normalizeApprovalStatus(status), status);
   for (const status of [undefined, null]) assert.equal(normalizeApprovalStatus(status), 'pending');
-  for (const status of ['failed', 'toString', '', 3, {}]) assert.equal(normalizeApprovalStatus(status), 'expired');
+  for (const status of ['withdrawn', 'toString', '', 3, {}]) assert.equal(normalizeApprovalStatus(status), 'expired');
 });
 
 test('normalizeReasonMode reads required and none, and is optional otherwise', () => {
@@ -46,6 +49,15 @@ test('normalizeReasonMode reads required and none, and is optional otherwise', (
   assert.equal(normalizeReasonMode('optional'), 'optional');
   assert.equal(normalizeReasonMode('always'), 'optional');
   assert.equal(normalizeReasonMode(null), 'optional');
+});
+
+test('normalizeLink needs a label, and keeps only an address that is safe to follow', () => {
+  assert.equal(normalizeLink(null), null);
+  assert.equal(normalizeLink('INV-2041'), null);
+  assert.equal(normalizeLink({ id: 'inv', label: ' ' }), null);
+  assert.deepEqual(normalizeLink({ id: 7, label: 'INV-2041', icon: 'file' }), { id: '7', label: 'INV-2041', href: null, icon: 'file' });
+  assert.deepEqual(normalizeLink({ label: 'INV-2041', href: '/invoices/2041' }), { label: 'INV-2041', href: '/invoices/2041', icon: null });
+  assert.equal(normalizeLink({ label: 'INV-2041', href: 'javascript:alert(1)' }).href, null);
 });
 
 test('A, E, and R act on a pending request, in either case', () => {
@@ -57,6 +69,7 @@ test('A, E, and R act on a pending request, in either case', () => {
   assert.equal(approvalKeyAction({ key: 'x' }, pending), null);
   assert.equal(approvalKeyAction({ key: 'Enter' }, pending), null);
   assert.equal(approvalKeyAction({ key: 'ArrowRight' }, pending), null);
+  for (const status of ['approved', 'applying', 'failed']) assert.equal(approvalKeyAction({ key: 'a' }, { status, canEdit: true }), null, status);
 });
 
 test('no key acts on an answered request', () => {
@@ -90,7 +103,10 @@ test('the verdict says who answered and when, or that the run is paused', () => 
   assert.deepEqual(approvalVerdict('approved', { by: 'you' }), { key: 'approvalCard.approvedByUndated', args: ['you'] });
   assert.deepEqual(approvalVerdict('rejected'), { key: 'approvalCard.rejectedByUndated', args: ['you'] });
   assert.deepEqual(approvalVerdict('expired'), { key: 'approvalCard.expiredUndated', args: [] });
-  assert.deepEqual(approvalVerdict('failed'), { key: 'approvalCard.expiredUndated', args: [] }, 'an unknown status is not a paused run');
+  for (const status of ['applying', 'failed']) {
+    assert.deepEqual(approvalVerdict(status, { by: 'you', time: '10:31' }), { key: 'approvalCard.approvedBy', args: ['you', '10:31'] }, `${status} is still an approval`);
+  }
+  assert.deepEqual(approvalVerdict('withdrawn'), { key: 'approvalCard.expiredUndated', args: [] }, 'an unknown status is not a paused run');
 });
 
 test('answer times read as a clock today, with the day this year, and in full before that', () => {

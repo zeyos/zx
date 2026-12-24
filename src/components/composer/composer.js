@@ -1,7 +1,7 @@
 // @ts-check
 import { Component } from '../../core/component.js';
 import { h, restoreTarget, snapshotTarget } from '../../core/dom.js';
-import { formatFileSize } from '../../core/format.js';
+import { formatFileSize, formatPercent } from '../../core/format.js';
 import { ICON_SIZE, icon } from '../../core/icons.js';
 import { rovingTabindex } from '../../core/keyboard.js';
 import { afterMotion } from '../../core/motion.js';
@@ -13,11 +13,14 @@ import { AgentAvatar } from '../agent-avatar/agent-avatar.js';
 import { Dialog } from '../dialog/dialog.js';
 import { keyLabels } from '../kbd/kbd.js';
 import { Launcher } from '../launcher/launcher.js';
+import { spinner } from '../loading/spinner.js';
+import { STATUS_KEYS, fileState, isFileStatus, isPending, isTooLarge } from './files.js';
 import {
   addToQueue, emptyQueue, isQueueFull, queueLimit, removeFromQueue, takeNext
 } from './queue.js';
 
 /** @typedef {import('../launcher/launcher.js').LauncherItem} LauncherItem */
+/** @typedef {import('./files.js').FileStatus} FileStatus */
 
 /**
  * Something the `@` trigger can mention: an agent, a person, a record.
@@ -35,8 +38,27 @@ import {
  * Where mentions come from.
  * @typedef {Object} MentionSource
  * @property {string} [trigger='@'] Character that starts a mention.
- * @property {MentionItem[]|((query: string) => MentionItem[]|Promise<MentionItem[]>)} items The
+ * @property {MentionItem[]|((query: string) => MentionItem[]|Promise<MentionItem[]>)} [items=[]] The
  * items, filtered by the composer as the query changes, or a function that answers a query itself.
+ * @property {MentionAction[]} [actions=[]] Rows at the foot of the list that do something instead of
+ * writing a mention: open a record picker on what was typed.
+ */
+
+/**
+ * A row at the foot of the suggestions. Picking it takes what was typed of the mention out of the
+ * text and emits `mentionaction`.
+ * @typedef {Object} MentionAction
+ * @property {string} id Stable identifier, handed back in `mentionaction`.
+ * @property {string} label Visible name.
+ * @property {string} [description] Secondary line.
+ * @property {string} [icon] Icon name drawn before the label.
+ */
+
+/**
+ * @typedef {Object} ComposerMentionActionDetail
+ * @property {string} id The action's id.
+ * @property {string} query What was typed after the trigger.
+ * @property {MentionAction} action A copy of the action.
  */
 
 /**
@@ -80,12 +102,53 @@ import {
  * @property {string|null} [sendLabel] Visible text on Send; null or empty makes it icon-only.
  * @property {boolean} [disabled] As `setDisabled()`.
  * @property {boolean} [busy] As `setBusy()`.
+ * @property {boolean} [stoppable] What `setBusy(true)` means from now on, the run at work included.
+ * @property {boolean} [held] As `setHeld()`, without a hint.
+ * @property {boolean} [sendable] As `setSendable()`.
+ */
+
+/**
+ * An attached file and its state.
+ * @typedef {Object} ComposerFile
+ * @property {string} id Stable identifier, for `setFile()` and `removeFile()`.
+ * @property {File} file The file itself.
+ * @property {FileStatus} status Where it is; `ready` until `setFile()` says otherwise.
+ * @property {number|null} progress Completed percentage, or null when it is not known.
+ * @property {string|null} statusLabel The application's word for the status, or null.
+ * @property {string|null} thumbnail The image URL the application gave, or null.
+ */
+
+/**
+ * What `setFile()` changes. A key left out is kept; a new `status` drops the progress and the label
+ * of the last one unless they come with it.
+ * @typedef {Object} ComposerFileUpdate
+ * @property {FileStatus} [status] `waiting`, `uploading` and `processing` hold the message until the
+ * file is ready, and `error` keeps it from going. The others let it go.
+ * @property {number|null} [progress] Completed percentage, 0 to 100; null when it is not known.
+ * @property {string|null} [statusLabel] A word in place of the usual one: why a file failed.
+ * @property {string|null} [thumbnail] An image URL drawn in place of the file's glyph.
+ * @property {boolean} [retry] `false` leaves Retry out of a file that failed for good.
+ */
+
+/**
+ * @typedef {Object} ComposerRetryDetail
+ * @property {string} id The attachment's id.
+ * @property {File} file The file to try again.
+ * @property {ComposerFile} attachment The file and its state.
+ */
+
+/**
+ * @typedef {Object} ComposerAttachDetail
+ * @property {File[]} files The files taken.
+ * @property {ComposerFile[]} attachments The same files with their ids, which `setFile()` and
+ * `removeFile()` already know while the event is handled.
  */
 
 /**
  * @typedef {Object} ComposerSendDetail
  * @property {string} text The message, trimmed.
  * @property {File[]} files Attached files, in the order they were added.
+ * @property {ComposerFile[]} attachments The same files with their ids and states.
  * @property {MentionItem[]} mentions The picked mentions whose `@<label>` is still in the text.
  * @property {ContextChip[]} context The context chips.
  * @property {boolean} [queued] `true` on a message that waited in the queue. Absent otherwise.
@@ -98,6 +161,7 @@ import {
  * @property {string} id Stable identifier, for `removeQueued()`.
  * @property {string} text The message, trimmed.
  * @property {File[]} files Attached files, in the order they were added.
+ * @property {ComposerFile[]} attachments The same files with their ids and states.
  * @property {MentionItem[]} mentions The picked mentions whose `@<label>` is in the text.
  * @property {ContextChip[]} context The context chips when it was queued.
  */
@@ -144,6 +208,11 @@ import {
  * @property {'enter'|'mod+enter'} [submitKey='enter'] `'enter'`: Enter sends and Shift+Enter breaks
  * the line. `'mod+enter'`: Cmd+Enter (Ctrl+Enter elsewhere) sends and Enter breaks the line.
  * @property {boolean} [busy=false] Whether an agent is working: Send becomes Stop.
+ * @property {boolean} [stoppable=true] Whether the reader may stop the agent at work. `false` keeps
+ * Send in place of Stop, and Escape stops nothing; with `queue`, Send queues.
+ * @property {boolean} [held=false] Whether messages wait, as after `setHeld(true)`.
+ * @property {boolean} [sendable=false] Whether there is something to send though the text is empty and
+ * no file is attached here, as after `setSendable(true)`.
  * @property {boolean} [queue=false] Whether the send key holds a message back while the agent works.
  * It is sent when the agent is no longer busy, one message each time busy ends, in order; busy that
  * ends while the composer is disabled sends when it is enabled again. The queue lives as long as
@@ -156,6 +225,11 @@ import {
  * @property {string} [accept=''] File types accepted, in the `<input type="file">` syntax
  * (`'image/*,.pdf'`). Empty accepts every file.
  * @property {number} [maxFiles=10] Most files one message carries.
+ * @property {number|null} [maxFileSize=null] Largest file accepted, in bytes; null sets no limit. The
+ * hint names the files refused.
+ * @property {boolean} [thumbnails=false] Whether an attached picture is drawn as its own thumbnail in
+ * place of a file glyph. It is read through a `blob:` URL, which a Content-Security-Policy has to allow
+ * for images.
  * @property {MentionSource|null} [mentions=null] Enables `@` mentions.
  * @property {LauncherItem[]|null} [commands=null] Commands opened by `/` on an empty text, in a
  * Launcher that a press outside it closes; an item with `items` opens a page of further commands.
@@ -176,7 +250,8 @@ import {
  * effort picker — at the end of the bar, before Record and Send, in a quiet-fields region. The
  * composer only places them: it never listens to them, disables them or destroys them, so
  * `setDisabled()` leaves them as they are. A ghost button among them is drawn as quietly as the
- * tools. Replace them with `setControls()`.
+ * tools. Replace them with `setControls()`; a feature that brings one of its own adds it with
+ * `addControl()`.
  * @property {boolean} [voice=false] Whether a Record button, before Send, records a voice message
  * with the microphone and attaches it as an audio file (`Voice message 1.webm`). Pressed again it
  * stops and attaches; Esc discards. The clip is attached as any file is — `attach` fires, `maxFiles`
@@ -189,9 +264,13 @@ import {
  * @property {(event: CustomEvent<ComposerSendDetail>) => void} [onsend] Preventable send listener.
  * @property {(event: CustomEvent<Record<string, never>>) => void} [onstop] Stop listener.
  * @property {(event: CustomEvent<{text: string}>) => void} [oninput] Text listener.
- * @property {(event: CustomEvent<{files: File[]}>) => void} [onattach] Preventable attach listener.
+ * @property {(event: CustomEvent<ComposerAttachDetail>) => void} [onattach] Preventable attach listener.
+ * @property {(event: CustomEvent<ComposerRetryDetail>) => void} [onretry] Listener for Retry on a file
+ * that failed.
  * @property {(event: CustomEvent<ComposerRemoveDetail>) => void} [onremove] Chip removal listener.
  * @property {(event: CustomEvent<{item: MentionItem}>) => void} [onmention] Mention listener.
+ * @property {(event: CustomEvent<ComposerMentionActionDetail>) => void} [onmentionaction] Listener for a
+ * row of `mentions.actions`.
  * @property {(event: CustomEvent<{item: LauncherItem}>) => void} [oncommand] Command listener.
  * @property {(event: CustomEvent<ComposerToolDetail>) => void} [ontool] Tool listener.
  * @property {(event: CustomEvent<ComposerQueueDetail>) => void} [onqueue] Listener for a message being
@@ -218,9 +297,12 @@ const MESSAGES = Object.freeze({
   'composer.commands': 'Commands',
   'composer.commandsPlaceholder': 'Search commands',
   'composer.drop': 'Drop files to attach',
+  'composer.failed': 'Not sent: %1 failed',
+  'composer.notSent': 'Not sent',
   'composer.queue': 'Queued (%1)',
   'composer.queued': 'Queued; sends when the agent finishes',
   'composer.queueEdit': 'Edit',
+  'composer.queueEmpty': 'Message without text',
   'composer.queueFile': '1 file',
   'composer.queueFiles': '%1 files',
   'composer.queueFull': 'Queue full (limit %1)',
@@ -235,7 +317,10 @@ const MESSAGES = Object.freeze({
   'composer.recorded': 'Voice message attached',
   'composer.recording': 'Recording',
   'composer.refusedLimit': 'File limit reached (%1), not attached: %2',
-  'composer.refusedType': 'File type not accepted: %1'
+  'composer.refusedSize': 'Larger than %1, not attached: %2',
+  'composer.refusedType': 'File type not accepted: %1',
+  'composer.retry': 'Retry %1',
+  'composer.waiting': 'Waiting to send'
 });
 
 /** The file extension of each type a recorder may produce; anything else is saved as `.webm`. */
@@ -447,7 +532,8 @@ export function formatElapsed(seconds) {
  * the agent works), attachments, `@` mentions, `/` commands, and context chips. It keeps nothing
  * but the unsent message: sending hands the text, files, mentions and context to the application,
  * which owns the conversation. With `queue`, a message written while the agent works waits here
- * until it is no longer busy. The application's own `controls` (a model picker, an effort picker)
+ * until it is no longer busy, and while the application holds the composer, or a file is still
+ * uploading, the message waits in the box and goes by itself. The application's own `controls` (a model picker, an effort picker)
  * sit at the end of the bar, and with `voice` a Record button attaches a voice message.
  *
  * @fires Composer#send
@@ -455,7 +541,9 @@ export function formatElapsed(seconds) {
  * @fires Composer#input
  * @fires Composer#attach
  * @fires Composer#remove
+ * @fires Composer#retry
  * @fires Composer#mention
+ * @fires Composer#mentionaction
  * @fires Composer#command
  * @fires Composer#tool
  * @fires Composer#queue
@@ -474,12 +562,17 @@ export class Composer extends Component {
     value: '',
     submitKey: 'enter',
     busy: false,
+    stoppable: true,
+    held: false,
+    sendable: false,
     queue: false,
     queueLimit: 10,
     disabled: false,
     attachments: false,
     accept: '',
     maxFiles: 10,
+    maxFileSize: null,
+    thumbnails: false,
     mentions: null,
     commands: null,
     context: [],
@@ -511,13 +604,19 @@ export class Composer extends Component {
     if (!created) root.replaceChildren();
 
     const options = this.options;
-    /** @type {{id: string, file: File}[]} */
+    /** @type {FileEntry[]} */
     this._files = [];
+    /** @type {FileEntry[]} Files an `attach` listener is being told about, not yet in the message. */
+    this._incoming = [];
     /** @type {ContextChip[]} */
     this._context = [];
     /** @type {MentionItem[]} */
     this._mentions = [];
-    /** @type {{start: number, end: number, items: MentionItem[], index: number}|null} */
+    /**
+     * The open suggestions: where the mention stands, what was typed of it, the rows, and the
+     * highlighted one, -1 for none.
+     * @type {{start: number, end: number, query: string, rows: SuggestionRow[], index: number}|null}
+     */
     this._mention = null;
     this._mentionSequence = 0;
     /** @type {import('../../core/position.js').PositionController|null} */
@@ -533,6 +632,15 @@ export class Composer extends Component {
     this._launcher = null;
     this._announced = '';
     this._busy = Boolean(options.busy);
+    /** What `setBusy(true)` means when it does not say, and whether the run at work can be stopped. */
+    this._stoppableRuns = options.stoppable !== false;
+    this._stoppable = this._stoppableRuns;
+    this._held = Boolean(options.held);
+    /** The hold's own hint, shown while it lasts. */
+    this._heldHint = '';
+    this._sendable = Boolean(options.sendable);
+    /** Whether Send was pressed on the message in the box, which goes when nothing holds it. */
+    this._waiting = false;
     this._disabled = Boolean(options.disabled);
     this._destroyed = false;
     this._width = 0;
@@ -550,7 +658,7 @@ export class Composer extends Component {
     /** Whether a queued message is being sent, and whether busy ended again meanwhile. */
     this._sendingQueued = false;
     this._busyEndedAgain = false;
-    /** Whether busy ended while input was off, so a queued message goes when it is back on. */
+    /** Whether busy ended while input was off or held, so a queued message goes afterwards. */
     this._sendOwed = false;
     /** @type {Dialog|null} The question before a queued message replaces the text, while it is open. */
     this._confirm = null;
@@ -618,6 +726,8 @@ export class Composer extends Component {
     commands?.setAttribute('aria-haspopup', 'dialog');
     const tools = h('span', { ref: 'tools', class: 'zx-composer__tools', hidden: true });
     const controls = h('span', { ref: 'controls', class: 'zx-composer__controls', dataset: { zxFields: 'quiet' }, hidden: true });
+    /** @type {{node: Node, order: number}[]} The application's controls as they stand. */
+    this._controls = [];
     this._placeControls(options.controls);
     // The Record button is named once and keeps its name: pressed is the state, as a toggle's is.
     const record = options.voice && canRecord() ? iconButton(glyphs.record, this.msg('composer.record'), 'record') : null;
@@ -676,7 +786,7 @@ export class Composer extends Component {
     this.listen(input, 'blur', () => this._closeMentions());
     this.listen(input, 'paste', (event) => this._onPaste(/** @type {ClipboardEvent} */ (event)));
     this.listen(send, 'click', () => {
-      if (this._busy) this._stop();
+      if (this._busy && this._stoppable) this._stop();
       else this._send();
     });
     if (attach && fileInput) {
@@ -690,21 +800,30 @@ export class Composer extends Component {
     }
     if (commands) this.listen(commands, 'click', () => this._openCommands());
     this.listen(tools, 'click', (event) => this._onToolClick(/** @type {MouseEvent} */ (event)));
-    if (record) {
-      this.listen(record, 'click', () => this._onRecordClick());
-      // Esc discards a recording wherever the focus is in the composer; the text's own handler has
-      // done so already when the focus is there, and the `@` list takes Esc before either.
-      this.listen(root, 'keydown', (event) => {
-        const key = /** @type {KeyboardEvent} */ (event);
-        if (key.key !== 'Escape' || key.defaultPrevented || !this._recording) return;
-        // A menu or list a control opened closes on its own Esc and keeps the recording.
-        const target = /** @type {Element|null} */ (key.target);
-        if (target?.closest?.('[role="menu"], [role="listbox"], [role="dialog"]')) return;
-        key.preventDefault();
-        this._discardRecording();
-      });
-    }
+    if (record) this.listen(record, 'click', () => this._onRecordClick());
+    // Esc discards a recording, or takes a waiting message back, wherever the focus is in the
+    // composer; the text's own handler has done so already when the focus is there, and the `@` list
+    // takes Esc before either.
+    this.listen(root, 'keydown', (event) => {
+      const key = /** @type {KeyboardEvent} */ (event);
+      if (key.key !== 'Escape' || key.defaultPrevented || (!this._recording && !this._waiting)) return;
+      // A menu or list a control opened closes on its own Esc and changes nothing here.
+      const target = /** @type {Element|null} */ (key.target);
+      const layer = target?.closest?.('[role="menu"], [role="listbox"], [role="dialog"]');
+      if (layer && root.contains(layer)) return;
+      key.preventDefault();
+      if (this._recording) this._discardRecording();
+      else this._takeBack(true);
+    });
     this.listen(frame, 'click', (event) => this._onChipClick(/** @type {MouseEvent} */ (event)));
+    // An image that cannot be drawn gives its place back to the glyph. Errors do not bubble.
+    this.listen(files, 'error', (event) => {
+      const image = /** @type {HTMLImageElement} */ (event.target);
+      const entry = this._files.find((item) => item.chip?.contains(image));
+      if (!entry) return;
+      entry.broken = entry.shown;
+      this._syncFile(entry);
+    }, { capture: true });
     if (queue) {
       this.listen(this.refs.queueList, 'click', (event) => this._onQueueClick(/** @type {MouseEvent} */ (event)));
       this.listen(this.refs.queueList, 'keydown', (event) => this._onQueueKeydown(/** @type {KeyboardEvent} */ (event)));
@@ -794,8 +913,7 @@ export class Composer extends Component {
   clear() {
     this._input.value = '';
     this._mentions = [];
-    this._files = [];
-    this._renderFiles();
+    this._setFiles([]);
     this._showRefused('');
     this._closeMentions();
     this._afterTextChange();
@@ -805,25 +923,81 @@ export class Composer extends Component {
   /**
    * Shows Stop in place of Send while an agent works; Escape in the text then emits `stop`. When
    * busy ends, the first queued message is sent; the next waits for the next time it ends. Busy
-   * that ends while the composer is disabled sends when it is enabled again.
+   * that ends while the composer is disabled or held sends when that is over.
    * @param {boolean} busy
+   * @param {{stoppable?: boolean}} [options] `stoppable: false` for a run the reader may not stop,
+   * another person's in a shared conversation: Send stays Send and, with `queue`, queues; Escape
+   * stops nothing. Omitted, it is what the `stoppable` option says.
    * @returns {this}
    * @fires Composer#send
    * @fires Composer#dequeue
    */
-  setBusy(busy) {
+  setBusy(busy, options) {
     const ended = this._busy && !busy;
     this._busy = Boolean(busy);
+    this._stoppable = options?.stoppable === undefined ? this._stoppableRuns : Boolean(options.stoppable);
     // Working again takes the place of a send still owed: the next end of busy sends.
     if (this._busy) this._sendOwed = false;
+    else if (ended) this._sendOwed = true;
     this._syncSend();
-    if (ended) this._sendNextQueued();
+    this._resume();
     return this;
   }
 
-  /** @returns {boolean} Whether Stop is showing. */
+  /** @returns {boolean} Whether an agent is working, whoever may stop it. */
   isBusy() {
     return this._busy;
+  }
+
+  /**
+   * Makes messages wait while the application gets something ready that the next one depends on: a
+   * setting being saved, a connection. The text stays editable and focused. Send, or the send key,
+   * then keeps the message in the box and shows that it waits; it goes as a normal `send` when the
+   * hold ends. Changing the message, or Escape, takes it back. With `queue`, a message written while
+   * the agent works still queues, and a queued one waits for the hold as well.
+   * @param {boolean} held
+   * @param {{hint?: string}} [options] `hint` says why, beside Send, while the hold lasts.
+   * @returns {this}
+   * @fires Composer#send
+   * @fires Composer#dequeue
+   */
+  setHeld(held, options) {
+    this._held = Boolean(held);
+    this._heldHint = this._held ? String(options?.hint ?? '') : '';
+    this._syncHint();
+    this._resume();
+    return this;
+  }
+
+  /** @returns {boolean} Whether `setHeld()` makes messages wait. */
+  isHeld() {
+    return this._held;
+  }
+
+  /**
+   * Says whether there is something to send though the text is empty and no file is attached here:
+   * for an application that keeps the files itself. `send` then fires with the empty text. The
+   * composer does not know when that is over, so turn it off again when what was kept has gone.
+   * @param {boolean} sendable
+   * @returns {this}
+   */
+  setSendable(sendable) {
+    this._sendable = Boolean(sendable);
+    if (this._waiting && !this._message()) this._takeBack();
+    this._syncSend();
+    return this;
+  }
+
+  /**
+   * Does what the send key does with the message in the box: sends it, queues it, makes it wait, or
+   * nothing when there is nothing to send.
+   * @returns {this}
+   * @fires Composer#send
+   * @fires Composer#queue
+   */
+  send() {
+    if (!this._destroyed) this._send();
+    return this;
   }
 
   /**
@@ -855,7 +1029,7 @@ export class Composer extends Component {
 
   /**
    * Turns input on or off. Turned back on, it sends the queued message that an end of busy owed
-   * while it was off.
+   * while it was off, or the message that waits in the box.
    * @param {boolean} disabled
    * @returns {this}
    * @fires Composer#send
@@ -870,10 +1044,7 @@ export class Composer extends Component {
     }
     this._syncState();
     this._syncSend();
-    if (!this._disabled && this._sendOwed && !this._busy) {
-      this._sendOwed = false;
-      this._sendNextQueued();
-    }
+    this._resume();
     return this;
   }
 
@@ -904,11 +1075,17 @@ export class Composer extends Component {
     if (has('note')) this.setNote(String(partial.note ?? ''));
     if (has('submitKey')) this._submitKey = submitKeyOf(partial.submitKey);
     if (has('sendLabel')) this._sendLabel = sendLabelText(partial.sendLabel);
-    // Busy starting goes first and busy ending last, so a queued message waits for both changes.
-    const busy = has('busy') ? Boolean(partial.busy) : null;
-    if (busy === true) this.setBusy(true);
+    if (has('stoppable')) {
+      this._stoppableRuns = Boolean(partial.stoppable);
+      this._stoppable = this._stoppableRuns;
+    }
+    if (has('sendable')) this.setSendable(Boolean(partial.sendable));
+    // What holds messages back starts first and ends last, so none slips out between two changes.
+    if (partial.busy) this.setBusy(true);
+    if (partial.held) this.setHeld(true);
     if (has('disabled')) this.setDisabled(Boolean(partial.disabled));
-    if (busy === false) this.setBusy(false);
+    if (has('held') && !partial.held) this.setHeld(false);
+    if (has('busy') && !partial.busy) this.setBusy(false);
     this._syncSend();
     return this;
   }
@@ -927,9 +1104,10 @@ export class Composer extends Component {
   }
 
   /**
-   * Replaces the application's controls at the end of the bar. A control that held the focus and
-   * is among the new ones keeps it; otherwise the focus moves to the text. The composer neither
-   * destroys the controls that leave nor listens to the new ones. Emits nothing.
+   * Replaces the application's controls at the end of the bar, those of `addControl()` included. A
+   * control that held the focus and is among the new ones keeps it; otherwise the focus moves to the
+   * text. The composer neither destroys the controls that leave nor listens to the new ones. Emits
+   * nothing.
    * @param {Node[]} nodes
    * @returns {this}
    */
@@ -942,6 +1120,57 @@ export class Composer extends Component {
     if (!held) return this;
     if (box.contains(held)) held.focus({ preventScroll: true });
     else if (!this._input.disabled) this._input.focus();
+    return this;
+  }
+
+  /** @returns {Node[]} The application's controls, in the order they stand. */
+  getControls() {
+    return this._controls.map((entry) => entry.node);
+  }
+
+  /**
+   * Adds one control beside those that are there, so two features need not know of each other. A
+   * control that is there already moves to its new place. The others stay where they are, with their
+   * focus and open menus. Emits nothing.
+   * @param {Node} node
+   * @param {{order?: number}} [options] Controls stand in ascending `order`; `controls` and
+   * `setControls()` give 0, which is also the default. Equal orders keep the order they came in.
+   * @returns {this}
+   */
+  addControl(node, options) {
+    if (this._destroyed || typeof Node !== 'function' || !(node instanceof Node)) return this;
+    const order = Number(options?.order) || 0;
+    const box = /** @type {HTMLElement} */ (this.refs.controls);
+    const active = /** @type {HTMLElement|null} */ (box.ownerDocument.activeElement);
+    const rest = this._controls.filter((entry) => entry.node !== node);
+    const later = rest.findIndex((entry) => entry.order > order);
+    const place = later < 0 ? rest.length : later;
+    this._controls = [...rest.slice(0, place), { node, order }, ...rest.slice(place)];
+    // The application may have taken a control away by itself, so only one that is there is a mark.
+    const next = rest.slice(place).find((entry) => entry.node.parentNode === box)?.node ?? null;
+    if (node.parentNode !== box || node.nextSibling !== next) {
+      const held = active && node.contains(active) ? active : null;
+      box.insertBefore(node, next);
+      held?.focus({ preventScroll: true });
+    }
+    box.hidden = false;
+    return this;
+  }
+
+  /**
+   * Takes one control out of the bar and leaves it to the application. Focus it held goes to the
+   * text. A control that is not there changes nothing. Emits nothing.
+   * @param {Node} node
+   * @returns {this}
+   */
+  removeControl(node) {
+    if (this._destroyed || !this._controls.some((entry) => entry.node === node)) return this;
+    const box = /** @type {HTMLElement} */ (this.refs.controls);
+    const held = node.contains(box.ownerDocument.activeElement);
+    this._controls = this._controls.filter((entry) => entry.node !== node);
+    if (node.parentNode === box) box.removeChild(node);
+    box.hidden = this._controls.length === 0;
+    if (held && !this._input.disabled) this._input.focus();
     return this;
   }
 
@@ -959,9 +1188,31 @@ export class Composer extends Component {
     return this;
   }
 
+  /** @returns {boolean} Whether the `@` suggestions are open. False as soon as they close. */
+  isSuggesting() {
+    return this._mention !== null;
+  }
+
   /**
-   * Attaches files, as far as `accept` and `maxFiles` allow. Emits `attach` with the files taken;
-   * the hint names the ones that were not, and why.
+   * Writes a mention at the caret as picking it from the suggestions does, replacing any selection:
+   * a record found through one of `mentions.actions`. Emits `mention` and `input`.
+   * @param {MentionItem} item
+   * @returns {this}
+   * @fires Composer#mention
+   * @fires Composer#input
+   */
+  insertMention(item) {
+    if (this._destroyed || !isMentionItem(item)) return this;
+    const input = this._input;
+    const start = input.selectionStart ?? input.value.length;
+    this._writeMention(item, start, input.selectionEnd ?? start);
+    input.focus();
+    return this;
+  }
+
+  /**
+   * Attaches files, as far as `accept`, `maxFileSize` and `maxFiles` allow. Emits `attach` with the
+   * files taken; the hint names the ones that were not, and why.
    * @param {FileList|File[]} files
    * @returns {this}
    */
@@ -973,6 +1224,69 @@ export class Composer extends Component {
   /** @returns {File[]} The attached files. */
   getFiles() {
     return this._files.map((entry) => entry.file);
+  }
+
+  /** @returns {ComposerFile[]} The attached files with their ids and states, as copies. */
+  getAttachments() {
+    return this._files.map(attachmentOf);
+  }
+
+  /**
+   * Changes what is known of an attached file: where its upload is, or why it failed. Its chip
+   * changes in place. While a file is on its way, a message that is sent waits, and goes by itself
+   * once the last one is ready; a file that fails keeps the message back until it is tried again or
+   * removed. An id that is not attached, because the file has been removed meanwhile, changes
+   * nothing. Emits nothing but the `send` of a message that waited.
+   * @param {string} id The id `attach` reported.
+   * @param {ComposerFileUpdate} partial
+   * @returns {this}
+   * @fires Composer#send
+   */
+  setFile(id, partial) {
+    if (this._destroyed || !partial || typeof partial !== 'object') return this;
+    if (partial.status !== undefined && !isFileStatus(partial.status)) {
+      console.warn(`[zx.Composer] Unknown file status "${partial.status}"; the file keeps the status it has.`);
+    }
+    const key = String(id);
+    const entry = this._files.find((item) => item.id === key);
+    if (!entry) {
+      // Still being reported by `attach`: it is drawn with this state when the listener is done.
+      const incoming = this._incoming.find((item) => item.id === key);
+      if (incoming) Object.assign(incoming, fileState(incoming, partial));
+      return this;
+    }
+    const before = entry.status;
+    Object.assign(entry, fileState(entry, partial));
+    this._syncFile(entry);
+    if (before === 'error' && entry.status !== 'error') this._showRefused('');
+    if (entry.status === 'error' && before !== 'error') {
+      if (this._waiting) this._refuseFailed();
+      else this._announce(`${fileName(entry.file)}: ${this._fileWord(entry)}`, true);
+    }
+    this._syncSend();
+    this._resume();
+    return this;
+  }
+
+  /**
+   * Takes an attached file away. Called for one file from an `attach` listener, it keeps that file
+   * out. Emits nothing.
+   * @param {string} id The id `attach` reported.
+   * @returns {this}
+   */
+  removeFile(id) {
+    if (this._destroyed) return this;
+    const key = String(id);
+    this._incoming = this._incoming.filter((entry) => entry.id !== key);
+    const entry = this._files.find((item) => item.id === key);
+    if (!entry) return this;
+    const held = entry.chip?.contains(this.el.ownerDocument.activeElement);
+    this._takeBack();
+    this._setFiles(this._files.filter((item) => item !== entry));
+    this._showRefused('');
+    this._syncSend();
+    if (held && !this._input.disabled) this._input.focus();
+    return this;
   }
 
   /**
@@ -1050,6 +1364,7 @@ export class Composer extends Component {
     this._clip = null;
     this._destroyed = true;
     this._queue = [];
+    for (const entry of this._files) releaseFile(entry);
     this._releaseQueueRoving();
     this._mentionSequence += 1;
     this._observer?.disconnect();
@@ -1083,6 +1398,7 @@ export class Composer extends Component {
 
   /** @private @returns {void} */
   _afterTextChange() {
+    this._takeBack();
     this._autosize();
     this._syncSend();
     this._saveDraft();
@@ -1127,10 +1443,12 @@ export class Composer extends Component {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
         const step = event.key === 'ArrowDown' ? 1 : -1;
-        this._highlight((mention.index + step + mention.items.length) % mention.items.length);
+        const count = mention.rows.length;
+        // With none highlighted, down goes to the first row and up to the last.
+        this._highlight(mention.index < 0 ? (step > 0 ? 0 : count - 1) : (mention.index + step + count) % count);
         return;
       }
-      if ((event.key === 'Enter' || event.key === 'Tab') && !event.shiftKey && !event.altKey
+      if (mention.index >= 0 && (event.key === 'Enter' || event.key === 'Tab') && !event.shiftKey && !event.altKey
         && !event.metaKey && !event.ctrlKey) {
         event.preventDefault();
         this._pickMention(mention.index);
@@ -1150,7 +1468,10 @@ export class Composer extends Component {
     } else if (event.key === 'Escape' && this._recording) {
       event.preventDefault();
       this._discardRecording();
-    } else if (event.key === 'Escape' && this._busy) {
+    } else if (event.key === 'Escape' && this._waiting) {
+      event.preventDefault();
+      this._takeBack(true);
+    } else if (event.key === 'Escape' && this._busy && this._stoppable) {
       event.preventDefault();
       this._stop();
     } else if (event.key === 'ArrowUp' && plain && this._input.value === '') {
@@ -1172,11 +1493,12 @@ export class Composer extends Component {
   _message() {
     const text = this._input.value.trim();
     const files = this.getFiles();
-    if (!text && !files.length) return null;
+    if (!text && !files.length && !this._sendable) return null;
     const trigger = this._mentionSource?.trigger ?? '@';
     return {
       text,
       files,
+      attachments: this.getAttachments(),
       mentions: mentionsInText(text, this._mentions, trigger).map((item) => ({ ...item })),
       context: this.getContext()
     };
@@ -1187,34 +1509,111 @@ export class Composer extends Component {
     // A recording is finished with Record or thrown away with Esc before anything is sent, and a
     // finished one is attached first.
     if (this._disabled || this._recording || this._clip) return;
-    if (this._busy) {
-      if (this.options.queue) this._enqueue();
-      return;
-    }
+    if (this._busy && !this.options.queue) return;
     const detail = this._message();
     if (!detail) return;
+    if (this._files.some((entry) => entry.status === 'error')) {
+      this._refuseFailed();
+      return;
+    }
+    if (this._isHeldBack()) {
+      this._wait();
+      return;
+    }
+    if (this._busy) {
+      this._enqueue();
+      return;
+    }
     const event = this.emit('send', detail, { honorDomCancellation: true });
     if (event.defaultPrevented || this._destroyed) return;
     this.clear();
   }
 
+  /**
+   * Whether the message in the box has to wait: for a file on its way, for the hold to end, or for
+   * a run to end that nothing can queue behind. A hold does not keep a message from being queued.
+   * @private
+   * @returns {boolean}
+   */
+  _isHeldBack() {
+    if (this._files.some(isPending)) return true;
+    return this._busy ? !this.options.queue : this._held;
+  }
+
+  /** Keeps the message in the box until nothing holds it, and says so once. @private @returns {void} */
+  _wait() {
+    if (this._waiting) return;
+    this._waiting = true;
+    this._refused = '';
+    this._recordFailed = false;
+    this._syncSend();
+    this._syncHint();
+    this._announce(this._quietHint(), true);
+  }
+
+  /**
+   * Stops the message in the box from going by itself: it has changed, or the reader asked.
+   * @private
+   * @param {boolean} [spoken=false] Whether the status says so, for a reader who changed nothing.
+   * @returns {void}
+   */
+  _takeBack(spoken = false) {
+    if (!this._waiting) return;
+    this._waiting = false;
+    this._syncSend();
+    this._syncHint();
+    this._announce(spoken ? this.msg('composer.notSent') : '', spoken);
+  }
+
+  /** Says which files keep the message from going. It no longer waits for them. @private @returns {void} */
+  _refuseFailed() {
+    this._takeBack();
+    const failed = this._files.filter((entry) => entry.status === 'error').map((entry) => entry.file);
+    this._showRefused(this.msg('composer.failed', this._fileNames(failed)));
+  }
+
+  /**
+   * Sends what had to wait, once nothing holds it: first the queued message an end of busy owed,
+   * then the message in the box. That one joins the queue behind any that are still in it.
+   * @private
+   * @returns {void}
+   * @fires Composer#send
+   * @fires Composer#queue
+   * @fires Composer#dequeue
+   */
+  _resume() {
+    let behind = false;
+    if (this._sendOwed && !this._busy && !this._held && !this._disabled) {
+      this._sendOwed = false;
+      this._sendNextQueued();
+      behind = this._queue.length > 0;
+    }
+    // A `send` listener may get here while a queued message is going; what is left goes after it.
+    if (!this._waiting || this._sendingQueued || this._destroyed || this._disabled || this._isHeldBack()) return;
+    this._takeBack();
+    if (behind && !this._busy) this._enqueue();
+    else this._send();
+  }
+
   /** @private @returns {void} @fires Composer#stop */
   _stop() {
-    if (!this._busy) return;
+    if (!this._busy || !this._stoppable) return;
     this.emit('stop', {});
   }
 
   /**
    * The Send button's glyph, text, name and readiness. With `sendLabel` the text is visible and is
-   * the name; without it the button is a glyph named by `aria-label` alone.
+   * the name; without it the button is a glyph named by `aria-label` alone. While the message waits
+   * the glyph is a spinner.
    * @private
    * @returns {void}
    */
   _syncSend() {
     const button = /** @type {HTMLButtonElement} */ (this.refs.send);
-    const busy = this._busy;
+    const busy = this._busy && this._stoppable;
+    const waiting = this._waiting && !busy;
     const mode = busy ? 'stop' : 'send';
-    const drawn = `${mode}\n${this._submitKey}\n${this._sendLabel}`;
+    const drawn = `${mode}\n${this._submitKey}\n${this._sendLabel}\n${waiting}`;
     if (drawn !== this._sendDrawn) {
       this._sendDrawn = drawn;
       const chord = this._submitKey === 'mod+enter' ? 'Mod+Enter' : 'Enter';
@@ -1223,7 +1622,9 @@ export class Composer extends Component {
       const keys = busy ? 'Escape' : (chord === 'Enter' ? 'Enter' : `${apple ? 'Meta' : 'Control'}+Enter`);
       const shown = keyLabels(busy ? 'Escape' : chord, { apple }).join(apple ? '' : '+');
       button.dataset.mode = mode;
-      const glyph = icon(busy ? 'square' : 'arrow-up', { size: ICON_SIZE.control });
+      const glyph = waiting ? spinner({ size: 'sm', kind: 'current' }) : icon(busy ? 'square' : 'arrow-up', { size: ICON_SIZE.control });
+      if (waiting) button.setAttribute('aria-busy', 'true');
+      else button.removeAttribute('aria-busy');
       if (this._sendLabel) button.replaceChildren(glyph, h('span', { class: 'zx-composer__send-label' }, name));
       else button.replaceChildren(glyph);
       button.setAttribute('aria-label', name);
@@ -1231,13 +1632,15 @@ export class Composer extends Component {
       button.title = `${name} (${shown})`;
     }
     // Never disabled while the composer is live: a disabled button drops the focus it holds.
-    const empty = !this._input.value.trim() && !this._files.length;
-    button.setAttribute('aria-disabled', String(!busy && (empty || Boolean(this._recording || this._clip))));
+    const empty = !this._input.value.trim() && !this._files.length && !this._sendable;
+    const idle = empty || waiting || Boolean(this._recording || this._clip) || (this._busy && !this.options.queue);
+    button.setAttribute('aria-disabled', String(!busy && idle));
   }
 
   /**
-   * The quiet text beside Send: the files that were not attached, else why the queue refused, else
-   * that the microphone is not available, else the application's.
+   * The quiet text beside Send: the files that were not attached or failed, else why the queue
+   * refused, else that the microphone is not available, else that the message waits and why, else
+   * the application's.
    * @private
    * @returns {void}
    */
@@ -1245,9 +1648,15 @@ export class Composer extends Component {
     const hint = /** @type {HTMLElement} */ (this.refs.hint);
     hint.textContent = this._refused || (this._queueRefused
       ? this.msg('composer.queueFull', this._queueLimit)
-      : (this._recordFailed ? this.msg('composer.recordFailed') : this._hint));
+      : (this._recordFailed ? this.msg('composer.recordFailed') : this._quietHint()));
     hint.toggleAttribute('data-refused', Boolean(this._refused));
     hint.hidden = !hint.textContent;
+  }
+
+  /** That the message waits, the hold's own hint, or the application's. @private @returns {string} */
+  _quietHint() {
+    const parts = [this._waiting ? this.msg('composer.waiting') : '', this._held ? this._heldHint : ''];
+    return parts.filter(Boolean).join(' · ') || this._hint;
   }
 
   /**
@@ -1366,7 +1775,7 @@ export class Composer extends Component {
     /** @param {unknown} items */
     const apply = (items) => {
       if (sequence !== this._mentionSequence || this._destroyed) return;
-      this._showMentions(found.start, caret, Array.isArray(items) ? items.filter(isMentionItem) : []);
+      this._showMentions(found, caret, Array.isArray(items) ? items.filter(isMentionItem) : []);
     };
     if (typeof source.items !== 'function') {
       apply(filterMentions(source.items, found.query));
@@ -1376,50 +1785,49 @@ export class Composer extends Component {
     try {
       result = source.items(found.query);
     } catch {
-      this._closeMentions();
+      apply([]);
       return;
     }
     if (result && typeof (/** @type {Promise<unknown>} */ (result)).then === 'function') {
-      /** @type {Promise<MentionItem[]>} */ (result).then(apply, () => {
-        if (sequence === this._mentionSequence) this._closeMentions();
-      });
+      /** @type {Promise<MentionItem[]>} */ (result).then(apply, () => apply([]));
     } else {
       apply(result);
     }
   }
 
   /**
+   * Draws the matches and, below them, the actions. Actions alone are not highlighted: what was typed
+   * may be no mention at all, and Enter has to go on sending it.
    * @private
-   * @param {number} start Offset of the trigger.
+   * @param {{start: number, query: string}} found Where the trigger is, and what follows it.
    * @param {number} end Caret offset.
    * @param {MentionItem[]} items
    * @returns {void}
    */
-  _showMentions(start, end, items) {
-    if (!items.length) {
+  _showMentions({ start, query }, end, items) {
+    const actions = this._mentionSource?.actions ?? [];
+    /** @type {SuggestionRow[]} */
+    const rows = [
+      ...items.map((item) => ({ id: `item ${item.id}`, item, action: null })),
+      ...actions.map((action) => ({ id: `action ${action.id}`, item: null, action }))
+    ];
+    if (!rows.length) {
       this._closeMentions();
       return;
     }
     const list = /** @type {HTMLElement} */ (this.refs.list);
     // Opened again while leaving: the exit reverses from where it got to.
     if (!this._position) this._releaseSuggestions();
-    const highlighted = this._mention?.items[this._mention.index];
-    const kept = highlighted ? items.findIndex((item) => String(item.id) === String(highlighted.id)) : -1;
-    this._mention = { start, end, items, index: Math.max(0, kept) };
-    list.replaceChildren(...items.map((item, index) => {
-      const face = this._mentionFace(item);
-      const word = face?.getActivityWord() ?? null;
-      return h('div', {
-        class: 'zx-composer__option', role: 'option', id: `${list.id}-${index}`,
-        ariaSelected: 'false', dataset: { index: String(index) },
-        // An agent's activity is in its face and dot; the name says it too, after the label.
-        ariaLabel: word ? [String(item.label), word, item.description ? String(item.description) : null].filter(Boolean).join(', ') : null
-      },
-      face ? face.toElement() : item.icon ? icon(item.icon, { size: ICON_SIZE.control }) : null,
-      h('span', { class: 'zx-composer__option-text' },
-        h('span', { class: 'zx-composer__option-label' }, String(item.label)),
-        item.description ? h('span', { class: 'zx-composer__option-description' }, String(item.description)) : null));
-    }));
+    const highlighted = this._mention?.rows[this._mention.index]?.id;
+    const kept = rows.findIndex((row) => row.id === highlighted);
+    const index = kept >= 0 ? kept : (items.length ? 0 : -1);
+    this._mention = { start, end, query, rows, index };
+    const options = rows.map((row, at) => this._suggestion(row, at));
+    // With actions the matches scroll on their own above them, so the actions stay in view.
+    list.replaceChildren(...(actions.length ? [
+      items.length ? h('div', { class: 'zx-composer__matches' }, ...options.slice(0, items.length)) : null,
+      h('div', { class: 'zx-composer__actions' }, ...options.slice(items.length))
+    ].filter((node) => node !== null) : options));
     if (!this._position) {
       list.hidden = false;
       this._position = position(/** @type {HTMLElement} */ (this.refs.frame), list, {
@@ -1430,8 +1838,32 @@ export class Composer extends Component {
     }
     this._input.setAttribute('aria-autocomplete', 'list');
     this._input.setAttribute('aria-controls', list.id);
-    this._highlight(this._mention.index);
-    this._announce(items.length === 1 ? this.msg('composer.match') : this.msg('composer.matches', items.length));
+    if (index < 0) this._input.removeAttribute('aria-activedescendant');
+    else this._highlight(index);
+    this._announce(rows.length === 1 ? this.msg('composer.match') : this.msg('composer.matches', rows.length));
+  }
+
+  /**
+   * One row of the suggestions: something to mention, or an action.
+   * @private
+   * @param {SuggestionRow} row
+   * @param {number} index
+   * @returns {HTMLElement}
+   */
+  _suggestion({ item, action }, index) {
+    const { label, description, icon: glyph } = /** @type {MentionItem|MentionAction} */ (item ?? action);
+    const face = item ? this._mentionFace(item) : null;
+    const word = face?.getActivityWord() ?? null;
+    return h('div', {
+      class: 'zx-composer__option', role: 'option', id: `${this.refs.list.id}-${index}`,
+      ariaSelected: 'false', dataset: { index: String(index) },
+      // An agent's activity is in its face and dot; the name says it too, after the label.
+      ariaLabel: word ? [String(label), word, description ? String(description) : null].filter(Boolean).join(', ') : null
+    },
+    face ? face.toElement() : glyph ? icon(glyph, { size: ICON_SIZE.control }) : null,
+    h('span', { class: 'zx-composer__option-text' },
+      h('span', { class: 'zx-composer__option-label' }, String(label)),
+      description ? h('span', { class: 'zx-composer__option-description' }, String(description)) : null));
   }
 
   /**
@@ -1441,9 +1873,9 @@ export class Composer extends Component {
    */
   _highlight(index) {
     const mention = this._mention;
-    if (!mention || !Number.isInteger(index) || !mention.items[index]) return;
+    if (!mention || !mention.rows[index]) return;
     mention.index = index;
-    const options = /** @type {HTMLElement[]} */ (Array.from(this.refs.list.children));
+    const options = /** @type {HTMLElement[]} */ (Array.from(this.refs.list.querySelectorAll('[role="option"]')));
     options.forEach((option, at) => option.setAttribute('aria-selected', String(at === index)));
     this._input.setAttribute('aria-activedescendant', options[index].id);
     options[index].scrollIntoView?.({ block: 'nearest' });
@@ -1509,22 +1941,49 @@ export class Composer extends Component {
   }
 
   /**
-   * Writes `@<label> ` where the mention was typed and records the item.
+   * Picks a row: writes the mention where it was typed, or takes what was typed away and reports the
+   * action, with the caret where the mention was.
    * @private
    * @param {number} index
    * @returns {void}
    * @fires Composer#mention
+   * @fires Composer#mentionaction
    */
   _pickMention(index) {
     const mention = this._mention;
-    const item = mention?.items[index];
-    if (!mention || !item) return;
+    const row = mention?.rows[index];
+    if (!mention || !row) return;
+    if (row.item) {
+      this._writeMention(row.item, mention.start, mention.end);
+      return;
+    }
+    const input = this._input;
+    const action = /** @type {MentionAction} */ (row.action);
+    input.setRangeText('', mention.start, mention.end, 'end');
+    this._closeMentions();
+    this._afterTextChange();
+    this.emit('mentionaction', { id: action.id, query: mention.query, action: { ...action } });
+    this.emit('input', { text: input.value });
+  }
+
+  /**
+   * Writes `@<label> ` over a stretch of the text and records the item.
+   * @private
+   * @param {MentionItem} item
+   * @param {number} start
+   * @param {number} end
+   * @returns {void}
+   * @fires Composer#mention
+   */
+  _writeMention(item, start, end) {
     const input = this._input;
     const trigger = this._mentionSource?.trigger ?? '@';
-    const text = `${trigger}${item.label} `;
-    const rest = input.value.slice(mention.end).replace(/^ /, '');
-    input.value = `${input.value.slice(0, mention.start)}${text}${rest}`;
-    const caret = mention.start + text.length;
+    const before = input.value.slice(0, start);
+    // A mention opens a word: right after a letter it would mention nobody.
+    const text = `${before && !/\s$/.test(before) ? ' ' : ''}${trigger}${item.label} `;
+    const rest = input.value.slice(end).replace(/^ /, '');
+    input.value = `${before}${text}${rest}`;
+    const caret = start + text.length;
     input.setSelectionRange(caret, caret);
     this._closeMentions();
     this._mentions = [...this._mentions.filter((entry) => String(entry.id) !== String(item.id)), item];
@@ -1604,7 +2063,7 @@ export class Composer extends Component {
    */
   _sendQueued() {
     if (this._busy || this._destroyed) return;
-    if (this._disabled) {
+    if (this._disabled || this._held) {
       this._sendOwed = true;
       return;
     }
@@ -1664,8 +2123,7 @@ export class Composer extends Component {
     const { queue, item } = removeFromQueue(this._queue, id);
     if (!item) return;
     this._queue = queue;
-    this._files = item.files.map((file) => ({ id: uid('zx-composer-file'), file }));
-    this._renderFiles();
+    this._setFiles(item.attachments.map((attachment) => fileEntry(attachment.id, attachment.file, attachment)));
     this._showRefused('');
     this.setValue(item.text);
     this._mentions = item.mentions.map((mention) => ({ ...mention }));
@@ -1748,7 +2206,7 @@ export class Composer extends Component {
     const count = item.files.length;
     return h('li', { class: 'zx-composer__queued', dataset: { queued: item.id } },
       h('span', { class: 'zx-composer__queued-text', id: textId },
-        item.text || item.files.map((file) => file.name).join(', ')),
+        item.text || item.files.map((file) => file.name).join(', ') || this.msg('composer.queueEmpty')),
       item.text && count
         ? h('span', { class: 'zx-composer__queued-meta' },
           count === 1 ? this.msg('composer.queueFile') : this.msg('composer.queueFiles', count))
@@ -1823,20 +2281,31 @@ export class Composer extends Component {
     const limit = Number(this.options.maxFiles) || 0;
     const room = Math.max(0, limit - this._files.length);
     const given = files.filter((file) => file && typeof file === 'object');
-    const accepted = given.filter((file) => fromPicker || voice || acceptsFile(file, this.options.accept));
-    const taken = accepted.slice(0, room);
+    const { accept, maxFileSize } = this.options;
+    const accepted = given.filter((file) => fromPicker || voice || acceptsFile(file, accept));
     const wrongType = given.filter((file) => !accepted.includes(file));
-    const tooMany = accepted.slice(room);
+    const tooLarge = accepted.filter((file) => isTooLarge(file, maxFileSize));
+    // A file that is too large takes no place from one that is not.
+    const fitting = accepted.filter((file) => !tooLarge.includes(file));
+    const taken = fitting.slice(0, room);
+    const tooMany = fitting.slice(room);
     const refused = [
       wrongType.length ? this.msg('composer.refusedType', this._fileNames(wrongType)) : '',
+      tooLarge.length ? this.msg('composer.refusedSize', formatFileSize(maxFileSize, { standard: 'si' }), this._fileNames(tooLarge)) : '',
       tooMany.length ? this.msg('composer.refusedLimit', limit, this._fileNames(tooMany)) : ''
     ].filter(Boolean).join(' · ');
     if (taken.length) {
-      const event = this.emit('attach', { files: [...taken] });
+      const entries = taken.map((file) => fileEntry(uid('zx-composer-file'), file));
+      // The listener starts the uploads, so `setFile()` has to know the files before they are in.
+      const outer = this._incoming;
+      this._incoming = [...outer, ...entries];
+      const event = this.emit('attach', { files: [...taken], attachments: entries.map(attachmentOf) });
       if (this._destroyed) return;
-      if (!event.defaultPrevented) {
-        for (const file of taken) this._files.push({ id: uid('zx-composer-file'), file });
-        this._renderFiles();
+      const kept = entries.filter((entry) => this._incoming.includes(entry));
+      this._incoming = outer;
+      if (!event.defaultPrevented && kept.length) {
+        this._takeBack();
+        this._setFiles([...this._files, ...kept]);
         this._syncSend();
       }
     }
@@ -1850,7 +2319,7 @@ export class Composer extends Component {
    * @returns {string}
    */
   _fileNames(files) {
-    const names = files.map((file) => String(file.name ?? '').trim()).filter(Boolean);
+    const names = files.map(fileName).filter(Boolean);
     if (files.length <= NAMED_FILES && names.length === files.length) return names.join(', ');
     return files.length === 1 ? this.msg('composer.queueFile') : this.msg('composer.queueFiles', files.length);
   }
@@ -1915,7 +2384,8 @@ export class Composer extends Component {
    */
   _placeControls(nodes) {
     const box = /** @type {HTMLElement} */ (this.refs.controls);
-    const list = (Array.isArray(nodes) ? nodes : []).filter((node) => typeof Node === 'function' && node instanceof Node);
+    const list = [...new Set(Array.isArray(nodes) ? nodes : [])].filter((node) => typeof Node === 'function' && node instanceof Node);
+    this._controls = list.map((node) => ({ node, order: 0 }));
     box.replaceChildren(...list);
     box.hidden = list.length === 0;
   }
@@ -1948,6 +2418,7 @@ export class Composer extends Component {
     /** @type {NonNullable<Composer['_recording']>} */
     const session = { stream: null, recorder: null, chunks: [], started: 0, timer: 0 };
     this._recording = session;
+    this._takeBack();
     this._showRefused('');
     if (this._recordFailed) {
       this._recordFailed = false;
@@ -2167,18 +2638,119 @@ export class Composer extends Component {
     else this._context.push(entry);
   }
 
-  /** @private @returns {void} */
+  /**
+   * Replaces the attached files, and lets go of those that leave.
+   * @private
+   * @param {FileEntry[]} files
+   * @returns {void}
+   */
+  _setFiles(files) {
+    for (const entry of this._files) if (!files.includes(entry)) releaseFile(entry);
+    this._files = files;
+    this._renderFiles();
+  }
+
+  /**
+   * Draws the attached files. A chip that is there stays the same element, so it keeps its focus and
+   * its picture; new ones go to the end, which is where files are added.
+   * @private
+   * @returns {void}
+   */
   _renderFiles() {
     const list = /** @type {HTMLElement} */ (this.refs.files);
     list.hidden = this._files.length === 0;
-    list.replaceChildren(...this._files.map(({ id, file }) => this._chip({
-      kind: 'file',
-      id,
-      label: String(file.name || ''),
-      glyph: 'file',
-      meta: Number.isFinite(file.size) ? formatFileSize(file.size, { decimals: 0, standard: 'si' }) : ''
-    })));
+    const chips = this._files.map((entry) => {
+      entry.chip ??= this._chip({ kind: 'file', id: entry.id, label: fileName(entry.file), glyph: 'file', meta: '' });
+      this._syncFile(entry);
+      return entry.chip;
+    });
+    for (const chip of Array.from(list.children)) {
+      if (!chips.includes(/** @type {HTMLElement} */ (chip))) chip.remove();
+    }
+    for (const chip of chips) if (chip.parentNode !== list) list.append(chip);
     this._syncRecord();
+  }
+
+  /**
+   * The word a file's chip shows for its status: the application's, else FileItem's. Empty for a file
+   * that is there.
+   * @private
+   * @param {FileEntry} entry
+   * @returns {string}
+   */
+  _fileWord(entry) {
+    const key = STATUS_KEYS[entry.status];
+    return entry.statusLabel ?? (key ? this.msg(key) : '');
+  }
+
+  /**
+   * Brings a file's chip in step with its state: the picture, spinner or glyph; the size, or the
+   * status in a word with its percentage; Retry on a failure; and the line of progress.
+   * @private
+   * @param {FileEntry} entry
+   * @returns {void}
+   */
+  _syncFile(entry) {
+    const chip = entry.chip;
+    if (!chip) return;
+    const { file, status, progress } = entry;
+    const name = fileName(file);
+    const pending = isPending(entry);
+    const measured = pending && progress !== null;
+    if (status === 'ready') delete chip.dataset.status;
+    else chip.dataset.status = status;
+
+    // A picture is asked for once, and one that could not be drawn is not asked for again.
+    if (this.options.thumbnails && !entry.thumbnail && !entry.url && /^image\//.test(file.type)) entry.url = URL.createObjectURL(file);
+    const source = entry.thumbnail ?? entry.url ?? '';
+    const shown = source && source !== entry.broken ? source : (pending && !measured ? 'spinner' : 'glyph');
+    if (shown !== entry.shown) {
+      entry.shown = shown;
+      const visual = shown === 'glyph' ? icon('file', { size: ICON_SIZE.chip })
+        : shown === 'spinner' ? spinner({ size: 'sm', kind: 'current' })
+          : h('img', { class: 'zx-composer__thumb', src: shown, alt: '', draggable: 'false' });
+      chip.firstElementChild?.replaceWith(visual);
+    }
+
+    const word = this._fileWord(entry);
+    const size = Number.isFinite(file.size) ? formatFileSize(file.size, { decimals: 0, standard: 'si' }) : '';
+    const text = word ? [word, measured ? formatPercent(progress / 100) : ''].filter(Boolean).join(' ') : size;
+    const remove = /** @type {HTMLButtonElement} */ (chip.querySelector('[data-remove]'));
+    let meta = chip.querySelector('.zx-composer__chip-meta');
+    if (!text) meta?.remove();
+    else {
+      if (!meta) {
+        meta = h('span', { class: 'zx-composer__chip-meta' });
+        chip.querySelector('.zx-composer__chip-label')?.after(meta);
+      }
+      if (meta.textContent !== text) meta.textContent = text;
+    }
+
+    const retry = /** @type {HTMLButtonElement|null} */ (chip.querySelector('[data-retry]'));
+    if (status === 'error' && entry.retry) {
+      if (!retry) {
+        remove.before(h('button', {
+          type: 'button', class: 'zx-icon-btn zx-composer__remove', title: this.msg('composer.retry', name),
+          ariaLabel: this.msg('composer.retry', name), disabled: this._disabled, dataset: { retry: entry.id }
+        }, icon('reload', { size: ICON_SIZE.chip })));
+      } else retry.disabled = this._disabled;
+    } else if (retry) {
+      if (retry === chip.ownerDocument.activeElement) remove.focus();
+      retry.remove();
+    }
+    remove.disabled = this._disabled;
+
+    let track = /** @type {HTMLElement|null} */ (chip.querySelector('[role="progressbar"]'));
+    if (!measured) track?.remove();
+    else {
+      if (!track) {
+        track = h('span', { class: 'zx-composer__chip-progress', role: 'progressbar', ariaValuemin: '0', ariaValuemax: '100' });
+        chip.append(track);
+      }
+      track.setAttribute('aria-label', `${name}: ${word}`);
+      track.setAttribute('aria-valuenow', String(Math.round(progress)));
+      track.style.setProperty('--zx-composer-progress', String(progress / 100));
+    }
   }
 
   /** @private @returns {void} */
@@ -2210,13 +2782,18 @@ export class Composer extends Component {
   }
 
   /**
-   * Removes the chip whose button was pressed, and keeps the focus in the list.
+   * Removes the chip whose button was pressed, and keeps the focus in the list; or reports Retry on a
+   * file that failed.
    * @private
    * @param {MouseEvent} event
    * @returns {void}
    * @fires Composer#remove
+   * @fires Composer#retry
    */
   _onChipClick(event) {
+    const retry = /** @type {HTMLElement|null} */ (/** @type {Element|null} */ (event.target)?.closest?.('[data-retry]'));
+    const failed = retry && !this._disabled ? this._files.find((item) => item.id === retry.dataset.retry) : null;
+    if (failed) this.emit('retry', { id: failed.id, file: failed.file, attachment: attachmentOf(failed) });
     const button = /** @type {HTMLElement|null} */ (/** @type {Element|null} */ (event.target)?.closest?.('[data-remove]'));
     if (!button || this._disabled) return;
     const id = String(button.dataset.remove);
@@ -2229,14 +2806,15 @@ export class Composer extends Component {
     if (kind === 'file') {
       const entry = this._files.find((item) => item.id === id);
       if (!entry) return;
-      this._files = this._files.filter((item) => item !== entry);
-      this._renderFiles();
+      this._takeBack();
+      this._setFiles(this._files.filter((item) => item !== entry));
       this._showRefused('');
       this._syncSend();
       detail = { kind, id, file: entry.file };
     } else {
       const chip = this._context.find((item) => item.id === id);
       if (!chip) return;
+      this._takeBack();
       this.removeContext(id);
       detail = { kind, id, chip: { ...chip } };
     }
@@ -2244,6 +2822,54 @@ export class Composer extends Component {
     (rest[Math.min(place, rest.length - 1)] ?? this._input).focus();
     this.emit('remove', /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (detail)));
   }
+}
+
+/**
+ * An attached file as the composer keeps it: the file and its state, the chip that draws it, the
+ * object URL made for its picture, what the chip shows in front of the name, and a picture that
+ * turned out not to be one.
+ * @typedef {import('./files.js').FileState & {id: string, file: File, chip: HTMLElement|null,
+ *   url: string|null, shown: string, broken: string|null}} FileEntry
+ */
+
+/**
+ * A row of the suggestions: something to mention, or an action.
+ * @typedef {{id: string, item: MentionItem|null, action: MentionAction|null}} SuggestionRow
+ */
+
+/**
+ * @param {string} id
+ * @param {File} file
+ * @param {Partial<import('./files.js').FileState>} [state] The state it comes back with.
+ * @returns {FileEntry}
+ */
+function fileEntry(id, file, state) {
+  return { ...fileState(null, state), id, file, chip: null, url: null, shown: 'glyph', broken: null };
+}
+
+/**
+ * What the application is told of an attached file.
+ * @param {FileEntry} entry
+ * @returns {ComposerFile}
+ */
+function attachmentOf({ id, file, status, progress, statusLabel, thumbnail }) {
+  return { id, file, status, progress, statusLabel, thumbnail };
+}
+
+/** Lets go of a file that leaves the composer. @param {FileEntry} entry @returns {void} */
+function releaseFile(entry) {
+  if (entry.url) {
+    // A picture still loading would look for a URL that is gone.
+    entry.chip?.querySelector('img')?.removeAttribute('src');
+    URL.revokeObjectURL(entry.url);
+  }
+  entry.url = null;
+  entry.chip = null;
+}
+
+/** @param {File} file @returns {string} */
+function fileName(file) {
+  return String(file.name ?? '').trim();
 }
 
 /**
@@ -2272,6 +2898,7 @@ function copyQueued(item) {
   return {
     ...item,
     files: [...item.files],
+    attachments: item.attachments.map((attachment) => ({ ...attachment })),
     mentions: item.mentions.map((mention) => ({ ...mention })),
     context: item.context.map((chip) => ({ ...chip }))
   };
@@ -2297,14 +2924,16 @@ function sendLabelText(value) {
 
 /**
  * @param {ComposerOptions['mentions']} mentions
- * @returns {{trigger: string, items: MentionSource['items']}|null}
+ * @returns {{trigger: string, items: NonNullable<MentionSource['items']>, actions: MentionAction[]}|null}
  */
 function normalizeMentionSource(mentions) {
   if (!mentions || typeof mentions !== 'object') return null;
-  const items = mentions.items;
-  if (!Array.isArray(items) && typeof items !== 'function') return null;
+  const given = Array.isArray(mentions.items) || typeof mentions.items === 'function' ? mentions.items : null;
+  const actions = (Array.isArray(mentions.actions) ? mentions.actions : [])
+    .filter(isMentionItem).map((action) => ({ ...action, id: String(action.id) }));
+  if (!given && !actions.length) return null;
   const trigger = typeof mentions.trigger === 'string' && mentions.trigger ? mentions.trigger : '@';
-  return { trigger, items };
+  return { trigger, items: given ?? [], actions };
 }
 
 /**
@@ -2393,11 +3022,13 @@ function isApplePlatform() {
 }
 
 /** Fired when the message is sent; preventable, which keeps the text and files. @event Composer#send @type {CustomEvent<ComposerSendDetail>} */
-/** Fired when Stop is pressed, or Escape in the text while busy. @event Composer#stop @type {CustomEvent<Record<string, never>>} */
+/** Fired when Stop is pressed, or Escape in the text while the agent works and the reader may stop it. @event Composer#stop @type {CustomEvent<Record<string, never>>} */
 /** Fired when the reader changes the text. @event Composer#input @type {CustomEvent<{text: string}>} */
-/** Fired before files are attached; preventable. @event Composer#attach @type {CustomEvent<{files: File[]}>} */
+/** Fired before files are attached; preventable. @event Composer#attach @type {CustomEvent<ComposerAttachDetail>} */
+/** Fired when Retry is pressed on a file that failed; the composer changes nothing itself. @event Composer#retry @type {CustomEvent<ComposerRetryDetail>} */
 /** Fired after the reader removes an attachment or a context chip. @event Composer#remove @type {CustomEvent<ComposerRemoveDetail>} */
 /** Fired when a suggestion is picked. @event Composer#mention @type {CustomEvent<{item: MentionItem}>} */
+/** Fired when a row of `mentions.actions` is picked. @event Composer#mentionaction @type {CustomEvent<ComposerMentionActionDetail>} */
 /** Fired when a command is chosen. @event Composer#command @type {CustomEvent<{item: LauncherItem}>} */
 /** Fired when one of the extra tools is pressed; the composer changes nothing itself. @event Composer#tool @type {CustomEvent<ComposerToolDetail>} */
 /** Fired when a message is added to the queue. @event Composer#queue @type {CustomEvent<ComposerQueueDetail>} */

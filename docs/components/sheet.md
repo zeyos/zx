@@ -19,7 +19,8 @@ When a Dock adopts it, the Sheet becomes an opaque layout surface instead.
 - **Methods** — `open()`, `close(result?)`, `setSide(side)`, `getSide()`, `setSize(size)`,
   `isModal()`, `isDocked()`, `isOpen()`, `getSize()`, `snapTo(target)`, plus Dialog's `setTitle()`, `setContent()`,
   `setButtons()`, `addView()`, `showView()`.
-- **Events** — `open`, `close {result}`, `cancel {reason}` (preventable; raised by Escape, the ✕,
+- **Events** — `open`, `close {result}`, `closed {result}` (when the exit is over, as in Modal),
+  `cancel {reason}` (preventable; raised by Escape, the ✕,
   a backdrop click or outside press, and a dismissing drag — see Modal's **Dismissal**),
   `resize {size, ratio}`, `dockchange {docked, dock}`.
 - **Docked** — a sheet has two lives, and it does not choose between them: `Dock.adopt(sheet)`

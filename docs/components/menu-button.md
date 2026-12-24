@@ -6,7 +6,8 @@ Full reference: https://zx.zeyos.com/docs/llms.md · Live demo: https://zx.zeyos
 
 A button that opens a `role="menu"`.
 
-- **Options** — `label`, `icon`, `kind`, `placement`, and a shared `items` entry model:
+- **Options** — `label`, `icon`, `kind`, `placement`, `styled: true` (`false` gives an existing button
+  the menu and its semantics and leaves its look alone), and a shared `items` entry model:
   - `'-'` or `{type: 'separator'}` draws a separator; `{type: 'heading', label}` draws a visible,
     non-interactive heading.
   - Actions keep `label`, `icon`, `value`, `disabled`, `danger`, and `onselect`, and may add
@@ -29,8 +30,9 @@ A button that opens a `role="menu"`.
     `AccountMenu` takes the same entries; `ContextMenu`, which closes on every activation, leaves
     them out.
 - **Methods** — `setItems()`, `open({returnFocus})`, `close()`, `toggle()` (opens when closed,
-  closes when open, moves no focus), `isOpen()`, `setLabel()`, `getTrigger()`, `getPanel()`,
-  `focusFirst({returnFocus})`, `focusLast({returnFocus})`.
+  closes when open, moves no focus), `isOpen()`, `setLabel()`, `setIcon(name|null)` (for a menu whose
+  glyph shows what is chosen), `getTrigger()`, `getPanel()`, `focusFirst({returnFocus})`,
+  `focusLast({returnFocus})`.
 - **Events** — `select {value, item}`, `open`, `close`.
 - **Focus return** — choosing an item closes the menu and returns focus to the trigger before the
   `select` event and the item's `onselect` run, so a dialog they open returns to the trigger when

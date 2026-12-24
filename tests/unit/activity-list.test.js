@@ -98,6 +98,9 @@ test('a compact list keeps every entry on one line with the time at the trailing
   assert.match(compact('.zx-activity-item__header'), /display:\s*flex/);
   assert.match(compact('.zx-activity-item__header'), /flex-wrap:\s*nowrap/);
   // Actor and summary are one sentence that wraps as text and takes the free space.
-  assert.match(compact('.zx-activity-item__heading'), /display:\s*block/);
+  const itemCss = readFileSync(
+    new URL('../../src/components/activity-item/activity-item.css', import.meta.url), 'utf8'
+  );
+  assert.doesNotMatch(/\n\.zx-activity-item__heading\s*\{([^}]*)\}/.exec(itemCss)?.[1] ?? 'display: flex', /display:/);
   assert.match(compact('.zx-activity-item__heading'), /flex:\s*1 1 auto/);
 });

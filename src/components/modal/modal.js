@@ -15,10 +15,20 @@ const FOCUSABLE_SELECTOR = [
   'textarea:not([disabled])', '[contenteditable="true"]', '[tabindex]:not([tabindex="-1"])'
 ].join(',');
 
+/** The viewport `fullscreen: 'auto'` fills: narrower than this a floating panel is mostly margin. */
+const SMALL_SCREEN = '(max-width: 639.98px)';
+
+/**
+ * When a dialog fills the screen instead of floating over the page: `'auto'` while the viewport is
+ * narrower than 640px, `'always'`, or `false` for never.
+ * @typedef {'auto'|'always'|false} ModalFullscreen
+ */
 /**
  * @typedef {Object} ModalOptions
  * @property {Node|string|number|{toElement: () => Node|null}|null} [content=null] Modal content.
  * @property {string|number} [width='auto'] CSS width, or a pixel width when numeric.
+ * @property {ModalFullscreen} [fullscreen=false] When the dialog fills the screen. It then stands on
+ *   an opaque surface and carries `data-fullscreen`; its width applies again as soon as it floats.
  * @property {boolean} [closable=true] Whether Escape may close the modal.
  * @property {boolean} [lightDismiss=false] Whether a backdrop click closes the modal. Like every
  *   dismissal by the reader, it raises a preventable `cancel` first.
@@ -26,6 +36,7 @@ const FOCUSABLE_SELECTOR = [
  * @property {Element|string|null} [scope=null] Element whose nearest Zx theme scope owns the overlay; defaults to the opener. Resolved on every open, so a scope connected after construction still owns it.
  * @property {(event: CustomEvent<Record<string, never>>) => void} [onopen] Open event listener.
  * @property {(event: CustomEvent<{result: unknown}>) => void} [onclose] Close event listener.
+ * @property {(event: CustomEvent<{result: unknown}>) => void} [onclosed] Listener for the end of the exit.
  * @property {(event: CustomEvent<ModalCancelDetail>) => void} [oncancel] Cancel event listener.
  */
 /**
@@ -50,6 +61,7 @@ const FOCUSABLE_SELECTOR = [
  * one a non-modal subclass uses.
  * @fires Modal#open
  * @fires Modal#close
+ * @fires Modal#closed
  * @fires Modal#cancel
  * @extends {Component<ModalOptions>}
  */
@@ -60,6 +72,7 @@ export class Modal extends Component {
   static defaults = {
     content: null,
     width: 'auto',
+    fullscreen: false,
     closable: true,
     lightDismiss: false,
     destroyOnClose: false,
@@ -82,6 +95,10 @@ export class Modal extends Component {
   #backdropPress = false;
   /** Set once `destroy()` has finished; a close queued before it then settles nothing. */
   #destroyed = false;
+  /** The close whose exit is not over yet: its result, until `closed` reports it. */
+  #leaving = /** @type {{result: unknown}|null} */ (null);
+  /** Stops waiting for that exit. */
+  #cancelExit = /** @type {(() => void)|null} */ (null);
 
   /**
    * Creates a modal in the configured theme scope, or at document level when none is present.
@@ -92,6 +109,7 @@ export class Modal extends Component {
     super(null, options);
     this.#setWidth(this.options.width);
     replaceContent(this.refs.content, this.options.content);
+    this.#watchScreen(this.options.fullscreen);
 
     /*
      * Escape on a modal presentation is answered here rather than by the browser's close request.
@@ -214,6 +232,7 @@ export class Modal extends Component {
   _present() {
     this.#attributeModal = false;
     this._show();
+    this.#forgetExit();
     this.#presentation += 1;
     this.#syncModality();
   }
@@ -360,15 +379,36 @@ export class Modal extends Component {
       : this.#pendingResults.get(closingPresentation);
     if (closingPresentation !== undefined) this.#pendingResults.delete(closingPresentation);
     const result = pending ? pending.result : (this.el.returnValue || undefined);
+    const leaving = { result };
+    this.#leaving = leaving;
     this.emit('close', { result });
-    // After the exit: removing the dialog at once would cut it short. Opened again meanwhile, it
-    // stays; its next close destroys it.
-    if (this.options.destroyOnClose && !this.#destroying) {
-      afterMotion(this.el, () => {
-        if (!this.#destroying && !this._isShown()) this.destroy();
-      });
+    // A listener may have opened the dialog again, or destroyed it, which reports the end itself.
+    if (this.#leaving === leaving && !this.#destroying) {
+      this.#cancelExit = afterMotion(this.el, () => this.#finishClose());
     }
     return true;
+  }
+
+  /**
+   * Reports the end of an exit, once per close, and destroys the dialog when it asked for that:
+   * removing it any earlier would cut the exit short. A dialog opened again meanwhile is not
+   * leaving any more; its next close starts over.
+   * @returns {void}
+   * @fires Modal#closed
+   */
+  #finishClose() {
+    const leaving = this.#leaving;
+    this.#forgetExit();
+    if (!leaving) return;
+    this.emit('closed', { result: leaving.result });
+    if (this.options.destroyOnClose && !this.#destroying && !this._isShown()) this.destroy();
+  }
+
+  /** Stops waiting for an exit, without reporting its end. @returns {void} */
+  #forgetExit() {
+    this.#cancelExit?.();
+    this.#cancelExit = null;
+    this.#leaving = null;
   }
 
   /**
@@ -403,12 +443,21 @@ export class Modal extends Component {
       target.focus();
       return;
     }
-    // A panel holding nothing focusable has to take focus itself, and is made focusable only for
-    // that: `tabindex="-1"` is programmatic focus, so it adds nothing to the Tab order, and
-    // `data-zx-focus="container"` (set in `render()`) keeps the focus ring off the surface.
+    this._focusPanel();
+  }
+
+  /**
+   * Puts focus on the panel itself, where no control in it can take it.
+   *
+   * It is made focusable only for that: `tabindex="-1"` is programmatic focus, so it adds nothing to
+   * the Tab order, and `data-zx-focus="container"` (set in `render()`) keeps the focus ring off the
+   * surface.
+   * @returns {void}
+   */
+  _focusPanel() {
     const panel = /** @type {HTMLElement} */ (this.el);
     if (!panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
-    panel.focus();
+    panel.focus({ preventScroll: true });
   }
 
   /**
@@ -510,6 +559,16 @@ export class Modal extends Component {
   }
 
   /**
+   * Changes the width, open or closed. A dialog that fills the screen takes it once it floats again.
+   * @param {string|number} size CSS width, or a pixel width when numeric.
+   * @returns {this}
+   */
+  setSize(size) {
+    this.#setWidth(size);
+    return this;
+  }
+
+  /**
    * Closes and removes the owned dialog. Safe to call repeatedly.
    * @returns {void}
    */
@@ -527,9 +586,25 @@ export class Modal extends Component {
       this.#nativeClosingPresentations.length = 0;
       this._settleClose(this.#presentation);
     }
+    // The exit ends here: whoever frees what the dialog held on `closed` hears it while it is whole.
+    this.#finishClose();
     this._releaseOverlay();
     super.destroy();
     this.#destroyed = true;
+  }
+
+  /**
+   * Marks the dialog while it fills the screen, following a rotated phone or a resized window.
+   * @param {unknown} fullscreen The `fullscreen` option.
+   * @returns {void}
+   */
+  #watchScreen(fullscreen) {
+    if (fullscreen === 'always') this.el.toggleAttribute('data-fullscreen', true);
+    if (fullscreen !== 'auto' || typeof matchMedia !== 'function') return;
+    const small = matchMedia(SMALL_SCREEN);
+    const sync = () => this.el.toggleAttribute('data-fullscreen', small.matches);
+    this.listen(small, 'change', sync);
+    sync();
   }
 
   /** @param {string|number} width @returns {void} */
@@ -549,8 +624,17 @@ export class Modal extends Component {
  */
 
 /**
- * Fired after the native dialog closes.
+ * Fired after the native dialog closes. Its exit animation is still running: content that is to go
+ * with the dialog goes on `closed`.
  * @event Modal#close
+ * @type {CustomEvent<{result: unknown}>}
+ */
+
+/**
+ * Fired once the exit is over, with the result `close` had — at once where nothing moves — and
+ * before `destroyOnClose` or `destroy()` removes the dialog. Every `close` is followed by one,
+ * unless the dialog is opened again first.
+ * @event Modal#closed
  * @type {CustomEvent<{result: unknown}>}
  */
 

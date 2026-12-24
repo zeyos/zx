@@ -15,6 +15,10 @@ import { createReaders, isBranch, pathTo } from '../tree/hierarchy.js';
  * @property {unknown[]} [path=[]] Initially selected node IDs, from the root down.
  * @property {((node: TreeNode) => Promise<TreeNode[]>|TreeNode[])|null} [load=null] Lazy child loader.
  * @property {((node: TreeNode) => Node|string|null)|null} [preview=null] Renderer for the leaf preview pane.
+ * @property {'double'|'single'} [activation='double'] How a pointer activates a leaf. `'double'`: a
+ *   click selects and a double click activates. `'single'`, for a browser that opens what is clicked:
+ *   a click selects and activates. A branch opens its column with a click in both, and Enter
+ *   activates the selected leaf in both.
  * @property {string} [rootLabel=''] Accessible name of the first column.
  * @property {number} [columnWidth=220] Column width in pixels.
  * @property {number|string|null} [height=320] Component height in pixels or any CSS length.
@@ -24,8 +28,16 @@ import { createReaders, isBranch, pathTo } from '../tree/hierarchy.js';
  *   message ("Empty"). Null shows none.
  * @property {Record<string, string>|Record<string, Record<string, string>>} [msg] Localized messages.
  * @property {(event: CustomEvent<{path: unknown[], nodes: TreeNode[], node: TreeNode|null}>) => void} [onchange] Path listener.
- * @property {(event: CustomEvent<{node: TreeNode, id: unknown}>) => void} [onactivate] Activation listener.
+ * @property {(event: CustomEvent<FinderActivateDetail>) => void} [onactivate] Activation listener.
  * @property {(event: CustomEvent<{error: Error, node: TreeNode, id: unknown}>) => void} [onerror] Loader-failure listener.
+ */
+
+/**
+ * @typedef {Object} FinderActivateDetail
+ * @property {TreeNode} node The activated leaf.
+ * @property {unknown} id Its ID.
+ * @property {'click'|'dblclick'|'keyboard'} source What activated it: a click of `activation:
+ *   'single'`, a double click, or Enter.
  */
 
 /**
@@ -52,6 +64,7 @@ export class Finder extends Component {
     path: [],
     load: null,
     preview: null,
+    activation: 'double',
     rootLabel: '',
     columnWidth: 220,
     height: 320,
@@ -316,7 +329,22 @@ export class Finder extends Component {
     if (!row) return;
     const { column, index } = this._locate(row);
     if (column < 0) return;
+    const node = this._columnNodes(column)[index];
+    const again = event.detail > 1 && this._path.length === column + 1
+      && Object.is(this._path[column], node && this._readers.value(node));
     void this._selectAt(column, index, { focus: true });
+    // The second click of a double click adds nothing. A listener of `change` may have ended it all.
+    if (this.options.activation !== 'single' || !node || again || this._destroyed || this._isBranch(node)) return;
+    this._activate(node, 'click');
+  }
+
+  /**
+   * @param {TreeNode} node Leaf.
+   * @param {FinderActivateDetail['source']} source What activated it.
+   * @returns {void}
+   */
+  _activate(node, source) {
+    this.emit('activate', { node, id: this._readers.value(node), source });
   }
 
   /** @param {MouseEvent} event @returns {void} */
@@ -328,7 +356,7 @@ export class Finder extends Component {
     // Branches open on double-click; only leaves are "activated".
     if (!node) return;
     if (this._isBranch(node)) void this._enter(column, index);
-    else this.emit('activate', { node, id: this._readers.value(node) });
+    else if (this.options.activation !== 'single') this._activate(node, 'dblclick');
   }
 
   /** @param {KeyboardEvent} event @returns {void} */
@@ -384,7 +412,7 @@ export class Finder extends Component {
         const node = nodes[current];
         if (!node) return;
         if (this._isBranch(node)) void this._enter(column, current);
-        else this.emit('activate', { node, id: this._readers.value(node) });
+        else this._activate(node, 'keyboard');
         return;
       }
       default:
@@ -551,5 +579,5 @@ export class Finder extends Component {
 }
 
 /** Path change. @event Finder#change @type {CustomEvent<{path: unknown[], nodes: TreeNode[], node: TreeNode|null}>} */
-/** Leaf activated by Enter or double-click. @event Finder#activate @type {CustomEvent<{node: TreeNode, id: unknown}>} */
+/** Leaf activated by Enter, a double click, or with `activation: 'single'` a click. @event Finder#activate @type {CustomEvent<FinderActivateDetail>} */
 /** A lazy loader rejected. @event Finder#error @type {CustomEvent<{error: Error, node: TreeNode, id: unknown}>} */

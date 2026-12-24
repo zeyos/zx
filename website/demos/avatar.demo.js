@@ -1,4 +1,4 @@
-import { Avatar, button, h } from '../../src/index.js';
+import { AgentAvatar, Avatar, button, h } from '../../src/index.js';
 
 /** A team as a directory returns it: names only, no pictures. */
 const TEAM = ['Ada Lovelace', 'Grace Hopper', 'Katherine Johnson', 'Alan Turing', 'Barbara Liskov',
@@ -123,6 +123,25 @@ export default {
         const avatar = new Avatar(null, { name: 'Alex Vale', src: '/missing-avatar-for-demo.png', size: 56 });
         cleanup(() => avatar.destroy());
         return avatar.toElement();
+      }
+    },
+    {
+      title: 'What somebody did',
+      blurb: 'badge puts a glyph on the corner of a picture, for a history: who approved, who uploaded, '
+        + 'who called. It takes the place of the presence or activity dot, on AgentAvatar too. kind '
+        + 'colours it as on Badge; label joins the accessible name and is its tooltip.',
+      layout: 'row',
+      render: ({ cleanup }) => {
+        const avatars = [
+          new Avatar(null, { name: 'Ada Lovelace', label: 'Ada Lovelace', size: 'sm', badge: { icon: 'check', kind: 'success', label: 'Approved' } }),
+          new Avatar(null, { name: 'Grace Hopper', label: 'Grace Hopper', badge: { icon: 'edit', label: 'Edited' } }),
+          new AgentAvatar(null, { name: 'Ledger', label: 'Ledger', badge: { icon: 'warning', kind: 'warning', label: 'Found a difference' } }),
+          new Avatar(null, { name: 'Alan Turing', label: 'Alan Turing', size: 'lg', badge: { icon: 'x', kind: 'danger', label: 'Declined' } }),
+          new AgentAvatar(null, { name: 'Scout', label: 'Scout', size: 'lg', badge: { icon: 'search', kind: 'accent', label: 'Researched' } })
+        ];
+        cleanup(() => avatars.forEach((avatar) => avatar.destroy()));
+        return avatars.map((avatar) => h('div', { class: 'demo-field' }, avatar.toElement(),
+          h('span', { class: 'demo-caption' }, avatar.toElement().getAttribute('aria-label'))));
       }
     }
   ]

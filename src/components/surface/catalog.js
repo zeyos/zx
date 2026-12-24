@@ -297,7 +297,8 @@ const NODES = {
       kind: prop('string', { required: true, enum: ['bar', 'line', 'pie', 'doughnut'], option: 'type' }),
       data: prop('ChartData', { required: true, option: 'data' }),
       label: prop('string', { required: true, max: LIMITS.label, option: 'label' }),
-      description: prop('string', { max: LIMITS.description, option: 'description' })
+      description: prop('string', { max: LIMITS.description, option: 'description' }),
+      empty: prop('string', { max: LIMITS.label, option: 'emptyText' })
     }
   },
   empty: {
@@ -1371,7 +1372,7 @@ const NODE_NOTES = Object.freeze({
   badge: 'A short status word.',
   ref: 'A record of the application, drawn with its own name and icon.',
   link: 'An external link.',
-  chart: 'A chart; its data table is always offered. `data` is `{"labels": […], "datasets": [{"label", "data": […]}]}`.',
+  chart: 'A chart; its data table is always offered. `data` is `{"labels": […], "datasets": [{"label", "data": […]}]}`; `empty` is what it says without any figures.',
   empty: 'An empty state: nothing to show, and why.',
   stack: 'Lays out its children one under the other.',
   columns: 'Lays out its children side by side, one column when narrow.',

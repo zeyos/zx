@@ -63,7 +63,9 @@ function doneRun() {
     workMs: 1_002_000,
     tokens: [214_800, 18_620],
     cost: { amount: 1.74, budget: 2, currency: 'EUR' },
-    model: 'Large, hosted in the EU'
+    model: 'Large, hosted in the EU',
+    agent: FINANCE_AGENT,
+    smile: false
   };
 }
 
@@ -224,7 +226,8 @@ export default {
     {
       title: 'Done, near its budget',
       blurb: 'With a budget the cost is a meter read as "€1.74 of €2.00". It turns to the warning '
-        + 'tone from 80% and to the danger tone at 100%.',
+        + 'tone from 80% and to the danger tone at 100%. A finished agent smiles; with smile: false its '
+        + 'face rests.',
       layout: 'stack',
       width: '360px',
       render: ({ cleanup }) => {

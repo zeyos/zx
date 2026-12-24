@@ -19,7 +19,9 @@ through `role="img"`; everything else is plain text and needs no ARIA.
   accent nor the status set, so a project tagged red never reads as an error. When `tone` is set it
   decides the colour and `kind` is ignored for it; every `variant` still applies (soft: tinted,
   borderless; solid: filled with the tone's ink; outline). The badge carries `data-tone`. Badges
-  are sentence case.
+  are sentence case. `data-kind`, `data-tone`, `data-variant` and `data-size` belong to the badge: any
+  `data-tone`, a word like `success` included, turns a status pill into a tag, so mark a state of the
+  application with an attribute of its own.
 - **Two shapes, one construction** — a status is a pill (`--zx-radius-full`); give a workflow state
   `dot: true`, a 6px dot centred in the pill's round end. A tag (any badge with a `tone`) has small
   corners (`--zx-radius-md`). Both are one fill and no line, 12px at weight 500 at either size,

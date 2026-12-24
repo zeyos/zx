@@ -5,11 +5,18 @@ import { ICON_SIZE, icon } from '../../core/icons.js';
 import { uid } from '../../core/util.js';
 import { renderRowActions, rowActionMenu, setRowActionsTabbable } from '../../internal/row-actions.js';
 import {
-  AppRailPresenter as MinimizedPresenter, appNavAgentWord, appNavIcon, appNavName, normalizeAppItems
+  AppRailPresenter as MinimizedPresenter, appNavAgentWord, appNavIcon, appNavName, isFolderDestination, isNavDestination,
+  normalizeAppItems, pressedState, syncPressed, writePressed
 } from '../../internal/app-rail.js';
 import { ModuleBar, liftSections, moduleOf } from '../module-bar/module-bar.js';
 import { Tooltip } from '../tooltip/tooltip.js';
 import { NavBrowser } from './nav-browser.js';
+
+/** How long a drag rests on a closed folder or section before it opens, in milliseconds. */
+const SPRING_DELAY = 700;
+
+/** How far past the marked row a drag may stray, into the gap between two rows, and keep it marked. */
+const DROP_SLACK = 4;
 
 /** The modules layout's presentations, widest first. */
 const PRESENTATIONS = Object.freeze(['expanded', 'compact', 'collapsed']);
@@ -17,16 +24,19 @@ const PRESENTATIONS = Object.freeze(['expanded', 'compact', 'collapsed']);
 /** @typedef {import('../../internal/app-rail.js').AppNavItem} AppNavItem */
 /** @typedef {import('../../internal/app-rail.js').AppNavInput} AppNavInput */
 /** @typedef {import('../../internal/app-rail.js').AppNavSelectDetail} AppNavSelectDetail */
+/** @typedef {{item: AppNavItem, id: string|number, event: DragEvent}} AppNavDropDetail */
 /** @typedef {import('../module-bar/module-bar.js').ModuleItem} ModuleItem */
 /** @typedef {import('../module-bar/module-bar.js').ModuleInput} ModuleInput */
 /**
- * A module in the modules layout: a `ModuleItem` whose panel may carry content of its own.
- * @typedef {ModuleItem & {header?: Node|{toElement: () => Node|null}, content?: Node|{toElement: () => Node|null}}} AppSidebarModule
+ * A module in the modules layout: a `ModuleItem` whose panel may carry content of its own: a `header`
+ * above its menu, `content` below it, and a `footer` that stays at the bottom of the panel while the
+ * rest scrolls. A footer alone gives a module no panel.
+ * @typedef {ModuleItem & {header?: Node|{toElement: () => Node|null}, content?: Node|{toElement: () => Node|null}, footer?: Node|{toElement: () => Node|null}}} AppSidebarModule
  */
 /**
  * A module of the modules layout as an application writes it: its menu may hold section headings
  * without an `id`.
- * @typedef {ModuleInput & {header?: Node|{toElement: () => Node|null}, content?: Node|{toElement: () => Node|null}}} AppSidebarModuleInput
+ * @typedef {ModuleInput & {header?: Node|{toElement: () => Node|null}, content?: Node|{toElement: () => Node|null}, footer?: Node|{toElement: () => Node|null}}} AppSidebarModuleInput
  */
 /**
  * A heading over modules of the modules layout, as an application writes it: an item that says
@@ -35,6 +45,9 @@ const PRESENTATIONS = Object.freeze(['expanded', 'compact', 'collapsed']);
  * @property {boolean} section Makes the item a heading over its `children`.
  * @property {string} label The heading.
  * @property {string|number} [id] Identifier; generated when left out.
+ * @property {boolean|{label?: string, placeholder?: string}} [search] While the strip prints the
+ *   modules' names, a search button in the heading that opens the navigation search over these
+ *   modules and their menus.
  * @property {Array<AppSidebarModuleInput|AppSidebarModuleSectionInput>} [children] The modules under the heading.
  */
 /**
@@ -88,7 +101,15 @@ const PRESENTATIONS = Object.freeze(['expanded', 'compact', 'collapsed']);
  * @property {number} [openDelay=80] Minimized flyout hover-open delay.
  * @property {number} [closeDelay=160] Minimized flyout crossing grace.
  * @property {(item: AppNavItem, context: Record<string, any>) => Node|null} [renderIcon] Optional host icon renderer.
+ * @property {((item: AppNavItem, event: DragEvent) => boolean)|null} [droppable=null] Whether a row of
+ *   the expanded menu takes what is being dragged over it. Asked for every `dragenter` and `dragover`
+ *   on a row, several times a second, so that it can read the modifier keys and set
+ *   `event.dataTransfer.dropEffect`; until the drop a browser shows a page only the types of what is
+ *   dragged (`event.dataTransfer.types`). It is also asked about the rows inside a closed folder or
+ *   section the drag rests on, which opens when one of them, or the folder itself, would take it.
+ *   Sections and disabled items take no drop. Without it the menu listens to no drag.
  * @property {(event: CustomEvent<AppNavSelectDetail>) => void} [onselect] Preventable action listener.
+ * @property {(event: CustomEvent<AppNavDropDetail>) => void} [onitemdrop] Listener for a drop on a row `droppable` accepted.
  * @property {(event: CustomEvent<{item: AppNavItem|null, id: string|number|null, expanded: boolean|null, ids: Array<string|number>}>) => void} [onbranchchange] Branch-state listener.
  * @property {(event: CustomEvent<{item: AppNavItem|null, id: string|number|null, collapsed: boolean|null, ids: Array<string|number>}>) => void} [onsectionchange] Section-state listener.
  * @property {(event: CustomEvent<{collapsed: boolean}>) => void} [oncollapsechange] Presentation-state listener.
@@ -102,6 +123,7 @@ const PRESENTATIONS = Object.freeze(['expanded', 'compact', 'collapsed']);
  * vertical and horizontal descendants use pointer-, focus-, and keyboard-accessible flyouts. The
  * modules layout puts a `ModuleBar` of the top level beside a panel with the current module's menu.
  * @fires AppSidebar#select
+ * @fires AppSidebar#itemdrop
  * @fires AppSidebar#branchchange
  * @fires AppSidebar#sectionchange
  * @fires AppSidebar#collapsechange
@@ -137,7 +159,8 @@ export class AppSidebar extends Component {
     railFooter: null,
     openDelay: 80,
     closeDelay: 160,
-    renderIcon: null
+    renderIcon: null,
+    droppable: null
   };
 
   /**
@@ -160,14 +183,14 @@ export class AppSidebar extends Component {
     const root = /** @type {HTMLElement} */ (this.el ?? h('div'));
     this.el = root;
     this._original = this._createdRoot ? null : snapshotTarget(root);
-    this._items = normalizeAppItems(this.options.items);
+    this._modules = this.options.layout === 'modules';
+    this._items = this._readItems(this.options.items);
     this._active = this.options.active;
     this._expanded = new Set(Array.isArray(this.options.expanded)
       ? this.options.expanded.map(String) : []);
     this._collapsed = Boolean(this.options.collapsed);
     this._orientation = this.options.orientation === 'horizontal' ? 'horizontal' : 'vertical';
     this._side = normalizeSide(this._orientation, this.options.side);
-    this._modules = this.options.layout === 'modules';
     /** @type {Set<string>} The sections that are closed, by id. */
     this._closedSections = new Set();
     /** @type {Map<string, AppNavItem>} The sections that fold, by id, in navigation order. */
@@ -191,6 +214,12 @@ export class AppSidebar extends Component {
     this._rowMenuList = null;
     /** @type {NavBrowser|null} The open navigation search, if any. */
     this._browser = null;
+    /** @type {string|null} The row a drag would drop on, by id. */
+    this._dropId = null;
+    /** @type {EventTarget|null} What the drag entered last: leaving that leaves the menu. */
+    this._dragTarget = null;
+    /** @type {{key: string, timer: ReturnType<typeof setTimeout>|undefined}|null} The closed folder or section the drag rests on. */
+    this._spring = null;
     root.replaceChildren();
     return root;
   }
@@ -202,7 +231,7 @@ export class AppSidebar extends Component {
    * @returns {this}
    */
   setItems(items) {
-    this._items = normalizeAppItems(items);
+    this._items = this._readItems(items);
     this._reconcileExpanded();
     this._reconcileSections();
     if (this._modules) {
@@ -214,6 +243,18 @@ export class AppSidebar extends Component {
       this._decorateRail();
     } else this._renderTree();
     return this;
+  }
+
+  /**
+   * Normalizes the items. A module is no folder: its tile shows its panel, so `destination` says
+   * nothing there.
+   * @param {unknown} items Items as the application wrote them.
+   * @returns {AppNavItem[]}
+   */
+  _readItems(items) {
+    const normalized = normalizeAppItems(items);
+    if (this._modules) for (const module of liftSections(normalized)) delete module.destination;
+    return normalized;
   }
 
   /**
@@ -265,6 +306,23 @@ export class AppSidebar extends Component {
       this._decorateRail();
     }
     if (this.refs.list) this._renderTree();
+    return this;
+  }
+
+  /**
+   * Switches one row on or off in place, in whichever presentation shows. Read for the rows
+   * `pressed` is for: without an `href`, and not a plain folder, a section or a module.
+   * @param {string|number} id Item id.
+   * @param {boolean|null} pressed New state; null makes the row a plain action again.
+   * @returns {this}
+   */
+  setPressed(id, pressed) {
+    const item = findItem(this._items, id);
+    if (!item) return this;
+    writePressed(item, pressed);
+    this._rail?.setPressed(id, pressed);
+    const control = this.refs.list ? controlFor(this.refs.list, 'data-app-nav-id', String(id)) : null;
+    if (control) syncPressed(control, item);
     return this;
   }
 
@@ -624,8 +682,9 @@ export class AppSidebar extends Component {
   /**
    * Does what a click on a destination in the menu does: fires the cancelable `select` event and,
    * unless it is prevented, follows the destination's `href` — in a new browsing context when it
-   * names a `target` other than `_self` — or calls its `invoke()`. A folder only ever opens in the
-   * menu, so it is not a destination here, nor is a section, a disabled item, or an unknown id.
+   * names a `target` other than `_self` — or calls its `invoke()`. A folder only opens in the menu,
+   * so it is not a destination here unless it is one there (`destination`); nor is a section, a
+   * disabled item, or an unknown id.
    * @param {string|number} id Destination id.
    * @param {{event?: Event}} [options={}] The event that led to it, passed on in `select`'s detail;
    *   omitted, an `activate` event stands in.
@@ -634,20 +693,21 @@ export class AppSidebar extends Component {
    */
   activate(id, { event } = {}) {
     const item = findItem(this._items, id);
-    if (!item || item.section || item.disabled || item.children?.length) return false;
+    if (!item || item.disabled || !isNavDestination(item)) return false;
+    const cause = event ?? new CustomEvent('activate', { cancelable: true });
     const selected = this.emit('select', {
       item,
       id: item.id,
       value: item.value ?? item.id,
       href: item.href ?? null,
-      event: event ?? new CustomEvent('activate', { cancelable: true })
+      event: cause
     });
     if (selected.defaultPrevented) return false;
     if (item.href) {
       // `href` was made safe when the items were read, as for the rendered link.
       if (item.target && item.target !== '_self') globalThis.open?.(item.href, item.target, 'noopener');
       else globalThis.location?.assign(item.href);
-    } else item.invoke?.();
+    } else item.invoke?.(cause);
     return true;
   }
 
@@ -694,8 +754,7 @@ export class AppSidebar extends Component {
         this.emit('sectionchange', { item: null, id: null, collapsed: null, ids: this.getCollapsedSections() });
       }
     }
-    const control = /** @type {HTMLElement|null} */ ([...(this.refs.list?.querySelectorAll('[data-app-nav-id]') ?? [])]
-      .find((element) => element.getAttribute('data-app-nav-id') === String(id)) ?? null);
+    const control = controlFor(this.refs.list, 'data-app-nav-id', String(id));
     control?.scrollIntoView?.({ block: 'nearest' });
     if (focus) control?.focus();
     return this;
@@ -708,6 +767,7 @@ export class AppSidebar extends Component {
     this._browser = null;
     this._modeAbort?.abort();
     this._modeAbort = null;
+    this._endDrag();
     for (const tooltip of this._stripTooltips.splice(0)) tooltip.destroy();
     this._dropRowActions({ menu: true });
     this._rail?.destroy();
@@ -720,13 +780,14 @@ export class AppSidebar extends Component {
   _renderMode() {
     this._modeAbort?.abort();
     this._modeAbort = new AbortController();
+    this._endDrag();
     this._dropRowActions({ menu: true });
     for (const tooltip of this._stripTooltips.splice(0)) tooltip.destroy();
     this._presentationGroup = null;
     this._rail?.destroy();
     this._rail = null;
     this._railExpandButton = null;
-    for (const key of ['expanded', 'list', 'collapse', 'rail', 'panelTitle', 'panelLead', 'panelContent', 'panelNav']) {
+    for (const key of ['expanded', 'list', 'collapse', 'rail', 'panelTitle', 'panelLead', 'panelContent', 'panelNav', 'panelFooter']) {
       delete this.refs[key];
     }
     this.el.replaceChildren();
@@ -796,6 +857,118 @@ export class AppSidebar extends Component {
     this._listenMode(list, 'keydown', (event) => this._onTreeKeydown(/** @type {KeyboardEvent} */ (event)));
     // The actions of the row holding focus are Tab stops; every other row's wait for the pointer.
     this._listenMode(list, 'focusin', (event) => this._syncActionStops(event.target));
+    if (typeof this.options.droppable !== 'function') return;
+    for (const type of ['dragenter', 'dragover']) {
+      this._listenMode(list, type, (event) => this._onDrag(/** @type {DragEvent} */ (event)));
+    }
+    this._listenMode(list, 'dragleave', (event) => {
+      // Entering the next element comes before leaving the last one, so leaving what was entered last
+      // leaves the menu. `relatedTarget` would say as much, but is null in Safari.
+      if (event.target === this._dragTarget) this._endDrag();
+    });
+    this._listenMode(list, 'drop', (event) => this._onDrop(/** @type {DragEvent} */ (event)));
+  }
+
+  /**
+   * A drag over the menu: marks the row that would take it, and starts the wait on a closed folder
+   * or section.
+   * @param {DragEvent} event `dragenter` or `dragover`.
+   * @returns {void}
+   */
+  _onDrag(event) {
+    if (event.type === 'dragenter') this._dragTarget = event.target;
+    const target = /** @type {Node|null} */ (event.target);
+    // Firefox reports text nodes.
+    const element = target instanceof Element ? target : target?.parentElement ?? null;
+    const heading = element?.closest('.zx-app-sidebar__section-header') ?? null;
+    const part = element?.closest('.zx-app-sidebar__item, .zx-app-sidebar__line') ?? null;
+    let control = heading ? null : rowControl(part?.closest('.zx-app-sidebar__row'));
+    if (!heading && !control && this._dropId !== null) {
+      // In the gap between two rows the last one keeps the mark, and gets the drop.
+      const last = controlFor(this.refs.list, 'data-app-nav-id', this._dropId);
+      const box = last?.getBoundingClientRect();
+      if (box && event.clientY >= box.top - DROP_SLACK && event.clientY <= box.bottom + DROP_SLACK) control = last;
+    }
+    const id = control?.getAttribute('data-app-nav-id') ?? null;
+    const item = id === null ? null : findItem(this._items, id);
+    const sectionId = heading?.querySelector('[data-app-nav-section]')?.getAttribute('data-app-nav-section') ?? null;
+    const section = sectionId === null ? null : this._sections.get(sectionId) ?? null;
+    // Asked of the rows inside first, so that the row's own answer has the last word on `dropEffect`.
+    this._awaitOpening(item, section, event);
+    const takes = item !== null && this._takesDrop(item, event);
+    if (takes) event.preventDefault();
+    this._markDrop(takes ? id : null);
+  }
+
+  /**
+   * The drop itself goes to the row that is marked; anything else is the browser's, or a handler's
+   * further out.
+   * @param {DragEvent} event
+   * @returns {void}
+   */
+  _onDrop(event) {
+    const item = this._dropId === null ? null : findItem(this._items, this._dropId);
+    this._endDrag();
+    if (!item) return;
+    event.preventDefault();
+    this.emit('itemdrop', { item, id: item.id, event });
+  }
+
+  /**
+   * @param {AppNavItem} item
+   * @param {DragEvent} event
+   * @returns {boolean} Whether a row takes what is dragged.
+   */
+  _takesDrop(item, event) {
+    return !item.section && !item.disabled && Boolean(this.options.droppable?.(item, event));
+  }
+
+  /**
+   * Opens a closed folder or section once the drag has rested on it, if it or anything inside would
+   * take the drop. The question is asked once, when the rest begins; moving within the row does not
+   * start it again.
+   * @param {AppNavItem|null} item The row the drag is over.
+   * @param {AppNavItem|null} section The collapsible section whose heading it is over.
+   * @param {DragEvent} event
+   * @returns {void}
+   */
+  _awaitOpening(item, section, event) {
+    const key = section ? `section:${section.id}` : `item:${item?.id}`;
+    const closed = section ? this._closedSections.has(String(section.id))
+      : Boolean(item?.children?.length && !item.disabled && !this._expanded.has(String(item.id)));
+    if (closed && this._spring?.key === key) return;
+    clearTimeout(this._spring?.timer);
+    this._spring = null;
+    const owner = section ?? item;
+    if (!closed || !owner) return;
+    /** @param {AppNavItem} entry @returns {boolean} */
+    const takes = (entry) => this._takesDrop(entry, event)
+      || (!entry.disabled && (entry.children ?? []).some(takes));
+    this._spring = { key, timer: undefined };
+    if (!takes(owner)) return;
+    this._spring.timer = setTimeout(() => {
+      this._spring = null;
+      if (section) this.toggleSection(owner.id);
+      else this.toggleBranch(owner.id);
+    }, SPRING_DELAY);
+  }
+
+  /** Moves the mark of the row that would take the drop. @param {string|null} id @returns {void} */
+  _markDrop(id) {
+    const marked = /** @type {HTMLElement|null} */ (this.refs.list?.querySelector('[data-state="dropping"]') ?? null);
+    const control = id === null ? null : controlFor(this.refs.list, 'data-app-nav-id', id);
+    this._dropId = control ? id : null;
+    if (marked === control) return;
+    delete marked?.dataset.state;
+    if (control) control.dataset.state = 'dropping';
+  }
+
+  /** Forgets the drag: the mark, and the wait on a closed folder. @returns {void} */
+  _endDrag() {
+    clearTimeout(this._spring?.timer);
+    this._spring = null;
+    this._dragTarget = null;
+    this._markDrop(null);
   }
 
   /** @returns {void} */
@@ -866,7 +1039,9 @@ export class AppSidebar extends Component {
       openDelay: this.options.openDelay,
       closeDelay: this.options.closeDelay,
       renderIcon: this.options.renderIcon,
+      ...(this.options.msg ? { msg: this.options.msg } : {}),
       onselect: (event) => this._onModuleSelect(event, expanded),
+      onsearch: (event) => this.openSearch(event.detail.id),
       onflyoutchange: (event) => this.emit('flyoutchange', event.detail)
     };
     for (const key of ['appearance', 'allModules', 'label']) {
@@ -874,7 +1049,7 @@ export class AppSidebar extends Component {
     }
     barOptions.labels = this._stripLabels();
     this._rail = new ModuleBar(host, barOptions);
-    for (const type of ['zx-select', 'zx-flyoutchange', 'zx-overflowchange', 'zx-allmodules']) {
+    for (const type of ['zx-select', 'zx-flyoutchange', 'zx-overflowchange', 'zx-allmodules', 'zx-search']) {
       this._listenMode(host, type, (event) => event.stopPropagation());
     }
     if (!expanded) return;
@@ -1036,14 +1211,15 @@ export class AppSidebar extends Component {
     const footer = h('footer', { class: 'zx-app-sidebar__footer' });
     appendSlot(footer, this.options.footer);
     footer.hidden = !footer.hasChildNodes();
+    const panelFooter = h('div', { class: 'zx-app-sidebar__panel-footer' });
     const panel = h('div', { class: 'zx-app-sidebar__panel', id: panelId },
       h('header', { class: 'zx-app-sidebar__header' },
         h('div', { class: 'zx-app-sidebar__header-content' }, title)),
       h('div', { class: 'zx-app-sidebar__panel-body' }, lead, nav, content),
-      footer);
+      panelFooter, footer);
     Object.assign(this.refs, {
       expanded: panel, list,
-      panelTitle: title, panelLead: lead, panelContent: content, panelNav: nav
+      panelTitle: title, panelLead: lead, panelContent: content, panelNav: nav, panelFooter
     });
     this._listenTree(list);
     this._renderPanelContent();
@@ -1072,16 +1248,17 @@ export class AppSidebar extends Component {
     return Boolean(tile);
   }
 
-  /** Puts the shown module's title, header, menu, and content into the panel. @returns {void} */
+  /** Puts the shown module's title, header, menu, content, and footer into the panel. @returns {void} */
   _renderPanelContent() {
     const module = this._shownModule();
-    const { expanded, panelTitle, panelLead, panelContent, panelNav } = this.refs;
+    const { expanded, panelTitle, panelLead, panelContent, panelNav, panelFooter } = this.refs;
     if (!panelTitle) return;
     if (expanded) expanded.hidden = module === null;
     panelTitle.textContent = module?.label ?? '';
     // Slot nodes already in place stay put, so a menu refresh never takes focus out of them.
     placeSlots(panelLead, [this.options.header, module?.header]);
     placeSlots(panelContent, [module?.content]);
+    placeSlots(panelFooter, [module?.footer]);
     /** @type {HTMLElement} */ (panelNav).hidden = !(module?.children?.length);
     this._renderTree();
   }
@@ -1213,12 +1390,18 @@ export class AppSidebar extends Component {
     // Focus on a section's search button, where the navigation search hands it back, comes back to
     // that button; focus on a row's action comes back to the row's own control.
     const search = inside ? active?.closest('[data-app-nav-search]')?.getAttribute('data-app-nav-search') ?? null : null;
+    // Focus on a folder's own toggle comes back to that toggle.
+    const toggle = inside ? active?.closest('[data-app-nav-toggle]')?.getAttribute('data-app-nav-toggle') ?? null : null;
     // Focus on a section's heading button comes back to that button.
     const section = inside ? active?.closest('[data-app-nav-section]')?.getAttribute('data-app-nav-section') ?? null : null;
-    const focused = inside && search === null && section === null
-      ? (active?.closest('[data-app-nav-id]') ?? rowControl(active?.closest('.zx-app-sidebar__row') ?? null))
-        ?.getAttribute('data-app-nav-id') ?? null
-      : null;
+    const owner = inside ? active?.closest('[data-app-nav-id], [data-app-nav-section]')
+      ?? rowControl(active?.closest('.zx-app-sidebar__row') ?? null) : null;
+    const focused = search === null && section === null && toggle === null
+      ? owner?.getAttribute('data-app-nav-id') ?? null : null;
+    // A row that is gone hands focus to the one that takes its place, or to the last; a heading that
+    // is gone — its section left, or no longer folds — to the top of the menu.
+    const place = section !== null ? 0
+      : Math.max(0, visibleTreeControls(this.refs.list).findIndex((control) => control === owner));
     this._dropRowActions({ menu: this._rowMenuList !== this.refs.list });
     this.refs.list.replaceChildren(...this._treeItems().map((item) => this._treeRow(item, 1)));
     if (this._strips.size > 0 && !this._rowMenu) {
@@ -1231,17 +1414,19 @@ export class AppSidebar extends Component {
       });
     }
     this._syncActive();
-    if (focused !== null) {
-      const replacement = [...this.refs.list.querySelectorAll('[data-app-nav-id]')]
-        .find((control) => control.getAttribute('data-app-nav-id') === focused) ?? null;
-      visibleTreeControl(replacement)?.focus();
-    } else if (search !== null) {
-      // A search button a closed section now hides hands focus to that section's heading.
-      visibleTreeControl(searchButton(this.refs.list, search))?.focus();
-    } else if (section !== null) {
-      // A heading that is gone — its section left, or no longer folds — hands focus to the menu.
-      (visibleTreeControl(sectionToggle(this.refs.list, section)) ?? visibleTreeControls(this.refs.list)[0])?.focus();
-    }
+    if (this._dropId !== null) this._markDrop(this._dropId);
+    /** @type {HTMLElement|null} */
+    let held;
+    if (focused !== null) held = controlFor(this.refs.list, 'data-app-nav-id', focused);
+    else if (toggle !== null) {
+      held = controlFor(this.refs.list, 'data-app-nav-toggle', toggle)
+        ?? controlFor(this.refs.list, 'data-app-nav-id', toggle);
+    } else if (search !== null) held = searchButton(this.refs.list, search);
+    else if (section !== null) held = sectionToggle(this.refs.list, section);
+    else return;
+    const controls = visibleTreeControls(this.refs.list);
+    // A control that is there but hidden hands focus to what hides it: a folder, or a section's heading.
+    (visibleTreeControl(held) ?? controls[Math.min(place, controls.length - 1)])?.focus();
   }
 
   /** @param {AppNavItem} item @param {number} level @returns {HTMLElement} */
@@ -1259,12 +1444,14 @@ export class AppSidebar extends Component {
       level,
       location: level === 1 ? 'root' : 'inline'
     });
-    const control = navControl(item, hasChildren, expanded, childId, visual);
+    const leads = isFolderDestination(item);
+    const control = navControl(item, hasChildren && !leads, expanded, leads ? null : childId, visual);
+    const toggle = leads ? this._folderToggle(item, expanded, childId) : null;
     const strip = this._renderRowActions(item);
     const row = h('li', {
       class: 'zx-app-sidebar__row',
       dataset: { level }
-    }, strip ? actionLine(control, strip.element) : control);
+    }, strip || toggle ? controlLine(control, toggle, strip?.element ?? null) : control);
     if (hasChildren) {
       row.append(h('ul', {
         class: 'zx-app-sidebar__sublist',
@@ -1273,6 +1460,26 @@ export class AppSidebar extends Component {
       }, children.map((child) => this._treeRow(child, level + 1))));
     }
     return row;
+  }
+
+  /**
+   * The button that opens and closes a folder whose own control goes somewhere. The tree's click and
+   * key handlers run it (`data-app-nav-toggle`), so a redraw adds no listener.
+   * @param {AppNavItem} item Folder.
+   * @param {boolean} expanded Whether it is open.
+   * @param {string|null} controls The id of its list.
+   * @returns {HTMLElement}
+   */
+  _folderToggle(item, expanded, controls) {
+    return /** @type {HTMLElement} */ (h('button', {
+      type: 'button',
+      class: 'zx-app-sidebar__toggle',
+      ariaLabel: this._message('appRail.subNavigation', '%1 sub-navigation', item.label),
+      ariaExpanded: String(expanded),
+      ariaControls: controls,
+      disabled: Boolean(item.disabled),
+      dataset: { appNavToggle: String(item.id) }
+    }, icon(expanded ? 'chevron-down' : 'chevron-right', { size: ICON_SIZE.chevron })));
   }
 
   /**
@@ -1390,6 +1597,12 @@ export class AppSidebar extends Component {
       this.toggleSection(sectionControl.dataset.appNavSection ?? '');
       return;
     }
+    const folderToggle = /** @type {HTMLElement|null} */ (/** @type {Element|null} */ (event.target)
+      ?.closest?.('[data-app-nav-toggle]') ?? null);
+    if (folderToggle && this.refs.list.contains(folderToggle)) {
+      this.toggleBranch(folderToggle.dataset.appNavToggle ?? '');
+      return;
+    }
     const actionControl = /** @type {HTMLElement|null} */ (/** @type {Element|null} */ (event.target)
       ?.closest?.('.zx-app-sidebar__actions [data-row-action]') ?? null);
     if (actionControl && this.refs.list.contains(actionControl)) {
@@ -1406,13 +1619,16 @@ export class AppSidebar extends Component {
       event.preventDefault();
       return;
     }
-    if (item.children?.length) this.toggleBranch(item.id);
-    else this._select(item, event);
+    if (isNavDestination(item)) this._select(item, event);
+    else this.toggleBranch(item.id);
   }
 
   /** @param {KeyboardEvent} event @returns {void} */
   _onTreeKeydown(event) {
-    const current = /** @type {Element|null} */ (event.target)?.closest?.('[data-app-nav-id], [data-app-nav-section]');
+    const toggle = /** @type {Element|null} */ (event.target)?.closest?.('[data-app-nav-toggle]');
+    // On a folder's own toggle the arrows act as on its row.
+    const current = toggle ? rowControl(toggle.closest('.zx-app-sidebar__row'))
+      : /** @type {Element|null} */ (event.target)?.closest?.('[data-app-nav-id], [data-app-nav-section]');
     if (!(current instanceof HTMLElement)) return;
     const sectionId = current.getAttribute('data-app-nav-section');
     const item = sectionId === null ? findItem(this._items, current.getAttribute('data-app-nav-id')) : null;
@@ -1485,7 +1701,7 @@ export class AppSidebar extends Component {
     if (selected.defaultPrevented) event.preventDefault();
     else if (!item.href) {
       event.preventDefault();
-      item.invoke?.();
+      item.invoke?.(event);
     }
   }
 
@@ -1522,8 +1738,7 @@ export class AppSidebar extends Component {
    */
   _markBranchMotion(key) {
     if (!this.refs.list) return;
-    const control = [...this.refs.list.querySelectorAll('[data-app-nav-id]')]
-      .find((candidate) => candidate.getAttribute('data-app-nav-id') === key) ?? null;
+    const control = controlFor(this.refs.list, 'data-app-nav-id', key);
     const sublist = control?.closest('.zx-app-sidebar__row')?.querySelector(':scope > .zx-app-sidebar__sublist');
     if (sublist instanceof HTMLElement) sublist.dataset.branchMotion = 'expand';
   }
@@ -1630,6 +1845,7 @@ function navControl(item, disclosure, expanded, controls, visual) {
     ariaDisabled: item.disabled ? 'true' : null,
     ariaExpanded: disclosure ? String(expanded) : null,
     ariaControls: controls,
+    ariaPressed: pressedState(item),
     dataset: { appNavId: String(item.id) }
   },
   visual ? h('span', { class: 'zx-app-sidebar__item-icon', ariaHidden: 'true' }, visual) : null,
@@ -1650,19 +1866,21 @@ function rowControl(row) {
 }
 
 /**
- * A destination with actions: its control and the action strip on one line, which is the reveal
- * host — the row's sub-list sits outside it, so pointing at a child never shows the parent's
- * actions. The line tells the stylesheet how many controls to keep room for.
+ * A row with more than its control: the control, the toggle of a folder that is somewhere to go, and
+ * the action strip on one line. With a strip the line is the reveal host — the row's sub-list sits
+ * outside it, so pointing at a child never shows the parent's actions. The line tells the stylesheet
+ * how many actions to keep room for.
  * @param {HTMLElement} control Destination control.
- * @param {HTMLElement} strip Action strip.
+ * @param {HTMLElement|null} toggle The folder's toggle.
+ * @param {HTMLElement|null} strip Action strip.
  * @returns {HTMLElement}
  */
-function actionLine(control, strip) {
+function controlLine(control, toggle, strip) {
   return /** @type {HTMLElement} */ (h('div', {
     class: 'zx-app-sidebar__line',
-    'data-zx-reveal-host': '',
-    style: { '--zx-app-sidebar-actions': String(strip.childElementCount) }
-  }, control, strip));
+    'data-zx-reveal-host': strip ? '' : null,
+    style: { '--zx-app-sidebar-actions': String(strip?.childElementCount ?? 0) }
+  }, control, toggle, strip));
 }
 
 /** A folder's or a section's list while it is closed. */
@@ -1678,14 +1896,25 @@ function isCollapsibleSection(item) {
 }
 
 /**
+ * The control that carries an id in one of the tree's attributes.
+ * @param {Element|null|undefined} root The tree, or the sidebar.
+ * @param {string} attribute `data-app-nav-id`, `data-app-nav-toggle`, `data-app-nav-section` or `data-app-nav-search`.
+ * @param {string} id Item id as a string.
+ * @returns {HTMLElement|null}
+ */
+function controlFor(root, attribute, id) {
+  return /** @type {HTMLElement|null} */ ([...(root?.querySelectorAll(`[${attribute}]`) ?? [])]
+    .find((control) => control.getAttribute(attribute) === id) ?? null);
+}
+
+/**
  * A collapsible section's heading button.
  * @param {Element|null|undefined} root The tree.
  * @param {string} id Section id as a string.
  * @returns {HTMLElement|null}
  */
 function sectionToggle(root, id) {
-  return /** @type {HTMLElement|null} */ ([...(root?.querySelectorAll('[data-app-nav-section]') ?? [])]
-    .find((control) => control.getAttribute('data-app-nav-section') === id) ?? null);
+  return controlFor(root, 'data-app-nav-section', id);
 }
 
 /**
@@ -1695,8 +1924,7 @@ function sectionToggle(root, id) {
  * @returns {HTMLElement|null}
  */
 function searchButton(root, id) {
-  return /** @type {HTMLElement|null} */ ([...(root?.querySelectorAll('[data-app-nav-search]') ?? [])]
-    .find((control) => control.getAttribute('data-app-nav-search') === id) ?? null);
+  return controlFor(root, 'data-app-nav-search', id);
 }
 
 /**
@@ -1810,6 +2038,7 @@ function normalizeSide(orientation, side) {
 }
 
 /** Fired when a destination/action is activated. @event AppSidebar#select @type {CustomEvent<AppNavSelectDetail>} */
+/** Fired when something is dropped on a row that `droppable` accepted; `event` is the native drop. @event AppSidebar#itemdrop @type {CustomEvent<AppNavDropDetail>} */
 /** Fired when an inline branch changes. @event AppSidebar#branchchange @type {CustomEvent<{item: AppNavItem|null, id: string|number|null, expanded: boolean|null, ids: Array<string|number>}>} */
 /** Fired when a collapsible section opens or closes; `ids` are the closed sections. @event AppSidebar#sectionchange @type {CustomEvent<{item: AppNavItem|null, id: string|number|null, collapsed: boolean|null, ids: Array<string|number>}>} */
 /**

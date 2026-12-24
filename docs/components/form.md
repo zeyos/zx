@@ -18,6 +18,7 @@ Full reference: https://zx.zeyos.com/docs/llms.md · Live demo: https://zx.zeyos
 
 - **Options** — `title` (the legend: a quiet sentence-case caption, small, medium weight, muted —
   the fields are the content), `columns: 1|2|3`, `fields: { id: Field-options }`,
+  `variant: 'box'|'plain'` (`'plain'` draws no box, for a form inside a card or a dialog),
   `idPrefix: null`.
 - **Keys and ids** — a field key names the value, not an element: it is the field's `name` (and
   a native control's `name`) and its `data-field-id`, never a DOM id by itself. Control ids are
@@ -47,7 +48,14 @@ Full reference: https://zx.zeyos.com/docs/llms.md · Live demo: https://zx.zeyos
   native control `name`; defaults to `id` on a standalone field), `type: 'text'`, `label`,
   `description`, `value`, `placeholder`, `required`, `disabled`, `readonly` (shown and focusable,
   not editable; ignored by types whose control has no read-only state, such as `checkbox`,
-  `select`, `zxselect`, `date`, `time`), `options`, `layout: 'stack'|'inline'`, `props: {}`.
+  `select`, `zxselect`, `date`, `time`), `options`, `layout: 'stack'|'inline'`, `reveal: false`,
+  `adornment: null`, `props: {}`.
+- **Passwords** — `reveal: true` on a `password` field adds a button that shows what is typed. It keeps
+  the caret where it was, and sending or resetting the form hides the text again.
+- **Beside the value** — `adornment: {start?, end?}` puts text or a node inside a single-line control: a
+  protocol, a currency, a unit, an icon. It is never part of the value. Text joins the control's
+  description; a node names itself or is `aria-hidden`. Other controls ignore it, and a `number` field
+  has its own `props.unit`.
 - **Properties** — `controlId` (the control's DOM id), `name`.
 - **Built-in types** — `text`, `password`, `textarea`, `checkbox`, `int`, `float`, `select`,
   `optionlist`, `hidden`, `html` (display content as text: no input frame, a control's height,

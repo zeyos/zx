@@ -3,6 +3,7 @@ import { Component } from '../../core/component.js';
 import { h, restoreTarget, snapshotTarget } from '../../core/dom.js';
 import { ACTIVITY, AGENT_MESSAGES, normalizeActivity } from '../../internal/agent-model.js';
 import { normalizePhase, presencePhase, trackPresence } from '../../internal/presence-loop.js';
+import { normalizeAvatarBadge, syncAvatarBadge } from '../../internal/avatar-badge.js';
 
 /**
  * A categorical tone from the design system's tone palette (`--zx-color-tone-*`).
@@ -10,6 +11,7 @@ import { normalizePhase, presencePhase, trackPresence } from '../../internal/pre
  */
 
 /** @typedef {import('../../internal/agent-model.js').AgentActivity} AgentActivity */
+/** @typedef {import('../../internal/avatar-badge.js').AvatarBadge} AvatarBadge */
 
 /**
  * @typedef {Object} AvatarOptions
@@ -18,7 +20,8 @@ import { normalizePhase, presencePhase, trackPresence } from '../../internal/pre
  * @property {string|null} [initials=null] Explicit fallback initials.
  * @property {string|null} [label=null] Accessible label; null makes the avatar decorative.
  * @property {string|number} [size='md'] Preset — `sm` 24px, `md` 32px, `lg` 40px at the default
- * spacing unit — or a pixel size. Below 24px the fallback shows a single initial.
+ * spacing unit — or a pixel size. Below 24px the fallback shows a single initial; beside a `badge`,
+ * below 32px.
  * @property {'circle'|'rounded'|'square'} [shape='circle'] Avatar shape.
  * @property {AvatarTone|null} [tone=null] Fallback colour from the tone palette. `null` derives a
  * stable tone from the name (or the initials when there is no name), so the same person gets the
@@ -33,6 +36,9 @@ import { normalizePhase, presencePhase, trackPresence } from '../../internal/pre
  * its word joins the accessible name and the dot's tooltip. Wins over `status`.
  * @property {string|null} [activityLabel=null] The activity's word, when the default ("Working",
  * "Needs you", …) is not the one to show.
+ * @property {AvatarBadge|null} [badge=null] A small disc with an icon at the lower end corner, for
+ * what the person did — approved, uploaded, called — in a history. It stands in the place of the
+ * presence or activity dot, whose word stays in the accessible name.
  * @property {boolean} [animate=false] Moves the avatar with its activity — idle breathes, thinking
  * sways, working bobs, needs-you leans and blinks — in the one animation loop every animated
  * avatar on the page shares. Motion is never the only signal, stops off screen and while the page
@@ -61,12 +67,15 @@ const HASHED_TONES = Object.freeze(AVATAR_TONES.filter((tone) => tone !== 'slate
 /** Below this rendered size the fallback has room for one initial, not two. */
 const SINGLE_INITIAL_BELOW = 24;
 
+/** The same beside a badge, which takes a corner. */
+const SINGLE_INITIAL_BESIDE_BADGE_BELOW = 32;
+
 /** The presence states a person can have. */
 const PRESENCE = Object.freeze(['online', 'away', 'busy', 'offline']);
 
 /** The values `set()` accepts. */
 const SETTABLE = Object.freeze(['src', 'name', 'initials', 'label', 'size', 'shape', 'tone', 'status', 'statusLabel',
-  'activity', 'activityLabel', 'animate', 'phase']);
+  'activity', 'activityLabel', 'badge', 'animate', 'phase']);
 
 /**
  * Stable-size user image with a deterministic fallback — initials on a tone picked from the name —
@@ -89,6 +98,7 @@ export class Avatar extends Component {
     statusLabel: null,
     activity: null,
     activityLabel: null,
+    badge: null,
     animate: false,
     phase: null,
     msg: AGENT_MESSAGES
@@ -112,6 +122,7 @@ export class Avatar extends Component {
       statusLabel: this.options.statusLabel,
       activity: this.options.activity ?? null,
       activityLabel: this.options.activityLabel ?? null,
+      badge: this.options.badge ?? null,
       animate: Boolean(this.options.animate),
       phase: this.options.phase ?? null
     };
@@ -223,7 +234,8 @@ export class Avatar extends Component {
     }
     this._syncLabel();
     const name = String(this._state.name ?? '');
-    const limit = typeof size === 'number' && size < SINGLE_INITIAL_BELOW ? 1 : 2;
+    const pixels = typeof size === 'number' ? size : size === 'sm' ? 24 : 32;
+    const limit = pixels < (normalizeAvatarBadge(this._state.badge) ? SINGLE_INITIAL_BESIDE_BADGE_BELOW : SINGLE_INITIAL_BELOW) ? 1 : 2;
     this.refs.fallback.textContent = this._state.initials
       ? clipGraphemes(String(this._state.initials), limit)
       : avatarInitials(name, limit);
@@ -251,7 +263,8 @@ export class Avatar extends Component {
       const word = this._activityWord();
       const presence = word ?? (PRESENCE.includes(status) ? statusLabel : null);
       this.el.setAttribute('role', 'img');
-      this.el.setAttribute('aria-label', [label, presence].filter(Boolean).join(', '));
+      const badge = normalizeAvatarBadge(this._state.badge)?.label;
+      this.el.setAttribute('aria-label', [label, presence, badge].filter(Boolean).join(', '));
       this.el.removeAttribute('aria-hidden');
     } else {
       this.el.removeAttribute('role');
@@ -290,8 +303,9 @@ export class Avatar extends Component {
   _syncStatus() {
     const root = /** @type {HTMLElement} */ (this.el);
     const activity = normalizeActivity(this._state.activity);
+    const badge = syncAvatarBadge(root, this._state.badge);
     const dot = /** @type {HTMLElement} */ (this.refs.activity);
-    dot.hidden = activity === null;
+    dot.hidden = activity === null || badge !== null;
     if (activity) {
       root.dataset.activity = activity;
       dot.setAttribute('title', String(this._activityWord()));
@@ -302,7 +316,7 @@ export class Avatar extends Component {
     this._syncMotion(activity);
     const status = !activity && PRESENCE.includes(this._state.status) ? this._state.status : null;
     const presence = /** @type {HTMLElement} */ (this.refs.status);
-    presence.hidden = status === null;
+    presence.hidden = status === null || badge !== null;
     if (status) presence.dataset.status = status;
     else delete presence.dataset.status;
     const label = this._state.statusLabel;

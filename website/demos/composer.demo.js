@@ -52,12 +52,42 @@ function tools() {
 // How long the simulated agent below stays busy with each message, in milliseconds.
 const RUN_MS = 4000;
 
+// The records the action at the foot of the "@" list finds. An application opens its own picker here;
+// the example takes the first record that matches what was typed.
+function records() {
+  return [
+    { id: 'order-4711', label: 'Order 4711', description: 'Northwind, open' },
+    { id: 'invoice-2041', label: 'Invoice 2041', description: 'Overdue since Monday' }
+  ];
+}
+
+// Stands in for the application's upload. It reports the progress in percent, then calls `done`, or
+// `failed` with the reason for a name that starts with "broken" the first time it is tried.
+const tried = new WeakSet();
+function upload(file, { progress, done, failed }) {
+  let percent = 0;
+  const timer = setInterval(() => {
+    percent += 10;
+    const breaks = file.name.startsWith('broken') && !tried.has(file) && percent > 50;
+    if (percent < 100 && !breaks) {
+      progress(percent);
+      return;
+    }
+    clearInterval(timer);
+    tried.add(file);
+    if (breaks) failed('Connection lost');
+    else done();
+  }, 250);
+  return () => clearInterval(timer);
+}
+
 export default {
   title: 'Composer',
   group: 'Agents',
   api: ['Composer'],
-  blurb: 'The message box of an agent conversation: a growing text with Send and Stop, attachments, '
-    + '@-mentions, / commands, context chips, queued messages, controls of your own, and voice messages.',
+  blurb: 'The message box of an agent conversation: a growing text with Send and Stop, attachments '
+    + 'that show their upload, @-mentions, / commands, context chips, messages that wait or queue, '
+    + 'controls of your own, and voice messages.',
   examples: [
     {
       title: 'Chat composer',
@@ -141,6 +171,129 @@ export default {
           composer.toElement(),
           h('div', { class: 'demo-row' }, button({ label: 'Clear queue', onclick: () => composer.clearQueue() }))
         ];
+      }
+    },
+    {
+      title: 'Files on their way',
+      blurb: 'attach reports an id for each file, and setFile(id, …) says where its upload is: a '
+        + 'percentage, a word of your own, or a failure with Retry. Send does not have to wait for '
+        + 'it: press it while a file is uploading and the message goes by itself when the last one is '
+        + 'ready. Changing the message or Escape takes it back. thumbnails draws pictures as '
+        + 'themselves, and maxFileSize refuses a file over 5 MB by name.',
+      layout: 'stack',
+      width: '640px',
+      render: ({ cleanup, log }) => {
+        const running = new Map();
+        const start = (id, file) => {
+          composer.setFile(id, { status: 'uploading', progress: 0 });
+          running.set(id, upload(file, {
+            progress: (percent) => composer.setFile(id, { progress: percent }),
+            done: () => composer.setFile(id, { status: 'ready' }),
+            failed: (reason) => composer.setFile(id, { status: 'error', statusLabel: reason })
+          }));
+        };
+        const composer = new Composer(null, {
+          placeholder: 'Attach a file, and send without waiting for it',
+          attachments: true,
+          thumbnails: true,
+          maxFileSize: 5_000_000,
+          onattach: ({ detail }) => detail.attachments.forEach(({ id, file }) => start(id, file)),
+          onretry: ({ detail }) => start(detail.id, detail.file),
+          onremove: ({ detail }) => running.get(detail.id)?.(),
+          onsend: ({ detail }) => log(`send "${detail.text}" · ${detail.attachments.map(({ file }) => file.name).join(', ') || 'no files'}`)
+        });
+        const example = (name, bytes = 48_000) => new File([new Uint8Array(bytes)], name);
+        cleanup(() => {
+          for (const stop of running.values()) stop();
+          composer.destroy();
+        });
+        return [
+          composer.toElement(),
+          h('div', { class: 'demo-row' },
+            button({ label: 'Attach a file', onclick: () => composer.addFiles([example('offer.pdf')]) }),
+            button({ label: 'One that fails', onclick: () => composer.addFiles([example('broken-scan.pdf')]) }),
+            button({ label: 'One too large', onclick: () => composer.addFiles([example('film.mov', 6_000_000)]) }))
+        ];
+      }
+    },
+    {
+      title: 'Messages that wait',
+      blurb: 'setHeld(true, { hint }) makes messages wait while the application gets something ready, '
+        + 'without turning the text off: change the mode, then press Enter at once. The message stays '
+        + 'in the box and goes when the mode is saved. In a shared conversation, '
+        + 'setBusy(true, { stoppable: false }) stands for somebody else\'s run: Send stays Send and '
+        + 'queues, and there is no Stop.',
+      layout: 'stack',
+      width: '640px',
+      render: ({ cleanup, log }) => {
+        let saving = 0;
+        const composer = new Composer(null, {
+          placeholder: 'Change the mode, and send right after',
+          queue: true,
+          onsend: ({ detail }) => log(`send "${detail.text}"${detail.queued ? ' · queued' : ''}`),
+          onqueue: ({ detail }) => log(`queue "${detail.item.text}"`)
+        });
+        const other = button({
+          label: 'Run by someone else',
+          onclick: () => {
+            const busy = !composer.isBusy();
+            composer.setBusy(busy, { stoppable: false });
+            other.setAttribute('aria-pressed', String(busy));
+          }
+        });
+        other.setAttribute('aria-pressed', 'false');
+        cleanup(() => {
+          clearTimeout(saving);
+          composer.destroy();
+        });
+        return [
+          composer.toElement(),
+          h('div', { class: 'demo-row' },
+            button({
+              label: 'Change the mode',
+              onclick: () => {
+                clearTimeout(saving);
+                composer.setHeld(true, { hint: 'Saving the mode' }).focus();
+                saving = setTimeout(() => composer.setHeld(false), 3000);
+              }
+            }),
+            other)
+        ];
+      }
+    },
+    {
+      title: 'Features of your own',
+      blurb: 'mentions.actions puts rows at the foot of the @ list that do something instead of '
+        + 'writing a mention: type @47 and pick "Find a record…". What was typed goes, the '
+        + 'mentionaction event hands it over, and insertMention() writes what was found where the '
+        + 'mention stood. addControl() adds one control to the bar, in its order, so two features '
+        + 'need not know of each other; removeControl() takes it out again.',
+      layout: 'stack',
+      width: '640px',
+      render: ({ cleanup, log }) => {
+        const composer = new Composer(null, {
+          placeholder: 'Type @47 to find a record',
+          mentions: { items: agents(), actions: [{ id: 'find', label: 'Find a record…', icon: 'search' }] },
+          onmentionaction: ({ detail }) => {
+            log(`mentionaction ${detail.id} "${detail.query}"`);
+            const found = records().find((record) => record.label.includes(detail.query)) ?? records()[0];
+            composer.insertMention(found);
+          },
+          onsend: ({ detail }) => log(`send "${detail.text}" · mentions ${detail.mentions.map((item) => item.id).join(', ') || 'no one'}`)
+        });
+        const model = button({ label: 'Halden 3', kind: 'ghost', size: 'sm' });
+        const mode = button({ label: 'Ask first', kind: 'ghost', size: 'sm' });
+        composer.addControl(model, { order: 20 });
+        const toggle = button({
+          label: 'Toggle the mode control',
+          onclick: () => {
+            if (composer.getControls().includes(mode)) composer.removeControl(mode);
+            else composer.addControl(mode, { order: 10 });
+          }
+        });
+        composer.addControl(mode, { order: 10 });
+        cleanup(() => composer.destroy());
+        return [composer.toElement(), h('div', { class: 'demo-row' }, toggle)];
       }
     },
     {

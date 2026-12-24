@@ -53,13 +53,21 @@ test('footer button descriptors are copied, and disabled settles autofocus with 
   assert.deepEqual(normalizeDialogButtons('Save'), []);
 });
 
+test('a footer button stands at the end and is at rest unless it says otherwise', () => {
+  const buttons = normalizeDialogButtons([
+    { label: 'Copy link', align: 'start' }, { label: 'Save', busy: 1 }, { label: 'Odd', align: 'middle' }
+  ]);
+  assert.deepEqual(buttons.map((button) => button.align), ['start', 'end', 'end']);
+  assert.deepEqual(buttons.map((button) => button.busy), [false, true, false]);
+});
+
 test('a disabled footer button renders disabled, refuses activation, and is skipped by autofocus', () => {
-  // `#renderButtons` hands the descriptor's disabled state to the button factory…
+  // A footer button is drawn from what the button factory makes of the descriptor…
   assert.match(dialogSource, /button\(\{[^}]*disabled:\s*definition\.disabled/s);
   assert.match(dialogSource, /control\.autofocus = definition\.autofocus;/);
 
   // …the delegated footer listener refuses to run a disabled descriptor's action…
-  assert.match(dialogSource, /#runButton\(definition\) \{[\s\S]{0,400}?if \(definition\.disabled\) return;/);
+  assert.match(dialogSource, /#runButton\(definition\) \{[\s\S]{0,400}?if \(definition\.disabled \|\| definition\.busy\) return;/);
 
   /*
    * …and initial focus only accepts an autofocus candidate that is not disabled. The selection
@@ -97,13 +105,13 @@ test('Dialog.confirm with confirmText focuses the input, gates the button and En
   const confirm = /static confirm\(\{[\s\S]*?\n {2}\}\n/.exec(dialogSource)?.[0] ?? '';
   assert.match(confirm, /confirmText = null/);
   // The input is labelled by a real <label> whose text is the accessible name.
-  assert.match(confirm, /h\('label', \{ class: 'zx-dialog__confirm-label', for: input\.id \}/);
-  assert.match(confirm, /autofocus: true\s*\}\)\);/);
+  assert.match(dialogSource, /h\('label', \{ class: 'zx-dialog__confirm-label', for: input\.id \}/);
+  assert.match(confirm, /autofocus: true\s*\}\)\) : null;/);
   // The confirm button gives up autofocus and is disabled until the typed text matches.
-  assert.match(confirm, /\{ \.\.\.accept, autofocus: false, disabled: !matched \}/);
-  assert.match(confirm, /key\.key !== 'Enter'[\s\S]{0,120}?if \(typedConfirmation\(input\.value, expected\)\) finish\(true\);/);
-  // Escape, the close button, and Cancel still resolve false.
-  assert.match(confirm, /dialog\.once\('close', \(\) => \{\s*if \(!settled\) \{\s*settled = true;\s*resolve\(false\);/);
+  assert.match(confirm, /autofocus: !danger && !expected,\s*disabled: Boolean\(expected\)/);
+  assert.match(confirm, /const accept = \(\) => \{\s*if \(settled \|\| running \|\| !matches\(\)\) return;/);
+  // Escape, the close button, and Cancel still resolve false, unless an action is under way.
+  assert.match(confirm, /dialog\.once\('close', \(\) => \{\s*if \(!settled\) \{\s*settled = true;\s*resolve\(running \?\? false\);/);
 });
 
 test('Sheet inherits the footer-button behaviour instead of restating it', () => {
@@ -132,6 +140,7 @@ const MESSAGES = [
   [Dialog, 'dialog/dialog.js', 'dialog.cancel', 'Cancel'],
   [Dialog, 'dialog/dialog.js', 'dialog.promptValue', 'Prompt value'],
   [Dialog, 'dialog/dialog.js', 'dialog.typeToConfirm', 'Type %1 to confirm'],
+  [Dialog, 'dialog/dialog.js', 'dialog.actionFailed', 'That did not work. Try again.'],
   [ActivityItem, 'activity-item/activity-item.js', 'activityItem.pending', 'Sending…'],
   [ActivityItem, 'activity-item/activity-item.js', 'activityItem.failed', 'Failed'],
   [ActivityItem, 'activity-item/activity-item.js', 'activityItem.label', 'Activity'],
@@ -300,5 +309,5 @@ test('interpolating fallbacks place their arguments where the English text does'
 test('a destructive Dialog.confirm starts on Cancel, the least destructive choice', () => {
   const confirm = /static confirm\(\{[\s\S]*?\n {2}\}\n/.exec(dialogSource)?.[0] ?? '';
   assert.match(confirm, /action: \(\) => finish\(false\),\s*autofocus: danger && !expected/);
-  assert.match(confirm, /action: \(\) => finish\(true\),\s*autofocus: !danger && !expected/);
+  assert.match(confirm, /action: accept,\s*autofocus: !danger && !expected/);
 });

@@ -76,7 +76,7 @@ export {
 export { storage } from './core/storage.js';
 export { toCsv, downloadBlob, copyToClipboard } from './core/export.js';
 export { defineElements } from './elements/define.js';
-export { button, buttonGroup, setButtonBusy } from './components/button/button.js';
+export { button, buttonGroup, setButtonBusy, setButtonLabel } from './components/button/button.js';
 export { BADGE_TONES, badge, badgeGroup } from './components/badge/badge.js';
 export { kbd, keyLabels } from './components/kbd/kbd.js';
 export { CheckButton } from './components/check-button/check-button.js';
@@ -217,7 +217,7 @@ export { ListToolbar } from './components/list-toolbar/list-toolbar.js';
 export { ViewSettings } from './components/view-settings/view-settings.js';
 export { Filter } from './components/filter/filter.js';
 export {
-  filterOperators, emptyFilterAst, filterCondition, filterGroup,
+  filterOperators, filterCalendarOperators, emptyFilterAst, filterCondition, filterGroup,
   parseFilterAst, cloneFilterAst, stringifyFilterAst, validateFilterAst
 } from './components/filter/filter-model.js';
 export { Field } from './components/field/field.js';

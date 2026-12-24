@@ -16,7 +16,7 @@ import { dateLocale } from '../../internal/date-locale.js';
 /**
  * An avatar descriptor. With `face` (`{seed, tone, body, eyes, material}`, or `true` to derive
  * everything from the name) the actor is an agent and is drawn as its AgentAvatar — `name`,
- * `label`, `size`, `tone`, `activity`, `activityLabel`, `animate` and `phase` carry over, the
+ * `label`, `size`, `tone`, `activity`, `activityLabel`, `badge`, `animate` and `phase` carry over, the
  * picture and initials options do not.
  * @typedef {AvatarOptions & {face?: import('../../internal/agent-model.js').AuthorFace|true}} ActivityAvatarDescriptor
  */
@@ -53,9 +53,19 @@ import { dateLocale } from '../../internal/date-locale.js';
  */
 
 /**
+ * A stretch of time: a call, a visit, a run. One end alone is a point in time, and an end before its
+ * start is swapped with it.
+ * @typedef {Object} ActivityRange
+ * @property {Date|string|number|null} [start] When it began.
+ * @property {Date|string|number|null} [end] When it ended.
+ */
+
+/**
  * @typedef {Object} ActivityTime
- * @property {string|null} dateTime Machine-readable ISO timestamp when valid.
- * @property {string} label Human-readable timestamp.
+ * @property {string|null} dateTime Machine-readable ISO timestamp when valid; the start of a range.
+ * @property {string} label Human-readable timestamp; of a range, both ends.
+ * @property {Array<{text: string, dateTime: string|null}>} [parts] Only of a range: `label` in
+ *   pieces, each end with its own ISO timestamp and what stands between them with null.
  */
 
 /** @typedef {'default'|'pending'|'failed'} ActivityState Delivery state of one entry. */
@@ -77,11 +87,21 @@ import { dateLocale } from '../../internal/date-locale.js';
  * @property {ActivityAvatar} [avatar=null] Avatar descriptor or host-owned avatar element.
  * @property {ActivityContent} [title=''] Activity summary.
  * @property {ActivityContent} [content=null] Optional body slot.
- * @property {Date|string|number|null} [timestamp=null] Date, parseable date string, or epoch milliseconds.
- * @property {string|null} [timeLabel=null] Explicit human-readable timestamp.
+ * @property {Date|string|number|ActivityRange|null} [timestamp=null] Date, parseable date string, or
+ *   epoch milliseconds; `{ start, end }` for something that took a while, which reads as a range in
+ *   the language of the page.
+ * @property {string|[string, string]|null} [timeLabel=null] Explicit human-readable timestamp. A pair
+ *   labels the two ends of a range; one string stands for the whole of it.
  * @property {ActivityContent[]} [metadata=[]] Compact metadata slots.
  * @property {ActivityContent[]} [attachments=[]] Attachment presentation slots, commonly FileItem elements.
  * @property {ActivityActionSlot[]} [actions=[]] Native action descriptors or host-owned controls.
+ * @property {'below'|'end'} [actionsPlacement='below'] Where the actions stand: under the entry, or
+ *   at the end of its first line, beside the time, where a few icon buttons make no entry taller.
+ * @property {'always'|'hover'} [revealActions='always'] With `actionsPlacement: 'end'`, `'hover'` gives
+ *   the actions the place of the time: they appear while the entry is pointed at or holds focus, and
+ *   nothing moves. Without a pointer that hovers, and in an entry narrower than 30rem, they always show.
+ * @property {'after-content'|'before-content'} [metadataPlacement='after-content'] Whether metadata
+ *   follows the content or stands right under the heading.
  * @property {string} [kind='default'] Product-neutral activity kind exposed as `data-kind`.
  * @property {ActivityState} [state='default'] Delivery state exposed as `data-state`.
  * @property {string|null} [stateLabel=null] Word shown in the state badge instead of the built-in one.
@@ -114,6 +134,9 @@ export class ActivityItem extends Component {
     metadata: [],
     attachments: [],
     actions: [],
+    actionsPlacement: 'below',
+    revealActions: 'always',
+    metadataPlacement: 'after-content',
     kind: 'default',
     state: 'default',
     stateLabel: null,
@@ -212,8 +235,7 @@ export class ActivityItem extends Component {
       headingChildren.push(h('span', { class: 'zx-activity-item__actor' }, actor));
     }
     if (title !== null) {
-      // The flex gap separates the two on screen; the space separates them in the heading's text,
-      // which is what a screen reader reads ("Jonas Weber set…", not "Jonas Weberset…").
+      // The two read, and wrap, as one sentence: "Jonas Weber set…", not "Jonas Weberset…".
       if (headingChildren.length) headingChildren.push(' ');
       headingChildren.push(h('span', { class: 'zx-activity-item__title' }, title));
     }
@@ -223,8 +245,14 @@ export class ActivityItem extends Component {
     }, headingChildren) : null;
     const time = createActivityTime(activity.timestamp, activity.timeLabel);
     const stateBadge = this._createStateBadge(state);
-    const header = heading || time || stateBadge
-      ? h('header', { class: 'zx-activity-item__header' }, heading, stateBadge, time) : null;
+    const actions = this._createActions(activity.actions);
+    const atEnd = activity.actionsPlacement === 'end';
+    const end = atEnd && (time || actions) ? h('div', {
+      class: 'zx-activity-item__end',
+      dataset: { reveal: activity.revealActions === 'hover' && actions ? 'hover' : null }
+    }, time, actions) : null;
+    const header = heading || time || stateBadge || end
+      ? h('header', { class: 'zx-activity-item__header' }, heading, stateBadge, end ?? time) : null;
 
     const bodyContent = activityContent(activity.content, 'Activity content');
     const body = bodyContent === null ? null : h('div', {
@@ -234,8 +262,9 @@ export class ActivityItem extends Component {
       'Activity metadata', this._message('activityItem.metadata', 'Activity metadata'));
     const attachments = createContentRegion(activity.attachments, 'zx-activity-item__attachments',
       'Attachments', this._message('activityItem.attachments', 'Attachments'));
-    const actions = this._createActions(activity.actions);
-    const main = h('div', { class: 'zx-activity-item__main' }, header, body, metadata, attachments, actions);
+    const main = h('div', { class: 'zx-activity-item__main' }, header,
+      ...(activity.metadataPlacement === 'before-content' ? [metadata, body] : [body, metadata]),
+      attachments, atEnd ? null : actions);
     const avatar = this._createAvatar(activity.avatar, activity.actor);
     const article = h('article', {
       class: 'zx-activity-item__article',
@@ -275,6 +304,7 @@ export class ActivityItem extends Component {
       this._avatarComponent = new AgentAvatar(null, agentAvatarOptions(face, {
         name, label: value.label ?? null, size: value.size ?? 'md',
         activity: value.activity ?? null, activityLabel: value.activityLabel ?? null,
+        badge: value.badge ?? null,
         animate: Boolean(value.animate), phase: value.phase ?? null
       }, { fallback: { tone: value.tone ?? null } }));
       return this._avatarComponent.toElement();
@@ -438,11 +468,13 @@ export function resolveActivityState(state, stateLabel) {
 
 /**
  * Resolves a timestamp for native `<time>` markup without treating invalid input as a real date.
- * @param {Date|string|number|null|undefined} timestamp Date-like value.
- * @param {string|null|undefined} timeLabel Explicit display label.
+ * @param {Date|string|number|ActivityRange|null|undefined} timestamp Date-like value, or a range.
+ * @param {string|[string, string]|null|undefined} timeLabel Explicit display label, or one per end.
  * @returns {ActivityTime|null}
  */
 export function normalizeActivityTimestamp(timestamp, timeLabel) {
+  if (isActivityRange(timestamp)) return normalizeActivityRange(timestamp, timeLabel);
+  if (Array.isArray(timeLabel)) return normalizeActivityTimestamp(timestamp, timeLabel[0]);
   const explicit = timeLabel == null ? '' : String(timeLabel).trim();
   if (timestamp === null || timestamp === undefined || timestamp === '') {
     return explicit ? { dateTime: null, label: explicit } : null;
@@ -456,6 +488,73 @@ export function normalizeActivityTimestamp(timestamp, timeLabel) {
     dateTime: date.toISOString(),
     label: explicit || formatActivityDate(date)
   };
+}
+
+/** @param {unknown} value @returns {value is ActivityRange} */
+function isActivityRange(value) {
+  return Boolean(value) && typeof value === 'object' && !(value instanceof Date);
+}
+
+/**
+ * @param {ActivityRange} range
+ * @param {string|[string, string]|null|undefined} timeLabel
+ * @returns {ActivityTime|null}
+ */
+function normalizeActivityRange(range, timeLabel) {
+  const labels = Array.isArray(timeLabel) ? timeLabel : [null, null];
+  const single = Array.isArray(timeLabel) ? null : timeLabel;
+  const ends = [range.start, range.end].map((value, index) => ({ date: activityDate(value), value, label: labels[index] }));
+  const [first, last] = ends;
+  if (!first.date || !last.date) {
+    // One end is a point in time; text that is not a date is shown as it is, as a timestamp's is.
+    const known = ends.find((end) => end.date) ?? ends.find((end) => end.value) ?? first;
+    return normalizeActivityTimestamp(/** @type {Date|string|number|null} */ (known.date ?? known.value ?? null), single ?? known.label);
+  }
+  if (first.date > last.date) ends.reverse();
+  const [start, end] = ends;
+  const from = /** @type {Date} */ (start.date);
+  const to = /** @type {Date} */ (end.date);
+  if (single) return normalizeActivityTimestamp(from, single);
+  const parts = start.label && end.label
+    ? [{ text: String(start.label), dateTime: from.toISOString() }, { text: ' – ', dateTime: null },
+      { text: String(end.label), dateTime: to.toISOString() }]
+    : formatActivityRange(from, to);
+  // Both ends read the same, as within one minute: one time says it.
+  if (!parts.some((part) => part.dateTime)) return normalizeActivityTimestamp(from, null);
+  const label = parts.map((part) => part.text).join('');
+  return { dateTime: from.toISOString(), label, parts };
+}
+
+/** @param {unknown} value @returns {Date|null} */
+function activityDate(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const date = new Date(/** @type {Date|string|number} */ (value));
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/**
+ * A range as the page's language writes it: a day that both ends share is said once.
+ * @param {Date} from
+ * @param {Date} to
+ * @returns {Array<{text: string, dateTime: string|null}>}
+ */
+function formatActivityRange(from, to) {
+  const iso = { startRange: from.toISOString(), endRange: to.toISOString() };
+  try {
+    const format = new Intl.DateTimeFormat(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' });
+    /** @type {Array<{text: string, dateTime: string|null}>} */
+    const parts = [];
+    for (const { value, source } of format.formatRangeToParts(from, to)) {
+      const dateTime = iso[/** @type {'startRange'|'endRange'} */ (source)] ?? null;
+      const last = parts.at(-1);
+      if (last && last.dateTime === dateTime) last.text += value;
+      else parts.push({ text: value, dateTime });
+    }
+    return parts;
+  } catch {
+    return [{ text: formatActivityDate(from), dateTime: iso.startRange }, { text: ' – ', dateTime: null },
+      { text: formatActivityDate(to), dateTime: iso.endRange }];
+  }
 }
 
 /** @param {ActivityItemOptions} source @returns {ActivityItemOptions} */
@@ -476,6 +575,7 @@ function cloneActivityItem(source) {
   return {
     ...source,
     avatar,
+    timestamp: isActivityRange(source.timestamp) ? { ...source.timestamp } : source.timestamp,
     metadata: [...(source.metadata ?? [])],
     attachments: [...(source.attachments ?? [])],
     actions: [...(source.actions ?? [])]
@@ -511,12 +611,20 @@ function createActionControl(action, key) {
   return control;
 }
 
-/** @param {Date|string|number|null} timestamp @param {string|null} label @returns {HTMLElement|null} */
+/**
+ * @param {ActivityItemOptions['timestamp']} timestamp
+ * @param {ActivityItemOptions['timeLabel']} label
+ * @returns {HTMLElement|null}
+ */
 function createActivityTime(timestamp, label) {
   const resolved = normalizeActivityTimestamp(timestamp, label);
   if (!resolved) return null;
   if (resolved.dateTime === null) {
     return h('span', { class: 'zx-activity-item__time' }, resolved.label);
+  }
+  if (resolved.parts) {
+    return h('span', { class: 'zx-activity-item__time', title: resolved.label }, resolved.parts.map((part) =>
+      part.dateTime ? h('time', { dateTime: part.dateTime }, part.text) : part.text));
   }
   return h('time', {
     class: 'zx-activity-item__time',

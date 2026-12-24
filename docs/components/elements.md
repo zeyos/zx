@@ -52,7 +52,8 @@ thread.appendText('answer-1', chunk);     // forwarded to the component
   so `addEventListener('send', …)` and a framework's `onsend` both work. It does not bubble, and
   `zx-send` does; use that one to delegate. Cancelling either cancels the component's event. A
   DOM event of a declared name stops at the component's root, so `input` on `<zx-composer>` is the
-  component's, with `detail.text`, once per change. Setting a property emits nothing; a forwarded
+  component's, with `detail.text`, once per change. Setting a property emits nothing, except that a
+  Composer's `busy`, `held` and `disabled` send a message that waited for them to end; a forwarded
   method emits what the component's method emits.
 - **Lifecycle.** Removing the element destroys its component, and re-inserting it rebuilds one from
   the current properties, including what forwarded methods changed: a streamed answer, a board's

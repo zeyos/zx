@@ -50,7 +50,7 @@
   box-shadow: none;
   color: var(--zx-color-text);
   font-family: var(--zx-font-mono);
-  font-size: var(--zx-text-sm);
+  font-size: var(--zx-input-font-size, var(--zx-text-sm));
   line-height: 1.55;
   tab-size: 2;
 }

@@ -41,6 +41,12 @@ import { ActivityItem } from '../activity-item/activity-item.js';
  *   `activityList.empty` message ("No activity yet"). Null shows none.
  * @property {1|2|3|4|5|6} [groupHeadingLevel=2] Semantic group-heading level.
  * @property {1|2|3|4|5|6} [itemHeadingLevel=3] Default item-heading level.
+ * @property {ActivityItemOptions['actionsPlacement']} [actionsPlacement='below'] Where the entries'
+ *   actions stand, unless an item says otherwise.
+ * @property {ActivityItemOptions['revealActions']} [revealActions='always'] Whether actions at the end
+ *   show only while their entry is pointed at or holds focus, unless an item says otherwise.
+ * @property {ActivityItemOptions['metadataPlacement']} [metadataPlacement='after-content'] Where the
+ *   entries' metadata stands, unless an item says otherwise.
  * @property {(event:CustomEvent<{items:ActivityItemOptions[]}>)=>void} [ondatachange]
  *   Fired when the items change through `setItems()`, `appendItems()`, `prependItems()`,
  *   `updateItem()` or `removeItem()`, with the current `items`.
@@ -70,7 +76,10 @@ export class ActivityList extends Component {
     loadingText: undefined,
     emptyText: undefined,
     groupHeadingLevel: 2,
-    itemHeadingLevel: 3
+    itemHeadingLevel: 3,
+    actionsPlacement: 'below',
+    revealActions: 'always',
+    metadataPlacement: 'after-content'
   };
 
   /**
@@ -275,7 +284,10 @@ export class ActivityList extends Component {
       const component = new ActivityItem(null, {
         ...item,
         avatar: this._variant === 'compact' ? compactAvatar(item.avatar) : item.avatar,
-        headingLevel: item.headingLevel ?? this.options.itemHeadingLevel
+        headingLevel: item.headingLevel ?? this.options.itemHeadingLevel,
+        actionsPlacement: item.actionsPlacement ?? this.options.actionsPlacement,
+        revealActions: item.revealActions ?? this.options.revealActions,
+        metadataPlacement: item.metadataPlacement ?? this.options.metadataPlacement
       });
       this._itemComponents.push(component);
       list.append(component.toElement());

@@ -44,7 +44,7 @@
   background: var(--zx-color-bg-control);
   color: var(--zx-color-text);
   font: inherit;
-  font-size: var(--zx-text-md);
+  font-size: var(--zx-input-font-size, var(--zx-text-md));
   line-height: 1.5;
   resize: none;
 }
@@ -233,6 +233,14 @@
   fill: currentColor;
 }
 
+/* Pressed, and the message waits: the accent stays and a spinner takes the arrow's place, so the
+   press is seen to have counted. */
+.zx-composer .zx-composer__send[aria-busy="true"]:not(:disabled) {
+  background: var(--zx-color-accent-solid);
+  color: var(--zx-color-on-accent-solid);
+  cursor: progress;
+}
+
 .zx-composer .zx-composer__send:focus-visible {
   outline-color: transparent;
   box-shadow: var(--zx-focus-ring);
@@ -330,6 +338,75 @@
   color: var(--zx-color-text-muted);
   font-size: var(--zx-text-xs);
   font-variant-numeric: tabular-nums;
+}
+
+/* A file that is on its way: a spinner while nothing is known of it, else a line along the edge. */
+.zx-composer__chip > .zx-spinner {
+  --zx-spinner-size: var(--zx-space-3);
+  flex: none;
+  color: var(--zx-color-text-muted);
+}
+
+.zx-composer__chip[data-status] {
+  position: relative;
+}
+
+.zx-composer__chip-progress {
+  position: absolute;
+  inset-block-end: -1px;
+  inset-inline: var(--zx-radius-md);
+  block-size: 2px;
+  overflow: hidden;
+  border-radius: var(--zx-radius-full);
+  background: var(--zx-color-border);
+}
+
+.zx-composer__chip-progress::before {
+  display: block;
+  block-size: 100%;
+  background: var(--zx-color-accent);
+  content: "";
+  scale: var(--zx-composer-progress, 0) 1;
+  transform-origin: 0 50%;
+}
+
+.zx-composer__chip-progress:dir(rtl)::before {
+  transform-origin: 100% 50%;
+}
+
+@media (forced-colors: active) {
+  .zx-composer__chip-progress::before {
+    background: Highlight;
+  }
+}
+
+/* A failure is said in words; the colour only helps to find it. The reason is there to be read, so it
+   takes the lines it needs. */
+.zx-composer__chip[data-status="error"] {
+  border-color: var(--zx-color-danger);
+}
+
+/* The reason wraps before the name gives way, so a short name is always whole. */
+.zx-composer__chip[data-status="error"] > .zx-composer__chip-label {
+  flex: none;
+  max-inline-size: calc(var(--zx-space-4) * 10);
+}
+
+.zx-composer__chip[data-status="error"] > .zx-composer__chip-meta {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  color: var(--zx-color-danger);
+  overflow-wrap: anywhere;
+}
+
+/* A picture stands in for the glyph, as tall as the chip allows. */
+.zx-composer__thumb {
+  flex: none;
+  inline-size: calc(var(--zx-control-height) - var(--zx-space-3));
+  block-size: calc(var(--zx-control-height) - var(--zx-space-3));
+  margin-inline-start: calc(-1 * var(--zx-space-1));
+  border-radius: var(--zx-radius-sm);
+  object-fit: cover;
 }
 
 .zx-composer .zx-composer__remove {
@@ -477,6 +554,32 @@
   }
 }
 
+/* Actions stay at the foot, under a line, while the matches scroll above them. */
+.zx-composer__suggestions:has(> .zx-composer__actions) {
+  grid-template-rows: minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+
+.zx-composer__matches,
+.zx-composer__actions {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+/* Rows keep their height and the list scrolls; without this the grid would squeeze them to fit. */
+.zx-composer__matches {
+  grid-auto-rows: max-content;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.zx-composer__matches + .zx-composer__actions {
+  margin-block-start: var(--zx-space-1);
+  padding-block-start: var(--zx-space-1);
+  border-block-start: 1px solid var(--zx-color-border-subtle);
+}
+
 .zx-composer__option {
   display: flex;
   align-items: center;
@@ -540,6 +643,10 @@
       background-color var(--zx-dur-fast) var(--zx-ease),
       color var(--zx-dur-fast) var(--zx-ease),
       scale var(--zx-dur-fast) var(--zx-ease);
+  }
+
+  .zx-composer__chip-progress::before {
+    transition: scale var(--zx-dur-fast) var(--zx-ease);
   }
 
   /* A continuous loop, so it states its own period: the dot breathes while the microphone is on. */

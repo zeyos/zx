@@ -85,7 +85,7 @@ One file per component: its section of the full reference (https://zx.zeyos.com/
 - [AgentThread](agent-thread.md) — A conversation with agents: messages, streamed answers, the steps a run took, and the approvals that hold it.
 - [Surface](surface.md) — Interface an agent composes as JSON — a rich answer, or a dialog asking the person something — validated and drawn with the library’s own components.
 - [RunStatus](run-status.md) — Where an agent's run stands: its state in a glyph and a word, what it is doing, its steps, its clock, and what it has cost against its budget.
-- [Composer](composer.md) — The message box of an agent conversation: a growing text with Send and Stop, attachments, @-mentions, / commands, context chips, queued messages, controls of your own, and voice messages.
+- [Composer](composer.md) — The message box of an agent conversation: a growing text with Send and Stop, attachments that show their upload, @-mentions, / commands, context chips, messages that wait or queue, controls of your own, and voice messages.
 - [PromptStarters](prompt-starters.md) — Starting points for an empty conversation.
 - [ApprovalCard](approval-card.md) — A request that holds an agent’s run until a person answers it: what will happen, a preview of what it produces, and Approve, Edit, and Reject.
 - [RunTrace](run-trace.md) — What an agent did during a run: a one-line summary that opens into a timeline of its steps, each tool call opening to its arguments and result.

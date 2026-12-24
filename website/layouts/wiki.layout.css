@@ -468,7 +468,7 @@
 
 .wiki__reply-input {
   inline-size: 100%;
-  font-size: var(--zx-text-sm);
+  font-size: var(--zx-input-font-size, var(--zx-text-sm));
 }
 
 .wiki__composer {

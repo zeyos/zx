@@ -161,15 +161,15 @@
       },
       {
         "name": "timestamp",
-        "type": "Date|string|number|null",
+        "type": "Date|string|number|ActivityRange|null",
         "default": "null",
-        "description": "Date, parseable date string, or epoch milliseconds."
+        "description": "Date, parseable date string, or epoch milliseconds; `{ start, end }` for something that took a while, which reads as a range in the language of the page."
       },
       {
         "name": "timeLabel",
-        "type": "string|null",
+        "type": "string|[string, string]|null",
         "default": "null",
-        "description": "Explicit human-readable timestamp."
+        "description": "Explicit human-readable timestamp. A pair labels the two ends of a range; one string stands for the whole of it."
       },
       {
         "name": "metadata",
@@ -188,6 +188,24 @@
         "type": "ActivityActionSlot[]",
         "default": "[]",
         "description": "Native action descriptors or host-owned controls."
+      },
+      {
+        "name": "actionsPlacement",
+        "type": "'below'|'end'",
+        "default": "'below'",
+        "description": "Where the actions stand: under the entry, or at the end of its first line, beside the time, where a few icon buttons make no entry taller."
+      },
+      {
+        "name": "revealActions",
+        "type": "'always'|'hover'",
+        "default": "'always'",
+        "description": "With `actionsPlacement: 'end'`, `'hover'` gives the actions the place of the time: they appear while the entry is pointed at or holds focus, and nothing moves. Without a pointer that hovers, and in an entry narrower than 30rem, they always show."
+      },
+      {
+        "name": "metadataPlacement",
+        "type": "'after-content'|'before-content'",
+        "default": "'after-content'",
+        "description": "Whether metadata follows the content or stands right under the heading."
       },
       {
         "name": "kind",
@@ -319,6 +337,24 @@
         "type": "1|2|3|4|5|6",
         "default": "3",
         "description": "Default item-heading level."
+      },
+      {
+        "name": "actionsPlacement",
+        "type": "ActivityItemOptions['actionsPlacement']",
+        "default": "'below'",
+        "description": "Where the entries' actions stand, unless an item says otherwise."
+      },
+      {
+        "name": "revealActions",
+        "type": "ActivityItemOptions['revealActions']",
+        "default": "'always'",
+        "description": "Whether actions at the end show only while their entry is pointed at or holds focus, unless an item says otherwise."
+      },
+      {
+        "name": "metadataPlacement",
+        "type": "ActivityItemOptions['metadataPlacement']",
+        "default": "'after-content'",
+        "description": "Where the entries' metadata stands, unless an item says otherwise."
       }
     ],
     "events": [
@@ -570,6 +606,12 @@
         "description": "Whether to draw the activity dot. Without it, show the activity's word nearby: the expression alone is a weaker signal."
       },
       {
+        "name": "badge",
+        "type": "AvatarBadge|null",
+        "default": "null",
+        "description": "A small disc with an icon at the lower end corner, for what the agent did, in a history. It stands in the place of the activity dot, whose word stays in the accessible name."
+      },
+      {
         "name": "animate",
         "type": "boolean",
         "default": "false",
@@ -786,6 +828,24 @@
         }
       },
       {
+        "name": "approvalOptions",
+        "type": "Pick<ApprovalCardOptions, 'collapsible'|'keys'|'msg'>",
+        "default": "{}",
+        "description": "Options handed to every ApprovalCard the thread draws. An item's own `collapsible` wins over it.",
+        "update": {
+          "rebuild": true
+        }
+      },
+      {
+        "name": "context",
+        "type": "any",
+        "default": "null",
+        "description": "Whatever the application's own renderers need: its client, an abort signal, callbacks. Handed to each of them as it is; the thread never reads it.",
+        "update": {
+          "rebuild": true
+        }
+      },
+      {
         "name": "msg",
         "type": "Record<string, string>|Record<string, Record<string, string>>",
         "default": null,
@@ -838,23 +898,23 @@
       },
       {
         "name": "open",
-        "payload": "{item: ThreadItem, ref: import('../../internal/agent-model.js').ItemRef}",
+        "payload": "{item: ThreadItem, ref: import('../../internal/agent-model.js').ItemRef, file?: undefined}|{item: ThreadItem, file: import('../../internal/agent-model.js').Attachment, ref?: undefined}",
         "description": "Link listener."
       }
     ],
     "methods": [
       {
         "name": "register",
-        "signature": "register(type, render)",
+        "signature": "register(type, render, [options])",
         "returns": "typeof AgentThread",
-        "description": "Registers how items of another type are drawn. An application's own renderer for `surface` replaces the library's drawing of that type; the types the library always draws cannot be replaced.",
+        "description": "Registers how items of another type are drawn. An application's own renderer for `surface` or `working` replaces the library's drawing of that type; the types the library always draws cannot be replaced.",
         "static": true
       },
       {
         "name": "has",
         "signature": "has(type)",
         "returns": "boolean",
-        "description": "Reports whether a type has a registered renderer. `surface` answers false until an application registers its own, so a guarded `register()` still takes effect.",
+        "description": "Reports whether a type has a registered renderer. `surface` and `working` answer false until an application registers its own, so a guarded `register()` still takes effect.",
         "static": true
       },
       {
@@ -873,7 +933,7 @@
         "name": "patch",
         "signature": "patch(id, partial)",
         "returns": "this",
-        "description": "Changes part of an item. The common changes are made in place — an answer finishing, stopping or writing on, a trace's steps, an approval's status — so what the reader opened, and focus and selection where the blocks stay, survive; anything else redraws the item. Metadata patches retain an answer's live blocks; explicit `blocks` or `versions` remain authoritative."
+        "description": "Changes part of an item. The common changes are made in place — an answer finishing, stopping or writing on, a trace's steps, an approval's status — so what the reader opened, and focus and selection where the blocks stay, survive; anything else redraws the item. Metadata patches retain an answer's live blocks; explicit `blocks` or `versions` remain authoritative. The words of an agent at work change without its face starting over, and `pinned` moves an item without redrawing it."
       },
       {
         "name": "appendText",
@@ -1244,6 +1304,12 @@
         "type": "(item: AppNavItem, context: Record<string, any>) => Node|null",
         "default": null,
         "description": "Optional host icon renderer."
+      },
+      {
+        "name": "droppable",
+        "type": "((item: AppNavItem, event: DragEvent) => boolean)|null",
+        "default": "null",
+        "description": "Whether a row of the expanded menu takes what is being dragged over it. Asked for every `dragenter` and `dragover` on a row, several times a second, so that it can read the modifier keys and set `event.dataTransfer.dropEffect`; until the drop a browser shows a page only the types of what is dragged (`event.dataTransfer.types`). It is also asked about the rows inside a closed folder or section the drag rests on, which opens when one of them, or the folder itself, would take it. Sections and disabled items take no drop. Without it the menu listens to no drag."
       }
     ],
     "events": [
@@ -1251,6 +1317,11 @@
         "name": "select",
         "payload": "AppNavSelectDetail",
         "description": "Preventable action listener."
+      },
+      {
+        "name": "itemdrop",
+        "payload": "{item, id, event}",
+        "description": "Listener for a drop on a row `droppable` accepted."
       },
       {
         "name": "branchchange",
@@ -1307,6 +1378,12 @@
         "signature": "setBadge(id, badge)",
         "returns": "this",
         "description": "Updates one badge — a module's, or any destination's — without rebuilding the navigation."
+      },
+      {
+        "name": "setPressed",
+        "signature": "setPressed(id, pressed)",
+        "returns": "this",
+        "description": "Switches one row on or off in place, in whichever presentation shows. Read for the rows `pressed` is for: without an `href`, and not a plain folder, a section or a module."
       },
       {
         "name": "setModule",
@@ -1450,7 +1527,7 @@
         "name": "activate",
         "signature": "activate(id, [options])",
         "returns": "boolean",
-        "description": "Does what a click on a destination in the menu does: fires the cancelable `select` event and, unless it is prevented, follows the destination's `href` — in a new browsing context when it names a `target` other than `_self` — or calls its `invoke()`. A folder only ever opens in the menu, so it is not a destination here, nor is a section, a disabled item, or an unknown id."
+        "description": "Does what a click on a destination in the menu does: fires the cancelable `select` event and, unless it is prevented, follows the destination's `href` — in a new browsing context when it names a `target` other than `_self` — or calls its `invoke()`. A folder only opens in the menu, so it is not a destination here unless it is one there (`destination`); nor is a section, a disabled item, or an unknown id."
       },
       {
         "name": "reveal",
@@ -1576,6 +1653,39 @@
         "update": {
           "methods": [
             "setStatus()"
+          ]
+        }
+      },
+      {
+        "name": "statusNote",
+        "type": "string|null",
+        "default": "null",
+        "description": "One line on why it stands there, shown in any status but `pending`: \"The mail server refused 1 of 3\", \"Replaced by a later proposal\". Text only.",
+        "update": {
+          "methods": [
+            "update({ statusNote })"
+          ]
+        }
+      },
+      {
+        "name": "link",
+        "type": "ApprovalLink|null",
+        "default": "null",
+        "description": "Where the result is, shown at the end of the head once the request is answered.",
+        "update": {
+          "methods": [
+            "update({ link })"
+          ]
+        }
+      },
+      {
+        "name": "collapsible",
+        "type": "boolean",
+        "default": "false",
+        "description": "Whether an answered card folds to one line — its title, note, link and state — and opens to the whole record. It folds when the request is answered, and starts folded when it is built answered.",
+        "update": {
+          "methods": [
+            "update({ collapsible })"
           ]
         }
       },
@@ -1743,6 +1853,16 @@
         "name": "reject",
         "payload": "{reason: string}",
         "description": "Reject listener."
+      },
+      {
+        "name": "open",
+        "payload": "{link: ApprovalLink}",
+        "description": "Listener for the link."
+      },
+      {
+        "name": "toggle",
+        "payload": "{open: boolean}",
+        "description": "Listener for the reader opening or folding an answered card."
       }
     ],
     "methods": [
@@ -1756,13 +1876,31 @@
         "name": "setStatus",
         "signature": "setStatus(status, [answer])",
         "returns": "this",
-        "description": "Settles the request from outside: an answer the application received elsewhere, a request that timed out, or a prevented answer the application has now carried out. Emits nothing. A status the card does not know never offers the answer again: an answered card keeps its answer, a pending one shows `expired`, and the console names the status."
+        "description": "Settles the request from outside: an answer the application received elsewhere, a request that timed out, or a prevented answer the application has now carried out. Emits nothing. A status the card does not know never offers the answer again: an answered card keeps its answer, a pending one shows `expired`, and the console names the status. An approval that goes on — `applying`, then `approved` or `failed` — keeps who gave it and when."
       },
       {
         "name": "getStatus",
         "signature": "getStatus()",
         "returns": "ApprovalStatus",
         "description": "Where the request stands."
+      },
+      {
+        "name": "expand",
+        "signature": "expand()",
+        "returns": "this",
+        "description": "Opens an answered card that is folded. Emits nothing."
+      },
+      {
+        "name": "collapse",
+        "signature": "collapse()",
+        "returns": "this",
+        "description": "Folds an answered card to one line. Nothing happens on a pending card, or on one that is not `collapsible`. Emits nothing."
+      },
+      {
+        "name": "isCollapsed",
+        "signature": "isCollapsed()",
+        "returns": "boolean",
+        "description": "Whether the card is folded to one line."
       },
       {
         "name": "getValues",
@@ -1931,7 +2069,7 @@
         "name": "size",
         "type": "string|number",
         "default": "'md'",
-        "description": "Preset — `sm` 24px, `md` 32px, `lg` 40px at the default spacing unit — or a pixel size. Below 24px the fallback shows a single initial."
+        "description": "Preset — `sm` 24px, `md` 32px, `lg` 40px at the default spacing unit — or a pixel size. Below 24px the fallback shows a single initial; beside a `badge`, below 32px."
       },
       {
         "name": "shape",
@@ -1978,6 +2116,12 @@
         "type": "string|null",
         "default": "null",
         "description": "The activity's word, when the default (\"Working\", \"Needs you\", …) is not the one to show."
+      },
+      {
+        "name": "badge",
+        "type": "AvatarBadge|null",
+        "default": "null",
+        "description": "A small disc with an icon at the lower end corner, for what the person did — approved, uploaded, called — in a history. It stands in the place of the presence or activity dot, whose word stays in the accessible name."
       },
       {
         "name": "animate",
@@ -2447,6 +2591,12 @@
         "type": "string",
         "default": null,
         "description": "Native title text."
+      },
+      {
+        "name": "truncate",
+        "type": "boolean",
+        "default": "false",
+        "description": "Keeps the button within its container: a label that does not fit ends in an ellipsis, and the whole label is the tooltip while it is cut. A `title` or a shortcut hint of the button's own stays."
       },
       {
         "name": "shortcut",
@@ -3409,6 +3559,17 @@
         }
       },
       {
+        "name": "descriptionVisibility",
+        "type": "'visible'|'hidden'",
+        "default": "'visible'",
+        "description": "Whether the description stands under the chart. `'hidden'`, for a page that says the same in its own words above it, leaves it to assistive technology: it still describes the canvas.",
+        "update": {
+          "methods": [
+            "setDescriptionVisibility()"
+          ]
+        }
+      },
+      {
         "name": "summary",
         "type": "'hidden'|'visible'",
         "default": "'hidden'",
@@ -3565,6 +3726,12 @@
         "signature": "setDescription(description)",
         "returns": "this",
         "description": "Changes the description under the chart, which also describes the canvas."
+      },
+      {
+        "name": "setDescriptionVisibility",
+        "signature": "setDescriptionVisibility(visibility)",
+        "returns": "this",
+        "description": "Shows the description under the chart or leaves it to assistive technology only."
       },
       {
         "name": "setSummary",
@@ -4173,6 +4340,39 @@
         }
       },
       {
+        "name": "stoppable",
+        "type": "boolean",
+        "default": "true",
+        "description": "Whether the reader may stop the agent at work. `false` keeps Send in place of Stop, and Escape stops nothing; with `queue`, Send queues.",
+        "update": {
+          "methods": [
+            "update({ stoppable })"
+          ]
+        }
+      },
+      {
+        "name": "held",
+        "type": "boolean",
+        "default": "false",
+        "description": "Whether messages wait, as after `setHeld(true)`.",
+        "update": {
+          "methods": [
+            "setHeld()"
+          ]
+        }
+      },
+      {
+        "name": "sendable",
+        "type": "boolean",
+        "default": "false",
+        "description": "Whether there is something to send though the text is empty and no file is attached here, as after `setSendable(true)`.",
+        "update": {
+          "methods": [
+            "setSendable()"
+          ]
+        }
+      },
+      {
         "name": "queue",
         "type": "boolean",
         "default": "false",
@@ -4224,6 +4424,24 @@
         "type": "number",
         "default": "10",
         "description": "Most files one message carries.",
+        "update": {
+          "rebuild": true
+        }
+      },
+      {
+        "name": "maxFileSize",
+        "type": "number|null",
+        "default": "null",
+        "description": "Largest file accepted, in bytes; null sets no limit. The hint names the files refused.",
+        "update": {
+          "rebuild": true
+        }
+      },
+      {
+        "name": "thumbnails",
+        "type": "boolean",
+        "default": "false",
+        "description": "Whether an attached picture is drawn as its own thumbnail in place of a file glyph. It is read through a `blob:` URL, which a Content-Security-Policy has to allow for images.",
         "update": {
           "rebuild": true
         }
@@ -4325,7 +4543,7 @@
         "name": "controls",
         "type": "Node[]",
         "default": "[]",
-        "description": "Controls the application builds and owns — a model picker, an effort picker — at the end of the bar, before Record and Send, in a quiet-fields region. The composer only places them: it never listens to them, disables them or destroys them, so `setDisabled()` leaves them as they are. A ghost button among them is drawn as quietly as the tools. Replace them with `setControls()`.",
+        "description": "Controls the application builds and owns — a model picker, an effort picker — at the end of the bar, before Record and Send, in a quiet-fields region. The composer only places them: it never listens to them, disables them or destroys them, so `setDisabled()` leaves them as they are. A ghost button among them is drawn as quietly as the tools. Replace them with `setControls()`; a feature that brings one of its own adds it with `addControl()`.",
         "update": {
           "methods": [
             "setControls()"
@@ -4365,7 +4583,7 @@
     "events": [
       {
         "name": "send",
-        "payload": "{text, files, mentions, context, queued}",
+        "payload": "{text, files, attachments, mentions, context, queued}",
         "description": "Preventable send listener."
       },
       {
@@ -4380,8 +4598,13 @@
       },
       {
         "name": "attach",
-        "payload": "{files: File[]}",
+        "payload": "{files, attachments}",
         "description": "Preventable attach listener."
+      },
+      {
+        "name": "retry",
+        "payload": "{id, file, attachment}",
+        "description": "Listener for Retry on a file that failed."
       },
       {
         "name": "remove",
@@ -4392,6 +4615,11 @@
         "name": "mention",
         "payload": "{item: MentionItem}",
         "description": "Mention listener."
+      },
+      {
+        "name": "mentionaction",
+        "payload": "{id, query, action}",
+        "description": "Listener for a row of `mentions.actions`."
       },
       {
         "name": "command",
@@ -4457,15 +4685,39 @@
       },
       {
         "name": "setBusy",
-        "signature": "setBusy(busy)",
+        "signature": "setBusy(busy, [options])",
         "returns": "this",
-        "description": "Shows Stop in place of Send while an agent works; Escape in the text then emits `stop`. When busy ends, the first queued message is sent; the next waits for the next time it ends. Busy that ends while the composer is disabled sends when it is enabled again."
+        "description": "Shows Stop in place of Send while an agent works; Escape in the text then emits `stop`. When busy ends, the first queued message is sent; the next waits for the next time it ends. Busy that ends while the composer is disabled or held sends when that is over."
       },
       {
         "name": "isBusy",
         "signature": "isBusy()",
         "returns": "boolean",
-        "description": "Whether Stop is showing."
+        "description": "Whether an agent is working, whoever may stop it."
+      },
+      {
+        "name": "setHeld",
+        "signature": "setHeld(held, [options])",
+        "returns": "this",
+        "description": "Makes messages wait while the application gets something ready that the next one depends on: a setting being saved, a connection. The text stays editable and focused. Send, or the send key, then keeps the message in the box and shows that it waits; it goes as a normal `send` when the hold ends. Changing the message, or Escape, takes it back. With `queue`, a message written while the agent works still queues, and a queued one waits for the hold as well."
+      },
+      {
+        "name": "isHeld",
+        "signature": "isHeld()",
+        "returns": "boolean",
+        "description": "Whether `setHeld()` makes messages wait."
+      },
+      {
+        "name": "setSendable",
+        "signature": "setSendable(sendable)",
+        "returns": "this",
+        "description": "Says whether there is something to send though the text is empty and no file is attached here: for an application that keeps the files itself. `send` then fires with the empty text. The composer does not know when that is over, so turn it off again when what was kept has gone."
+      },
+      {
+        "name": "send",
+        "signature": "send()",
+        "returns": "this",
+        "description": "Does what the send key does with the message in the box: sends it, queues it, makes it wait, or nothing when there is nothing to send."
       },
       {
         "name": "setHint",
@@ -4483,7 +4735,7 @@
         "name": "setDisabled",
         "signature": "setDisabled(disabled)",
         "returns": "this",
-        "description": "Turns input on or off. Turned back on, it sends the queued message that an end of busy owed while it was off."
+        "description": "Turns input on or off. Turned back on, it sends the queued message that an end of busy owed while it was off, or the message that waits in the box."
       },
       {
         "name": "update",
@@ -4501,7 +4753,25 @@
         "name": "setControls",
         "signature": "setControls(nodes)",
         "returns": "this",
-        "description": "Replaces the application's controls at the end of the bar. A control that held the focus and is among the new ones keeps it; otherwise the focus moves to the text. The composer neither destroys the controls that leave nor listens to the new ones. Emits nothing."
+        "description": "Replaces the application's controls at the end of the bar, those of `addControl()` included. A control that held the focus and is among the new ones keeps it; otherwise the focus moves to the text. The composer neither destroys the controls that leave nor listens to the new ones. Emits nothing."
+      },
+      {
+        "name": "getControls",
+        "signature": "getControls()",
+        "returns": "Node[]",
+        "description": "The application's controls, in the order they stand."
+      },
+      {
+        "name": "addControl",
+        "signature": "addControl(node, [options])",
+        "returns": "this",
+        "description": "Adds one control beside those that are there, so two features need not know of each other. A control that is there already moves to its new place. The others stay where they are, with their focus and open menus. Emits nothing."
+      },
+      {
+        "name": "removeControl",
+        "signature": "removeControl(node)",
+        "returns": "this",
+        "description": "Takes one control out of the bar and leaves it to the application. Focus it held goes to the text. A control that is not there changes nothing. Emits nothing."
       },
       {
         "name": "setToolPressed",
@@ -4510,16 +4780,46 @@
         "description": "Presses or releases a tool, which makes it a toggle if it was a plain button. Emits nothing."
       },
       {
+        "name": "isSuggesting",
+        "signature": "isSuggesting()",
+        "returns": "boolean",
+        "description": "Whether the `@` suggestions are open. False as soon as they close."
+      },
+      {
+        "name": "insertMention",
+        "signature": "insertMention(item)",
+        "returns": "this",
+        "description": "Writes a mention at the caret as picking it from the suggestions does, replacing any selection: a record found through one of `mentions.actions`. Emits `mention` and `input`."
+      },
+      {
         "name": "addFiles",
         "signature": "addFiles(files)",
         "returns": "this",
-        "description": "Attaches files, as far as `accept` and `maxFiles` allow. Emits `attach` with the files taken; the hint names the ones that were not, and why."
+        "description": "Attaches files, as far as `accept`, `maxFileSize` and `maxFiles` allow. Emits `attach` with the files taken; the hint names the ones that were not, and why."
       },
       {
         "name": "getFiles",
         "signature": "getFiles()",
         "returns": "File[]",
         "description": "The attached files."
+      },
+      {
+        "name": "getAttachments",
+        "signature": "getAttachments()",
+        "returns": "ComposerFile[]",
+        "description": "The attached files with their ids and states, as copies."
+      },
+      {
+        "name": "setFile",
+        "signature": "setFile(id, partial)",
+        "returns": "this",
+        "description": "Changes what is known of an attached file: where its upload is, or why it failed. Its chip changes in place. While a file is on its way, a message that is sent waits, and goes by itself once the last one is ready; a file that fails keeps the message back until it is tried again or removed. An id that is not attached, because the file has been removed meanwhile, changes nothing. Emits nothing but the `send` of a message that waited."
+      },
+      {
+        "name": "removeFile",
+        "signature": "removeFile(id)",
+        "returns": "this",
+        "description": "Takes an attached file away. Called for one file from an `attach` listener, it keeps that file out. Emits nothing."
       },
       {
         "name": "addContext",
@@ -4602,6 +4902,30 @@
         "type": "string|null",
         "default": "null",
         "description": "Text the reader must type before the confirm button enables — the name of what is about to be deleted, say. The dialog adds an input labelled \"Type <confirmText> to confirm\" (message `dialog.typeToConfirm`, `%1` standing for the text), focuses it, and enables the confirm button, and Enter, only while its value matches exactly, ignoring surrounding spaces."
+      },
+      {
+        "name": "warning",
+        "type": "string|null",
+        "default": "null",
+        "description": "One line in the danger colour under the message, such as \"This cannot be undone.\""
+      },
+      {
+        "name": "consequences",
+        "type": "Node|string|Array<Node|string>|null",
+        "default": "null",
+        "description": "What goes with it. A list is drawn as one."
+      },
+      {
+        "name": "action",
+        "type": "(() => unknown)|null",
+        "default": "null",
+        "description": "Runs when the reader confirms. The dialog stays open and busy while the returned promise is pending and cannot be dismissed. It then closes and resolves `true`, or stays open and shows the message of the error the promise rejected with."
+      },
+      {
+        "name": "keys",
+        "type": "boolean",
+        "default": "false",
+        "description": "Whether Mod+Enter confirms from anywhere in the dialog, with the key shown on both buttons."
       }
     ],
     "events": [],
@@ -5502,7 +5826,7 @@
     "options": [
       {
         "name": "title",
-        "type": "string",
+        "type": "DialogTitle",
         "default": "''",
         "description": "Dialog title.",
         "update": {
@@ -5516,6 +5840,17 @@
         "type": "'sm'|'md'|'lg'|number",
         "default": "'md'",
         "description": "Preset or pixel width.",
+        "update": {
+          "methods": [
+            "setSize()"
+          ]
+        }
+      },
+      {
+        "name": "fullscreen",
+        "type": "import('../modal/modal.js').ModalFullscreen",
+        "default": "false",
+        "description": "When the dialog fills the screen: `'auto'` while the viewport is narrower than 640px, `'always'`, or `false`.",
         "update": {
           "rebuild": true
         }
@@ -5570,6 +5905,11 @@
         "description": "Close event listener."
       },
       {
+        "name": "closed",
+        "payload": "{result: unknown}",
+        "description": "Listener for the end of the exit."
+      },
+      {
         "name": "cancel",
         "payload": "import('../modal/modal.js').ModalCancelDetail",
         "description": "Cancel event listener."
@@ -5589,6 +5929,12 @@
         "description": "Sets the title shown in the dialog header."
       },
       {
+        "name": "setSize",
+        "signature": "setSize(size)",
+        "returns": "this",
+        "description": "Changes the width, open or closed. A dialog that fills the screen takes it once it floats again."
+      },
+      {
         "name": "setContent",
         "signature": "setContent(content)",
         "returns": "this",
@@ -5599,6 +5945,12 @@
         "signature": "setButtons(list)",
         "returns": "this",
         "description": "Replaces the default footer buttons."
+      },
+      {
+        "name": "updateButton",
+        "signature": "updateButton(index, partial)",
+        "returns": "this",
+        "description": "Changes one button of the footer shown, in place: focus stays on it. A focused button that becomes disabled hands focus to the dialog. The change lasts as long as the list it is in, so a view shown again still has it."
       },
       {
         "name": "addView",
@@ -5629,7 +5981,7 @@
         "name": "confirm",
         "signature": "confirm([options])",
         "returns": "Promise<boolean>",
-        "description": "Opens a confirmation dialog. With `confirmText` it becomes a type-to-confirm dialog: the confirm button stays disabled until the reader has typed that text.",
+        "description": "Opens a confirmation dialog. With `confirmText` it becomes a type-to-confirm dialog: the confirm button stays disabled until the reader has typed that text. With `action` it does the work itself: it stays open and busy meanwhile, and says so when it fails.",
         "static": true
       },
       {
@@ -5657,7 +6009,7 @@
       },
       {
         "name": "title",
-        "type": "string",
+        "type": "DialogTitle",
         "default": null,
         "description": "View-specific title."
       }
@@ -6318,6 +6670,18 @@
         "description": "Label/control layout."
       },
       {
+        "name": "reveal",
+        "type": "boolean",
+        "default": "false",
+        "description": "Whether a `password` field has a button that shows what is typed and hides it again. A reset and the form's submit hide it too. Other types ignore it."
+      },
+      {
+        "name": "adornment",
+        "type": "FieldAdornment|null",
+        "default": "null",
+        "description": "What stands inside the control, before and after the value: a currency, a protocol, a unit, an icon. For every type whose control is a single-line `<input>`; the others ignore it. A `number` field has a `unit` of its own."
+      },
+      {
         "name": "props",
         "type": "Record<string, unknown>",
         "default": "{}",
@@ -6584,6 +6948,12 @@
         "type": "1|2|3",
         "default": "1",
         "description": "Grid column count."
+      },
+      {
+        "name": "variant",
+        "type": "'box'|'plain'",
+        "default": "'box'",
+        "description": "`'plain'` draws no border, fill or padding, for fields inside a card, a dialog or a settings row that already draws the box."
       },
       {
         "name": "fields",
@@ -7371,6 +7741,12 @@
         "description": "Renderer for the leaf preview pane."
       },
       {
+        "name": "activation",
+        "type": "'double'|'single'",
+        "default": "'double'",
+        "description": "How a pointer activates a leaf. `'double'`: a click selects and a double click activates. `'single'`, for a browser that opens what is clicked: a click selects and activates. A branch opens its column with a click in both, and Enter activates the selected leaf in both."
+      },
+      {
         "name": "rootLabel",
         "type": "string",
         "default": "''",
@@ -7421,7 +7797,7 @@
       },
       {
         "name": "activate",
-        "payload": "{node: TreeNode, id: unknown}",
+        "payload": "{node, id, source}",
         "description": "Activation listener."
       },
       {
@@ -9363,13 +9739,24 @@
         "name": "icon",
         "type": "string|null",
         "default": "null",
-        "description": "Trigger icon name."
+        "description": "Trigger icon name.",
+        "update": {
+          "methods": [
+            "setIcon()"
+          ]
+        }
       },
       {
         "name": "kind",
         "type": "'default'|'primary'|'danger'|'ghost'",
         "default": "'default'",
         "description": "Trigger button kind."
+      },
+      {
+        "name": "styled",
+        "type": "boolean",
+        "default": "true",
+        "description": "Whether the trigger looks like a button of the library. `false`, for an existing button that has a look of its own — a segment of a chip, a table heading — adds the menu and its semantics only: no button classes, no kind, no size."
       },
       {
         "name": "items",
@@ -9466,6 +9853,12 @@
         "signature": "setLabel(label)",
         "returns": "this",
         "description": "Sets the visible trigger label."
+      },
+      {
+        "name": "setIcon",
+        "signature": "setIcon(name)",
+        "returns": "this",
+        "description": "Changes the trigger's icon, for a menu whose glyph shows what is chosen. The label is not touched."
       },
       {
         "name": "destroy",
@@ -9739,6 +10132,12 @@
         "description": "CSS width, or a pixel width when numeric."
       },
       {
+        "name": "fullscreen",
+        "type": "ModalFullscreen",
+        "default": "false",
+        "description": "When the dialog fills the screen. It then stands on an opaque surface and carries `data-fullscreen`; its width applies again as soon as it floats."
+      },
+      {
         "name": "closable",
         "type": "boolean",
         "default": "true",
@@ -9773,6 +10172,11 @@
         "name": "close",
         "payload": "{result: unknown}",
         "description": "Close event listener."
+      },
+      {
+        "name": "closed",
+        "payload": "{result: unknown}",
+        "description": "Listener for the end of the exit."
       },
       {
         "name": "cancel",
@@ -9810,6 +10214,12 @@
         "signature": "isOpen()",
         "returns": "boolean",
         "description": "Reports whether the native dialog is open."
+      },
+      {
+        "name": "setSize",
+        "signature": "setSize(size)",
+        "returns": "this",
+        "description": "Changes the width, open or closed. A dialog that fills the screen takes it once it floats again."
       },
       {
         "name": "destroy",
@@ -9955,6 +10365,11 @@
         "description": "Overflow listener."
       },
       {
+        "name": "search",
+        "payload": "{item: AppNavItem, id: string|number}",
+        "description": "Listener for a heading's search button."
+      },
+      {
         "name": "allmodules",
         "payload": "{open: boolean}",
         "description": "\"All modules\" catalogue open-state listener."
@@ -10014,6 +10429,12 @@
         "signature": "setBadge(id, badge)",
         "returns": "this",
         "description": "Updates one badge in place — on the tile, in a flyout, and in the catalogue — without rebuilding the bar. `null` removes it."
+      },
+      {
+        "name": "setPressed",
+        "signature": "setPressed(id, pressed)",
+        "returns": "this",
+        "description": "Switches a row of a module's menu on or off in place, without rebuilding the bar. A module's own tile is never a toggle."
       },
       {
         "name": "setLayout",
@@ -10612,6 +11033,17 @@
         "description": "Whether to render the Auto-load switch, so the reader decides between paging and continuous scrolling."
       },
       {
+        "name": "controls",
+        "type": "PaginationControl|PaginationControl[]|null",
+        "default": "null",
+        "description": "What an application adds to the bar, after the page size and the Auto-load switch: a view setting, an export button. The pager places it and leaves the rest to the application, `disable()` and `destroy()` included. Replace it with `setControls()`.",
+        "update": {
+          "methods": [
+            "setControls()"
+          ]
+        }
+      },
+      {
         "name": "viewport",
         "type": "Element|string|(() => Element|null)|null",
         "default": "null",
@@ -10708,6 +11140,12 @@
         "signature": "setAutoLoad(autoLoad, [options])",
         "returns": "this",
         "description": "Switches auto-load. Where that changes what the pager shows — paging becomes appending, or back — it returns to page 1 and fires `change` with reason `mode`."
+      },
+      {
+        "name": "setControls",
+        "signature": "setControls(controls)",
+        "returns": "this",
+        "description": "Replaces the application's own controls in the bar. One that stays keeps its focus; one that goes is handed back, not destroyed."
       },
       {
         "name": "refit",
@@ -12173,6 +12611,17 @@
         }
       },
       {
+        "name": "smile",
+        "type": "boolean",
+        "default": "true",
+        "description": "Whether the agent's face smiles once the run is done; at rest without it.",
+        "update": {
+          "methods": [
+            "update({ smile })"
+          ]
+        }
+      },
+      {
         "name": "actions",
         "type": "RunStatusAction[]",
         "default": "[]",
@@ -12992,9 +13441,9 @@
       },
       {
         "name": "title",
-        "type": "string",
+        "type": "import('../dialog/dialog.js').DialogTitle",
         "default": "''",
-        "description": "Header title.",
+        "description": "Header title: text, or a node.",
         "update": {
           "methods": [
             "setTitle()"
@@ -13058,6 +13507,11 @@
         "name": "close",
         "payload": "{result: unknown}",
         "description": "Close event listener."
+      },
+      {
+        "name": "closed",
+        "payload": "{result: unknown}",
+        "description": "Listener for the end of the exit."
       },
       {
         "name": "cancel",
@@ -14163,6 +14617,12 @@
         "description": "Whether to render a \"Step 2 of 4\" line above the rail."
       },
       {
+        "name": "compact",
+        "type": "StepperCompact",
+        "default": "false",
+        "description": "When a horizontal rail shows its markers alone, on one row under the active step's title and \"Step 2 of 4\": `'auto'` while the steps do not fit on one row of the container, `'always'`, or `false` to wrap them instead. The root carries `data-compact` meanwhile."
+      },
+      {
         "name": "msg",
         "type": "Record<string, string>|Record<string, Record<string, string>>",
         "default": null,
@@ -14318,6 +14778,12 @@
         "type": "string|null",
         "default": "null",
         "description": "The id of an element that already shows the title, such as a Dialog's; the surface then draws no title of its own and is labelled by it."
+      },
+      {
+        "name": "byline",
+        "type": "boolean",
+        "default": "true",
+        "description": "Whether \"Composed by …\" stands under the title; leave it out where the author is named already. A surface without a title is still named by it."
       },
       {
         "name": "chartAdapter",
@@ -14505,7 +14971,7 @@
         "name": "active",
         "type": "string|null",
         "default": "null",
-        "description": "Initially active tab name, or the first enabled tab.",
+        "description": "Initially active tab name, or the first tab that can be chosen.",
         "update": {
           "methods": [
             "openTab()"
@@ -14566,13 +15032,13 @@
         "name": "openTab",
         "signature": "openTab(name)",
         "returns": "this",
-        "description": "Activates an enabled tab unless its change event is vetoed."
+        "description": "Activates a tab unless it is disabled or hidden, or its change event is vetoed."
       },
       {
         "name": "show",
         "signature": "show(name)",
         "returns": "this",
-        "description": "Alias of `openTab()`."
+        "description": "Alias of `openTab()`: it selects a tab. A hidden tab comes back with `showTab()`."
       },
       {
         "name": "getActive",
@@ -14603,6 +15069,18 @@
         "signature": "disableTab(name)",
         "returns": "this",
         "description": "Disables a tab, moving selection when it is active."
+      },
+      {
+        "name": "showTab",
+        "signature": "showTab(name)",
+        "returns": "this",
+        "description": "Brings a hidden tab back to its place, with its badge and its content as they were. It does not select it, unless no tab is selected."
+      },
+      {
+        "name": "hideTab",
+        "signature": "hideTab(name)",
+        "returns": "this",
+        "description": "Hides a tab, moving selection when it is active. Its content stays, and `showTab()` brings it back."
       },
       {
         "name": "destroy",
@@ -14968,6 +15446,18 @@
         "signature": "getVisibleColumns()",
         "returns": "string[]",
         "description": "Returns visible column IDs in caller order."
+      },
+      {
+        "name": "getColumnControls",
+        "signature": "getColumnControls()",
+        "returns": "HTMLElement|null",
+        "description": "Returns the column chooser, the element behind the Columns button. It stays the table's: move it with {@link Table#mountColumnControls}, so that `destroy()` can find and remove it."
+      },
+      {
+        "name": "mountColumnControls",
+        "signature": "mountColumnControls(target)",
+        "returns": "HTMLElement|null",
+        "description": "Moves the column chooser into a host element, such as a toolbar above the table, or with `null` back over the table. It keeps driving this table wherever it stands, and `destroy()` takes it out of the host."
       },
       {
         "name": "getHiddenColumns",
@@ -15616,6 +16106,24 @@
         "description": "Cancels pending work and restores an enhanced target."
       }
     ]
+  },
+  "ThreadRenderer": {
+    "options": [
+      {
+        "name": "avatar",
+        "type": "boolean|'animate'",
+        "default": "true",
+        "description": "Whether the author's avatar stands beside the item. `'animate'` draws it moving with the item's `activity` (else the author's, else `working`), also inside a turn, where the avatar is otherwise drawn once."
+      },
+      {
+        "name": "byline",
+        "type": "boolean",
+        "default": "true",
+        "description": "Whether the author's name and the time are drawn above it. The author names the article either way. An item with neither belongs to no turn, like a notice: it takes the full width."
+      }
+    ],
+    "events": [],
+    "methods": []
   },
   "TimePicker": {
     "options": [
@@ -16269,6 +16777,15 @@
         "type": "'double'|'single'",
         "default": "'double'",
         "description": "How a pointer activates a row. `'double'`: a click selects, and a double click activates a leaf or opens and closes a branch. `'single'`, as in navigation: a click activates a leaf (selecting it first) and opens or closes a branch without selecting it, Enter on a branch opens or closes it too, and a double click adds nothing.",
+        "update": {
+          "rebuild": true
+        }
+      },
+      {
+        "name": "branches",
+        "type": "'toggle'|'navigate'|((node: TreeNode) => 'toggle'|'navigate')",
+        "default": "'toggle'",
+        "description": "What the pointer and Enter do on a branch. `'toggle'`: what `activation` says above. `'navigate'`, for folders that are somewhere to go: a branch is selected and activated as a leaf is — by the click or double click of `activation`, and by Enter — and only its twisty and the → and ← keys open and close it. A function answers for one node, in a tree that holds both kinds.",
         "update": {
           "rebuild": true
         }

@@ -212,6 +212,38 @@ function companyCard(item) {
   ], { headingLevel: 4 }));
 }
 
+// What an agent says it is doing while it works on a question, and for how long, in milliseconds.
+const WORK = [
+  { text: 'Reading 42 invoices', activity: 'working', ms: 2200 },
+  { text: 'Matching them with the bank feed', activity: 'working', ms: 2200 },
+  { text: 'Weighing two that could match either', activity: 'thinking', ms: 2600 }
+];
+
+// A picture for a file, drawn into its own address. An application gives the address of a thumbnail
+// it serves instead.
+function picture() {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" fill="gray" opacity=".25"/>'
+    + '<path d="M50 14h60v92l-10-6-10 6-10-6-10 6-10-6-10 6z" fill="white"/><path d="M60 34h40M60 48h40M60 62h24" stroke="gray" stroke-width="4"/></svg>';
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+// Messages that carry something: files with and without a picture, references, a notice.
+function expenseConversation() {
+  return [
+    { id: 'forwarded', type: 'notice', text: 'Forwarded from expenses@example.com', icon: 'mail' },
+    { id: 'receipts', type: 'user', text: 'Two receipts and the statement for November.', files: [
+      { id: 'f1', name: 'hotel-berlin.png', size: 184_000, href: '#hotel-berlin', thumbnail: picture() },
+      { id: 'f2', name: 'taxi.png', size: 92_000, href: '#taxi', thumbnail: picture() },
+      { id: 'f3', name: 'statement-2026-11.pdf', size: 48_200, href: '#statement', download: true }
+    ] },
+    { id: 'card', type: 'user', text: 'The hotel is on the company card.' },
+    { id: 'booked', type: 'text', author: 'finance', text: 'Both are booked. The hotel is matched with the card payment; the taxi goes out with the next payroll.', refs: [
+      { id: 'expense-118', label: 'Expense 118', icon: 'file' },
+      { label: 'Payroll December', icon: 'lock', disabled: true }
+    ] }
+  ];
+}
+
 export default {
   title: 'Agent thread',
   group: 'Agents',
@@ -283,6 +315,68 @@ export default {
           h('div', { class: 'demo-card', style: { maxBlockSize: '24rem', overflowY: 'auto' } }, thread.toElement()),
           h('div', { class: 'demo-row' }, button({ label: 'Ask the agent', kind: 'primary', onclick: ask }))
         ];
+      }
+    },
+    {
+      title: 'The agent at work',
+      blurb: 'A `working` item is one line: the agent’s face, moving with what it does, the words, and '
+        + 'the time since it started. patch() changes the words while the face goes on. `pinned: \'end\'` '
+        + 'keeps it last, whatever arrives.',
+      layout: 'stack',
+      width: '720px',
+      render: ({ cleanup, log }) => {
+        const thread = new AgentThread(null, { authors: AUTHORS });
+        let timer = 0;
+        let turn = 0;
+        const ask = () => {
+          clearTimeout(timer);
+          thread.remove('working');
+          turn += 1;
+          thread.upsert({ id: `ask-${turn}`, type: 'user', text: 'Which payments of September have no invoice?' });
+          thread.upsert({ id: 'working', type: 'working', author: 'finance', since: Date.now(), pinned: 'end' });
+          const next = (step) => {
+            if (step < WORK.length) {
+              const { ms, ...line } = WORK[step];
+              thread.patch('working', line);
+              timer = window.setTimeout(() => next(step + 1), ms);
+              return;
+            }
+            thread.upsert({ id: `reply-${turn}`, type: 'text', author: 'finance', text: 'Two: €620.00 on 14 September and €1,480.00 on 29 September.' });
+            thread.remove('working');
+            log('done');
+          };
+          next(0);
+        };
+        ask();
+        cleanup(() => {
+          clearTimeout(timer);
+          thread.destroy();
+        });
+        return [
+          h('div', { class: 'demo-card', style: { maxBlockSize: '24rem', overflowY: 'auto' } }, thread.toElement()),
+          h('div', { class: 'demo-row' }, button({ label: 'Ask again', kind: 'primary', onclick: ask }))
+        ];
+      }
+    },
+    {
+      title: 'What a message carries',
+      blurb: 'A file with an `href` opens in a new tab, or is saved with `download`; a `thumbnail` '
+        + 'draws it as a tile. `open` reports it first and can be prevented, to show the file in a viewer '
+        + 'of your own. A reference with `disabled` is text, for a record this reader may not open.',
+      layout: 'stack',
+      width: '720px',
+      render: ({ cleanup, log }) => {
+        const thread = new AgentThread(null, {
+          items: expenseConversation(),
+          authors: AUTHORS,
+          onopen: (event) => {
+            const { file, ref } = event.detail;
+            event.preventDefault();
+            log(file ? `open file ${file.id}` : `open ${ref.id}`);
+          }
+        });
+        cleanup(() => thread.destroy());
+        return h('div', { class: 'demo-card' }, thread.toElement());
       }
     },
     {

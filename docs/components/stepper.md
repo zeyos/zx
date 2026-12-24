@@ -16,7 +16,12 @@ step: no connector runs on from it to the container's edge. The component marks 
 - **Options** — `steps: [{name, title, description?, optional?, disabled?}]`, `active` (defaults to
   the first enabled step), `orientation: 'horizontal'|'vertical'`, `clickable:
   'completed'|'all'|false` (default `'completed'`, so users can go back but not skip ahead),
-  `showNumbers: true`, `counter: false` (adds a "Step 2 of 4" line).
+  `showNumbers: true`, `counter: false` (adds a "Step 2 of 4" line), `compact: false`.
+- **Little room** — `compact: 'auto'` shows the markers alone, on one row under the active step's title
+  and "Step 2 of 4", while the steps do not fit side by side in the container, and opens again as soon
+  as they do; `'always'` keeps that form, `false` wraps. Horizontal rails only. The titles stay the
+  names of the steps for assistive technology and are the tooltips of the markers; the root carries
+  `data-compact`. Use `'auto'` for any wizard that is also used on a phone.
 - **Methods** — `setSteps()`, `goTo(name)`, `next()`, `previous()`, `getActive()`, `getIndex()`,
   `complete(name)`/`uncomplete(name)`, `setError(name, boolean)`, `setDisabled(name, boolean)`,
   `getState()` → `{active, index, completed, errored}`, `destroy()`.

@@ -18,6 +18,9 @@ import { INVALID_ATTRIBUTE, serializeAttribute } from './reflect.js';
  * Live component setter.
  * @property {(component: any, host: HTMLElement) => unknown} [get]
  * Live component getter.
+ * @property {boolean} [emits=false] Let the events of a live change out. They are otherwise held back,
+ * as an echo of what the page has just set; true for a setter that makes something happen, such as a
+ * message that was waiting being sent.
  */
 /** @typedef {Record<string, AttributeType|ElementAttribute>} ElementAttributeMap */
 /**
@@ -55,6 +58,7 @@ export function normalizeAttributes(attrs) {
       serialize: details.serialize,
       set: details.set,
       get: details.get,
+      emits: Boolean(details.emits),
       attribute
     });
   }

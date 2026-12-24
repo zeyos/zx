@@ -11,6 +11,11 @@
   margin-inline: auto 0;
 }
 
+/* In a host of the application's, which decides where it stands. */
+.zx-table__column-controls[data-mounted="external"] {
+  margin: 0;
+}
+
 .zx-table__reorder-status {
   position: absolute;
   inline-size: 1px;

@@ -1,5 +1,5 @@
 import {
-  Filter, filterCondition, filterGroup, h
+  Filter, filterCalendarOperators, filterCondition, filterGroup, h
 } from '../../src/index.js';
 
 const PEOPLE = [
@@ -87,6 +87,23 @@ export default {
       blurb: 'The same AST can be rendered without mutation controls for a saved view, audit record, or permissions summary.',
       render: ({ cleanup }) => {
         const filter = new Filter(null, { fields: FIELDS, value: initialFilter(), readonly: true });
+        cleanup(() => filter.destroy());
+        return h('div', { style: { inlineSize: '100%' } }, filter.toElement());
+      }
+    },
+    {
+      title: 'Dates that move with the calendar',
+      blurb: 'filterCalendarOperators adds is today, is yesterday, is this week, is this month and is '
+        + 'before today to date fields, for a saved view that still means the same tomorrow. They '
+        + 'take no value. The application compiles them in the time zone of the person, which is why '
+        + 'they are passed as operators rather than always offered.',
+      render: ({ cleanup, log }) => {
+        const filter = new Filter(null, {
+          fields: FIELDS,
+          operators: filterCalendarOperators,
+          value: { version: 1, root: filterGroup('and', [filterCondition({ field: 'due', operator: 'isBeforeToday', value: null })]) },
+          onapply: ({ detail }) => log(JSON.stringify(detail.value))
+        });
         cleanup(() => filter.destroy());
         return h('div', { style: { inlineSize: '100%' } }, filter.toElement());
       }

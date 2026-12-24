@@ -49,8 +49,8 @@ only when the application calls `setSteps()`, `upsert()` or `setLabel()`.
   step's muted meta line follows its label and wraps under it only when narrow: the `count`, a
   search's `sources`, the actor's name, the start time (`<time>`, tabular figures) and the
   `tokens` it used ("912 tokens"), each only when present. A step's `refs` (`ItemRef[]`, `{id,
-  label, icon?, entity?}`) are quiet underlined link buttons under its words, with the glyph when
-  `icon` is set. A step with `args`, `result`, `error` or `detail` is a disclosure holding the tool
+  label, icon?, entity?, disabled?}`) are quiet underlined link buttons under its words, with the glyph
+  when `icon` is set; one with `disabled: true` is text. A step with `args`, `result`, `error` or `detail` is a disclosure holding the tool
   name (mono), the detail, the arguments (pretty-printed when they parse as JSON, verbatim
   otherwise) and the result or the error, each in a `<pre>` with a copy button, a Tab stop while
   its text scrolls. A

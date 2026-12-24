@@ -1,4 +1,4 @@
-import { Pagination, Table, h, paginationRange } from '../../src/index.js';
+import { Pagination, Table, button, h, paginationRange } from '../../src/index.js';
 
 const COMPANIES = ['Alpine Works', 'Danube Systems', 'Kestrel Retail', 'Nordvik Marine',
   'Salzach Bau', 'Tramontane', 'Vela Logistik', 'Wienerwald Energie'];
@@ -230,6 +230,36 @@ export default {
         { page: 3, pages: 4 }
       ].map((sample) => `paginationRange(${JSON.stringify(sample)})\n  \u2192 [`
         + `${paginationRange(sample).map((entry) => typeof entry === 'number' ? entry : `'${entry}'`).join(', ')}]\n`).join(''))
+    },
+    {
+      title: 'Your own controls in the bar',
+      blurb: 'controls places what the application adds to the footer \u2014 a filter, an export '
+        + 'button \u2014 after the page size, where it wraps with the rest of the bar. The pager only '
+        + 'places it: the controls stay yours, and setControls() replaces them.',
+      layout: 'stack',
+      render: ({ cleanup, log }) => {
+        const all = invoices(312);
+        let rows = all;
+        const table = new Table(null, { columns: COLUMNS, data: rows.slice(0, 5) });
+        const overdue = h('label', { class: 'demo-row' },
+          h('input', {
+            type: 'checkbox',
+            onchange: (event) => {
+              rows = event.currentTarget.checked ? all.filter((row) => row.state === 'overdue') : all;
+              pager.setState({ total: rows.length, page: 1 }, { silent: true });
+              table.setData(rows.slice(0, pager.getState().pageSize));
+            }
+          }), 'Only overdue');
+        const pager = new Pagination(null, {
+          total: rows.length,
+          pageSize: 5,
+          pageSizes: [5, 10, 25],
+          controls: [overdue, button({ label: 'Export', size: 'sm', onclick: () => log(`export ${rows.length} rows`) })],
+          onchange: ({ detail }) => table.setData(rows.slice(detail.offset, detail.offset + detail.pageSize))
+        });
+        cleanup(() => [table, pager].forEach((component) => component.destroy()));
+        return [table.toElement(), pager.toElement()];
+      }
     }
   ]
 };

@@ -3,9 +3,8 @@ import { Component } from '../../core/component.js';
 import { h } from '../../core/dom.js';
 import { printf } from '../../core/i18n.js';
 import { icon } from '../../core/icons.js';
-import { afterMotion } from '../../core/motion.js';
 import { uid } from '../../core/util.js';
-import { appNavAgentWord, appNavIcon } from '../../internal/app-rail.js';
+import { appNavAgentWord, appNavIcon, isFolderDestination, isNavDestination } from '../../internal/app-rail.js';
 import { Dialog } from '../dialog/dialog.js';
 import { kbd } from '../kbd/kbd.js';
 import { TreeView, isTreeTypeaheadKey } from '../tree/tree.js';
@@ -39,7 +38,8 @@ const WHOLE_TREE_ROWS = 40;
  * AppSidebar's navigation browser: a dialog with a search field over a tree of the menu. While the
  * field is empty the tree is the menu, its folders open as in the sidebar; typing filters it to the
  * destinations every word matches (in their label or a folder above), folders open and the matched
- * text marked. Choosing a destination closes the dialog; `close` reports which one, once the dialog
+ * text marked. A folder that is somewhere to go is chosen by its row and opened by its twisty; any
+ * other folder opens from anywhere on its row. Choosing a destination closes the dialog; `close` reports which one, once the dialog
  * has handed focus back to its opener. A browser serves one opening and destroys itself once its
  * exit is over. Internal: AppSidebar's `openSearch()` builds one per opening.
  * @fires NavBrowser#close
@@ -111,10 +111,8 @@ export class NavBrowser extends Component {
     }));
     this._dialog.el.classList.add('zx-app-sidebar__browser-dialog');
     // A browser serves one opening: it reports how it closed, and goes once its exit is over.
-    this._dialog.on('close', () => {
-      this.emit('close', { id: this._choice });
-      afterMotion(this._dialog.el, () => this.destroy());
-    });
+    this._dialog.on('close', () => this.emit('close', { id: this._choice }));
+    this._dialog.on('closed', () => this.destroy());
 
     this.listen(input, 'input', () => this._show());
     this.listen(input, 'keydown', (event) => this._onFieldKey(/** @type {KeyboardEvent} */ (event)));
@@ -189,6 +187,7 @@ export class NavBrowser extends Component {
       labelKey: 'label',
       icons: false,
       activation: 'single',
+      branches: (node) => (isFolderDestination(/** @type {NavTreeNode} */ (node).item) ? 'navigate' : 'toggle'),
       // A dialog or a phone is narrower than the page: the step follows the tree's width.
       indent: 'auto',
       selection: 'single',
@@ -200,7 +199,7 @@ export class NavBrowser extends Component {
     tree.el.id = this._treeId;
     tree.on('activate', (event) => {
       const { node } = /** @type {CustomEvent<{node: NavTreeNode}>} */ (event).detail;
-      if (!node.children && !node.disabled) this._choose(node.id);
+      if (isNavDestination(node.item) && !node.disabled) this._choose(node.id);
     });
     if (!shown) tree.setSelection([this._active]);
     // Folders opened and closed while browsing are the browsing state the empty field returns to;
@@ -342,18 +341,16 @@ function folderIds(nodes) {
 }
 
 /**
- * The first destination the tree shows, top to bottom: one inside a closed folder is not shown.
+ * The first destination the tree shows, top to bottom: one inside a closed folder is not shown, and
+ * a folder a query kept only for what it holds is not what was looked for.
  * @param {NavTreeNode[]} nodes
  * @param {Set<string|number>} open The folders that are open.
  * @returns {NavTreeNode|null}
  */
 function firstDestination(nodes, open) {
   for (const node of nodes) {
-    if (!node.children) {
-      if (!node.disabled) return node;
-      continue;
-    }
-    if (!open.has(node.id)) continue;
+    if (isNavDestination(node.item) && !node.disabled && !node.context) return node;
+    if (!node.children || !open.has(node.id)) continue;
     const below = firstDestination(node.children, open);
     if (below) return below;
   }

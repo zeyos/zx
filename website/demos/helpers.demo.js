@@ -565,7 +565,7 @@ function exportHelpers() {
 /** @param {string} title @param {...Node} children @returns {HTMLElement} */
 function section(title, ...children) {
   return h('section', { style: {
-    display: 'grid', gap: 'var(--zx-space-4)', marginBlockEnd: 'var(--zx-space-6)',
+    display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 'var(--zx-space-4)', marginBlockEnd: 'var(--zx-space-6)',
     border: '1px solid var(--zx-color-border)', borderRadius: 'var(--zx-radius-lg)',
     background: 'var(--zx-color-bg-surface)', padding: 'var(--zx-space-5)'
   } }, h('h2', { style: { margin: '0', fontSize: 'var(--zx-text-xl)' } }, title), children);
@@ -580,7 +580,7 @@ function row(...children) {
 
 /** @param {string} label @param {HTMLElement} control @returns {HTMLElement} */
 function field(label, control) {
-  return h('label', { style: { display: 'grid', gap: 'var(--zx-space-1)' } },
+  return h('label', { style: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 'var(--zx-space-1)', minInlineSize: '0' } },
     h('span', { style: { color: 'var(--zx-color-text-muted)', fontSize: 'var(--zx-text-sm)' } }, label),
     control);
 }

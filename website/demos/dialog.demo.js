@@ -1,4 +1,16 @@
-import { Dialog, button, h } from '../../src/index.js';
+import { Dialog, badge, button, h } from '../../src/index.js';
+
+/** Stands for the request that deletes the project: the first one fails. */
+function projectService() {
+  let tries = 0;
+  return {
+    async remove() {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      tries += 1;
+      if (tries === 1) throw new Error('The server did not answer. Nothing was deleted.');
+    }
+  };
+}
 
 export default {
   title: 'Dialog',
@@ -24,6 +36,49 @@ export default {
         cleanup(() => dialogs.forEach((dialog) => dialog.destroy()));
         return dialogs.map((dialog, index) =>
           button({ label: `Open ${['sm', 'md', 'lg'][index]}`, onclick: () => dialog.open() }));
+      }
+    },
+    {
+      title: 'A form on a phone',
+      blurb: 'fullscreen: "auto" fills the screen while the window is narrower than 640px; header and '
+        + 'footer stay in place and the body scrolls. align: "start" sets a button apart from the '
+        + 'answers, and updateButton() changes one in place. The title may be a node: here it carries '
+        + 'a badge.',
+      render: ({ cleanup, log }) => {
+        const dialog = new Dialog(null, {
+          title: h('span', { class: 'demo-row' }, 'New task', badge({ label: 'Draft' })),
+          size: 'md',
+          fullscreen: 'auto',
+          content: h('div', { class: 'demo-stack' },
+            h('label', { class: 'demo-field' }, h('span', {}, 'Title'), h('input', { autofocus: true })),
+            h('label', { class: 'demo-field' }, h('span', {}, 'Description'), h('textarea', { rows: 5 }))),
+          buttons: [
+            {
+              label: 'Save draft',
+              align: 'start',
+              action: () => {
+                dialog.updateButton(0, { label: 'Draft saved' });
+                log('draft saved');
+              }
+            },
+            { label: 'Cancel', action: 'cancel' },
+            {
+              label: 'Create task',
+              kind: 'primary',
+              action: () => {
+                dialog.updateButton(2, { busy: true });
+                setTimeout(() => {
+                  if (!dialog.isOpen()) return;
+                  dialog.updateButton(2, { busy: false });
+                  dialog.close('created');
+                }, 1200);
+              }
+            }
+          ],
+          onclose: ({ detail }) => log(`close (${detail.result ?? 'dismissed'})`)
+        });
+        cleanup(() => dialog.destroy());
+        return button({ label: 'New task…', kind: 'primary', onclick: () => dialog.open() });
       }
     },
     {
@@ -121,6 +176,30 @@ export default {
           danger: true
         })}`)
       })
+    },
+    {
+      title: 'A confirmation that does the work',
+      blurb: 'action runs when the reader confirms. The dialog stays open and busy until its promise '
+        + 'settles, closes when it worked, and otherwise says why and lets the reader try again: here '
+        + 'the first try fails. warning and consequences say what it means, and keys: true confirms '
+        + 'with Mod+Enter from anywhere in the dialog.',
+      render: ({ log }) => {
+        const service = projectService();
+        return button({
+          label: 'Delete with its files…',
+          kind: 'danger',
+          onclick: async () => log(`confirm → ${await Dialog.confirm({
+            title: 'Delete project?',
+            message: 'Website Redesign will be deleted for everyone.',
+            warning: 'This cannot be undone.',
+            consequences: ['48 tasks and their comments', '112 files', 'The public link'],
+            okLabel: 'Delete project',
+            danger: true,
+            keys: true,
+            action: () => service.remove()
+          })}`)
+        });
+      }
     }
   ]
 };
