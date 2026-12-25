@@ -197,11 +197,11 @@ import { unsupported } from './schema.js';
 
 const ROOT = '\u0000root';
 const OPS = new Set(['begin', 'node', 'patch', 'append', 'remove', 'data', 'actions', 'end']);
-const FORBIDDEN = new Set(FORBIDDEN_KEYS);
-const ID = new RegExp(ID_PATTERN);
-const NAME = new RegExp(NAME_PATTERN);
-const ICON = new RegExp(ICON_PATTERN);
-const HREF = new RegExp(HREF_PATTERN);
+const FORBIDDEN = /* @__PURE__ */ new Set(FORBIDDEN_KEYS);
+const ID = /* @__PURE__ */ new RegExp(ID_PATTERN);
+const NAME = /* @__PURE__ */ new RegExp(NAME_PATTERN);
+const ICON = /* @__PURE__ */ new RegExp(ICON_PATTERN);
+const HREF = /* @__PURE__ */ new RegExp(HREF_PATTERN);
 const ASSET = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 const CONFIRMATION_KEYS = new Set(['confirmation', 'confirm', 'confirmText', 'confirmed', 'policy', 'skipConfirmation', 'noConfirm', 'requireConfirmation', 'requiresConfirmation']);
 const VALUELESS = new Set(['empty', 'filled']);

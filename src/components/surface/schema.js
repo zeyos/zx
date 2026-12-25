@@ -132,13 +132,13 @@ const NAME = /^(?!(?:__proto__|constructor|prototype)$)[A-Za-z_][A-Za-z0-9_.-]{0
 
 const TOP_KEYS = new Set(['type', 'properties', 'required', '$schema']);
 const COMMON_KEYS = ['type', 'title', 'description', 'default', 'x-zx'];
-const KEYS = Object.freeze({
+const KEYS = /* @__PURE__ */ (() => Object.freeze({
   string: new Set([...COMMON_KEYS, 'enum', 'oneOf', 'format', 'minLength', 'maxLength']),
   number: new Set([...COMMON_KEYS, 'minimum', 'maximum']),
   integer: new Set([...COMMON_KEYS, 'minimum', 'maximum']),
   boolean: new Set(COMMON_KEYS),
   array: new Set([...COMMON_KEYS, 'items', 'minItems', 'maxItems'])
-});
+}))();
 
 /**
  * Lists the constructs of a schema that lie outside the subset, and the malformed ones. An empty

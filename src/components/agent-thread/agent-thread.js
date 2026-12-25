@@ -172,7 +172,7 @@ import { dateLocale } from '../../internal/date-locale.js';
  * @property {boolean} [named] Whether the turn it stands in has drawn its author's byline.
  */
 
-const MESSAGES = Object.freeze({
+const MESSAGES = /* @__PURE__ */ (() => Object.freeze({
   ...AGENT_MESSAGES,
   'agentThread.label': 'Conversation',
   'agentThread.you': 'You',
@@ -200,7 +200,7 @@ const MESSAGES = Object.freeze({
   'agentThread.workingNow': '%1 is working…',
   'agentThread.edit': 'Edit message',
   'agentThread.copyMessage': 'Copy message'
-});
+}))();
 
 const DEFAULT_ICONS = Object.freeze({ regenerate: 'reload', branch: 'columns', rateUp: 'check', rateDown: 'x', edit: 'type' });
 

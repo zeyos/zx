@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
+
+import { bundleOptions } from '../../tools/bundle-options.js';
 
 /*
  * What a consumer's bundler can drop when it imports one export.
@@ -15,13 +19,15 @@ import { build } from 'esbuild';
  * The sources mark such expressions `@__PURE__`. esbuild removes those marks when it minifies, so
  * this holds for `dist/zx.esm.js`, the package entry, and not for `dist/zx.esm.min.js`.
  *
- * The package promises one side effect: the entry registers the component-backed Field adapters
- * (`tests/unit/package-contract.test.js`). Those components therefore stay; everything else goes.
+ * The component-backed Field types are the one thing the entry sets up for an application. In the
+ * bundles Field does that itself, when it is first used, so they come with Field and with nothing
+ * else.
  */
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
-/** Component classes the Field adapters do not reach, including every custom-element wrapper target. */
+/** Component classes `button()` has no use for, including every custom-element wrapper target. */
 const UNRELATED = [
+  'Select', 'Slider', 'Datebox', 'Field', 'Form', 'Modal', 'Dropdown',
   'Calendar', 'CardView', 'KanbanView', 'RecordView', 'Table', 'Chart', 'TreeView', 'AgentThread',
   'Composer', 'BlockView', 'RunTrace', 'ApprovalCard', 'SourceList', 'RunStatus', 'Dialog', 'Tabbox',
   'Groupbox', 'Search', 'CheckButton', 'Surface', 'Questionnaire', 'Launcher', 'Grid'
@@ -36,8 +42,8 @@ const declaresClass = (source, name) => new RegExp(`\\b(?:class ${name}|${name}\
  */
 async function distribution() {
   const result = await build({
-    absWorkingDir: root, entryPoints: ['src/index.js'], bundle: true, write: false, format: 'esm',
-    platform: 'browser', target: 'es2022', legalComments: 'eof', logLevel: 'silent'
+    ...bundleOptions, absWorkingDir: root, entryPoints: ['src/index.js'], write: false, format: 'esm',
+    logLevel: 'silent'
   });
   return result.outputFiles[0].text;
 }
@@ -47,13 +53,14 @@ async function distribution() {
  * the `sideEffects` entry for `dist/zx.esm.js` says.
  * @param {string} library The distribution module's source.
  * @param {string} contents Consumer source importing from `zx-dist`.
- * @returns {Promise<string>} The consumer's unminified bundle.
+ * @param {import('esbuild').BuildOptions} [options] Further options for the consumer's build.
+ * @returns {Promise<string>} The consumer's bundle, unminified unless the options say otherwise.
  */
-async function consume(library, contents) {
+async function consume(library, contents, options = {}) {
   const result = await build({
     stdin: { contents, resolveDir: root, sourcefile: 'consumer.js' },
     bundle: true, treeShaking: true, write: false, format: 'esm', platform: 'browser', target: 'es2022',
-    legalComments: 'none', logLevel: 'silent',
+    legalComments: 'none', logLevel: 'silent', ...options,
     plugins: [{
       name: 'zx-dist',
       setup(context) {
@@ -67,19 +74,54 @@ async function consume(library, contents) {
 
 test('one export from the distribution bundle leaves the unrelated components behind', async () => {
   const library = await distribution();
-  for (const name of [...UNRELATED, 'Select', 'Slider']) {
+  for (const name of UNRELATED) {
     assert.ok(declaresClass(library, name), `${name} is not recognisable in the bundle; adjust the pattern`);
   }
 
   const consumer = await consume(library, "import { button } from 'zx-dist'; console.log(button);");
   assert.deepEqual(UNRELATED.filter((name) => declaresClass(consumer, name)), [],
     'a module-level statement or static initialiser pins these classes');
-  // The promised registration, and so the components behind it, stays.
-  assert.match(consumer, /registerFieldAdapters\(\);/);
-  assert.ok(declaresClass(consumer, 'Select') && declaresClass(consumer, 'Slider'));
-  // Today about a quarter of the bundle; pinned tables made it seven tenths.
-  assert.ok(consumer.length < library.length * 0.4,
-    `${consumer.length} of ${library.length} bytes are kept for one helper`);
+  assert.doesNotMatch(consumer, /registerFieldAdapters/);
+});
+
+test('an import from the package entry costs little more than the file of the component', async () => {
+  const library = await distribution();
+  const size = (source) => gzipSync(source).length;
+  for (const [name, file] of [['button', 'button/button'], ['Slider', 'slider/slider'], ['Select', 'select/select'],
+    ['Dialog', 'dialog/dialog'], ['Table', 'table/table'], ['Datebox', 'datebox/datebox']]) {
+    const entry = size(await consume(library, `import { ${name} } from 'zx-dist'; console.log(${name});`, { minify: true }));
+    const own = size(await consume(library,
+      `import { ${name} } from './src/components/${file}.js'; console.log(${name});`, { minify: true }));
+    // What is left over are the few statements a bundler cannot prove idle.
+    assert.ok(entry - own < 2000, `${name}: ${entry} bytes through the entry, ${own} from its own file`);
+  }
+});
+
+test('Field and what draws fields bring every field type along', async () => {
+  const library = await distribution();
+  for (const name of ['Field', 'Form', 'Fieldset', 'Questionnaire', 'ApprovalCard', 'Surface']) {
+    const consumer = await consume(library, `import { ${name} } from 'zx-dist'; console.log(${name});`);
+    assert.deepEqual(['Select', 'Slider', 'Datebox', 'TagPicker'].filter((control) => !declaresClass(consumer, control)), [],
+      `${name} lost controls it can be asked to draw`);
+  }
+});
+
+test('the sources freeze within an expression, never in a statement of its own', () => {
+  // The bundles are built with `Object.freeze` declared free of side effects, which drops such a statement.
+  const source = `${root}src/`;
+  const files = readdirSync(source, { recursive: true }).map(String).filter((file) => file.endsWith('.js'));
+  assert.ok(files.length > 100);
+  /** @param {string} code @returns {boolean} Whether a call to `Object.freeze` stands on its own. */
+  const isBare = (code) => /(?:^|[;{})]|\belse)\s*Object\.freeze\(/.test(code
+    .replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, ''));
+  for (const code of ['a();\n  Object.freeze(b);', 'if (a) Object.freeze(b);', '{\n  // so\n  Object.freeze(b);\n}', 'Object.freeze(b);']) {
+    assert.ok(isBare(code), code);
+  }
+  for (const code of ['const a = Object.freeze(b);', '[\n  Object.freeze(a),\n  Object.freeze(b)\n]', 'return Object.freeze(a);']) {
+    assert.ok(!isBare(code), code);
+  }
+  const bare = files.filter((file) => isBare(readFileSync(`${source}${file}`, 'utf8')));
+  assert.deepEqual(bare, []);
 });
 
 test('the custom elements stay out of a bundle that does not define them, and in one that does', async () => {

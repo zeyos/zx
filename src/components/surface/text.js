@@ -82,9 +82,9 @@ import { validateDocument } from './validate.js';
  * `msg` option or its translator; `surfaceText()` takes a `msg` function.
  * @type {Readonly<Record<string, string>>}
  */
-export const SURFACE_MESSAGES = Object.freeze(Object.fromEntries(
+export const SURFACE_MESSAGES = /* @__PURE__ */ (() => Object.freeze(Object.fromEntries(
   Object.entries(defaultMessages).filter(([key]) => key.startsWith('surface.'))
-));
+)))();
 
 /** The verdict word of each action the format names, by action id. */
 const VERDICT_KEYS = Object.freeze({
@@ -100,7 +100,7 @@ const VERDICT_KEYS = Object.freeze({
 export const CLOSING_ACTIONS = RESERVED_ACTIONS;
 
 /** Actions whose reply carries no values: the closing ones and a rejection. */
-const VALUELESS_ACTIONS = new Set([...CLOSING_ACTIONS, 'reject']);
+const VALUELESS_ACTIONS = /* @__PURE__ */ (() => new Set([...CLOSING_ACTIONS, 'reject']))();
 
 /** Intents whose reply carries no values whatever the action. */
 const VALUELESS_INTENTS = new Set(['show', 'confirm']);

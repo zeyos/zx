@@ -126,7 +126,7 @@ export const STEP_ICONS = Object.freeze({
   decision: 'check'
 });
 
-const MESSAGES = Object.freeze({
+const MESSAGES = /* @__PURE__ */ (() => Object.freeze({
   ...AGENT_MESSAGES,
   'runTrace.label': 'Steps',
   'runTrace.worked': 'Worked for %1',
@@ -156,7 +156,7 @@ const MESSAGES = Object.freeze({
   'runTrace.copied': 'Copied',
   'runTrace.showAll': 'Show all',
   'runTrace.awaiting': 'Waiting for the result…'
-});
+}))();
 
 /** How long a revealed step stays marked, in milliseconds. */
 const REVEAL_MS = 2000;

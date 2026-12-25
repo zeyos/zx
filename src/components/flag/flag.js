@@ -27,7 +27,7 @@ import { h } from '../../core/dom.js';
  * in common use, in alphabetical order. `Select.country()` lists these when given no `countries`.
  * @type {ReadonlyArray<string>}
  */
-export const COUNTRY_CODES = Object.freeze((
+export const COUNTRY_CODES = /* @__PURE__ */ (() => Object.freeze((
   'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS '
   + 'BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE '
   + 'EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM '
@@ -36,7 +36,7 @@ export const COUNTRY_CODES = Object.freeze((
   + 'NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW '
   + 'SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO '
   + 'TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'
-).split(' '));
+).split(' ')))();
 
 /** Code point of REGIONAL INDICATOR SYMBOL LETTER A, minus the code of `A`. */
 const INDICATOR_OFFSET = 0x1F1E6 - 65;

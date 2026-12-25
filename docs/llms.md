@@ -59,14 +59,15 @@ const t = new Table(target, options);
 
 - ESM: `import { … } from '/assets/zx.esm.js'` (or `../src/index.js` in-repo, no build).
 - Granular: `import { Slider } from '@zeyos/zx/src/components/slider/slider.js'` — one component
-  rather than the whole library, for consumers running a bundler. Measured with esbuild 0.28.1
-  (`--bundle --minify --format=esm --target=es2022`): `Slider` and `Toggle` from their own files
-  bundle to about 49 kB (14 kB gzip), against about 276 kB (76 kB gzip) imported from the package
-  entry; `button()` alone is 15 kB against 279 kB. The package entry is one module that registers
-  the Field adapters, so a bundler keeps what those registrations reach and drops the rest; the
-  whole library is about 1.3 MB minified. Import `dist/zx.esm.js` (what `@zeyos/zx` resolves to),
-  not `dist/zx.esm.min.js`: a bundler given the minified file keeps most of it (about 0.9 MB for
-  one `button()`). The core modules
+  rather than the whole library, for consumers running a bundler. Named imports from the package
+  entry cost about the same, because a bundler drops what the application does not use. Measured with
+  esbuild 0.28.1 (`--bundle --minify --format=esm --target=es2022`): `Slider` and `Toggle` from their
+  own files bundle to about 51 kB (15 kB gzip), against about 56 kB (17 kB gzip) from the package
+  entry; `button()` alone is 19 kB against 20 kB. The exception is `Field` and what draws fields
+  (`Form`, `Fieldset`, `Questionnaire`, `ApprovalCard`, `Surface`): from the entry they bring every
+  field type along, so `Form` alone is about 270 kB (73 kB gzip). The whole library is about 1.4 MB
+  minified. Import `dist/zx.esm.js` (what `@zeyos/zx` resolves to), not `dist/zx.esm.min.js`: a bundler
+  given the minified file keeps most of it (about 1 MB for one `button()`). The core modules
   are importable the same way — `setTranslator` from `@zeyos/zx/src/core/i18n.js`, `registerIcons`
   and `icon` from `@zeyos/zx/src/core/icons.js` — and they are the module instances the
   per-component files import, so a translator or a glyph registered there reaches every component
@@ -3151,7 +3152,10 @@ attribute, not an option: set it on the container.
 
 Beyond the built-in field types, these widget types wrap whole components, used as
 `{ type, label, props: {…component options…} }`. They are registered by
-`registerFieldAdapters()`, which `src/index.js` calls by default.
+`registerFieldAdapters()`, which the package entry takes care of: `src/index.js` when it is imported,
+the bundles when a Field is first used. A type the application registers itself wins over them. Only
+when importing `Field` or `Form` from their own files, call it yourself, from
+`@zeyos/zx/src/components/field/adapters.js`.
 
 - `zxselect` (Select), `checklist` (Checklist), `tagpicker` (TagPicker), `number` (NumberField),
   `rating` (Rating), `slider` (Slider).
@@ -5229,7 +5233,9 @@ a thumbnail, or any other remote resource.
   supports it and a scroll/resize-tracked fallback where it does not. Options are resolved once,
   so changing a placement means `destroy()` and a fresh `position()` call. `hide()` hides the
   popover and stops tracking but keeps its anchor, inline style and `popover` attribute, so an exit
-  keeps its geometry; call `destroy()` once the exit is over (`afterMotion`). The floating element
+  keeps its geometry; call `destroy()` once the exit is over (`afterMotion`). In between the element is
+  `aria-hidden`, so a test that looks something up by role finds it in open overlays only; Modal,
+  Dialog, Sheet and Launcher do the same while they leave. The floating element
   carries `--zx-position-origin`, the point on its edge facing the anchor, measured when shown;
   `data-zx-overlay="anchored"` on it takes the shared grow-and-shrink motion from `styles/base.css`.
 - **i18n** — `setTranslator`, `setLanguage`, `getLanguage`, `translate`, `translatePlural`, `printf`, and

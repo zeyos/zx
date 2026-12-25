@@ -28,7 +28,9 @@ Full reference: https://zx.zeyos.com/docs/llms.md · Live demo: https://zx.zeyos
   supports it and a scroll/resize-tracked fallback where it does not. Options are resolved once,
   so changing a placement means `destroy()` and a fresh `position()` call. `hide()` hides the
   popover and stops tracking but keeps its anchor, inline style and `popover` attribute, so an exit
-  keeps its geometry; call `destroy()` once the exit is over (`afterMotion`). The floating element
+  keeps its geometry; call `destroy()` once the exit is over (`afterMotion`). In between the element is
+  `aria-hidden`, so a test that looks something up by role finds it in open overlays only; Modal,
+  Dialog, Sheet and Launcher do the same while they leave. The floating element
   carries `--zx-position-origin`, the point on its edge facing the anchor, measured when shown;
   `data-zx-overlay="anchored"` on it takes the shared grow-and-shrink motion from `styles/base.css`.
 - **i18n** — `setTranslator`, `setLanguage`, `getLanguage`, `translate`, `translatePlural`, `printf`, and

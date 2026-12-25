@@ -387,7 +387,7 @@ const FILE_KINDS = Object.freeze({
 });
 
 /** Exact MIME types, lower case and without parameters, mapped to their kind. */
-const MIME_KINDS = new Map(Object.entries({
+const MIME_KINDS = /* @__PURE__ */ (() => new Map(Object.entries({
   'application/pdf': 'pdf',
   'text/csv': 'csv',
   'application/csv': 'csv',
@@ -428,7 +428,7 @@ const MIME_KINDS = new Map(Object.entries({
   'text/calendar': 'calendar',
   'text/vcard': 'contact',
   'text/x-vcard': 'contact'
-}));
+})))();
 
 /** Top-level MIME types that name a whole family. */
 const MIME_FAMILIES = new Map([

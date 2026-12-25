@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { build } from 'esbuild';
 import * as zx from '../../src/index.js';
+import { bundleOptions } from '../../tools/bundle-options.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
@@ -21,20 +22,20 @@ test('side-effect source imports register component Field adapters after tree-sh
   assert.deepEqual(consumer.registered, [true, true, true]);
 });
 
-test('a distribution consumer retains adapters within its bundled entry', async () => {
+test('a distribution consumer has every Field type, as if registered on import', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'zx-package-consumer-'));
   try {
-    const library = await build({ absWorkingDir: root, entryPoints: ['src/index.js'], bundle: true,
-      write: false, format: 'esm', platform: 'browser', target: 'es2022', logLevel: 'silent' });
+    const library = await build({ ...bundleOptions, absWorkingDir: root, entryPoints: ['src/index.js'],
+      write: false, format: 'esm', logLevel: 'silent' });
     await mkdir(join(directory, 'dist'));
     await writeFile(join(directory, 'dist/zx.esm.js'), library.outputFiles[0].contents);
     await writeFile(join(directory, 'package.json'), JSON.stringify({ type: 'module', sideEffects: pkg.sideEffects }));
     const result = await build({ stdin: {
-      contents: "import './dist/zx.esm.js'; import { Field } from './dist/zx.esm.js'; export const registered = ['zxselect', 'rating', 'slider'].map(type => Field.has(type));",
+      contents: "import { Field } from './dist/zx.esm.js'; export const registered = ['text', 'zxselect', 'rating', 'slider'].map(type => Field.has(type));",
       resolveDir: directory, sourcefile: 'consumer.js'
     }, bundle: true, treeShaking: true, write: false, format: 'esm', platform: 'node', target: 'es2022', logLevel: 'silent' });
     const consumer = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString('base64')}`);
-    assert.deepEqual(consumer.registered, [true, true, true]);
+    assert.deepEqual(consumer.registered, [true, true, true, true]);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 

@@ -426,7 +426,7 @@ export class OverlayStack {
  * The document's overlay stack, shared by every overlay in the library.
  * @type {OverlayStack}
  */
-export const overlayStack = new OverlayStack();
+export const overlayStack = /* @__PURE__ */ new OverlayStack();
 
 /**
  * Registers an open overlay on the shared stack. Shorthand for `overlayStack.push(options)`.

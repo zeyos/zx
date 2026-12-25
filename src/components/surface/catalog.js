@@ -81,19 +81,19 @@ export const NAME_PATTERN = '^(?!(?:__proto__|constructor|prototype)$)[A-Za-z_][
 const CF_BMP = '\\u00AD\\u0600-\\u0605\\u061C\\u06DD\\u070F\\u0890\\u0891\\u08E2\\u180E\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u206F\\uFEFF\\uFFF9-\\uFFFB';
 
 /** The format characters beyond it, written as surrogate pairs so a pattern reads the same with or without the `u` flag. */
-const CF_ASTRAL = [[0x110BD, 0x110BD], [0x110CD, 0x110CD], [0x13430, 0x1343F], [0x1BCA0, 0x1BCA3], [0x1D173, 0x1D17A], [0xE0001, 0xE0001], [0xE0020, 0xE007F]]
+const CF_ASTRAL = /* @__PURE__ */ (() => [[0x110BD, 0x110BD], [0x110CD, 0x110CD], [0x13430, 0x1343F], [0x1BCA0, 0x1BCA3], [0x1D173, 0x1D17A], [0xE0001, 0xE0001], [0xE0020, 0xE007F]]
   .flatMap(([from, to]) => Array.from({ length: to - from + 1 }, (_, offset) => {
     const text = String.fromCodePoint(from + offset);
     return [...Array(text.length).keys()].map((index) => `\\u${text.charCodeAt(index).toString(16).toUpperCase().padStart(4, '0')}`).join('');
   }))
-  .join('|');
+  .join('|'))();
 
 /**
  * What a link address looks like: `https://` in lower case, a host without credentials, and no
  * whitespace, control, backslash or invisible format characters anywhere. The validator applies
  * the same pattern, then parses the address.
  */
-export const HREF_PATTERN = `^(?!.*(?:${CF_ASTRAL}))https://[^\\s/?#@\\\\\\u0000-\\u001F\\u007F${CF_BMP}]+(?:[/?#][^\\s\\\\\\u0000-\\u001F\\u007F${CF_BMP}]*)?$`;
+export const HREF_PATTERN = /* @__PURE__ */ (() => `^(?!.*(?:${CF_ASTRAL}))https://[^\\s/?#@\\\\\\u0000-\\u001F\\u007F${CF_BMP}]+(?:[/?#][^\\s\\\\\\u0000-\\u001F\\u007F${CF_BMP}]*)?$`)();
 
 /** What an icon name looks like. */
 export const ICON_PATTERN = '^[a-z0-9][a-z0-9-]{0,39}$';
@@ -183,7 +183,7 @@ const prop = (type, rest = {}) => ({ type, option: null, ...rest });
 const TONES = ['info', 'success', 'warning', 'danger'];
 
 /** @type {Record<string, CatalogNode>} */
-const NODES = {
+const NODES = /* @__PURE__ */ (() => ({
   text: {
     type: 'text', component: 'BlockView', children: false, input: false,
     use: 'Use it for prose: an explanation, a finding or a reason, with `[n]` markers where a claim has a source.',
@@ -367,7 +367,7 @@ const NODES = {
       review: prop('boolean', { option: 'review' })
     }
   }
-};
+}))();
 
 /** @type {Record<SurfaceIntent, CatalogIntent>} */
 const INTENT_ENTRIES = {
@@ -383,11 +383,11 @@ const INTENT_ENTRIES = {
  * The full catalog. Frozen; narrow it with `narrowCatalog()`.
  * @type {SurfaceCatalog}
  */
-export const CATALOG = deepFreeze({
+export const CATALOG = /* @__PURE__ */ (() => deepFreeze({
   version: SURFACE_VERSION,
   intents: INTENT_ENTRIES,
   nodes: NODES
-});
+}))();
 
 /** The profile names, from the smallest catalog to the whole one. */
 export const PROFILES = Object.freeze(/** @type {CatalogProfile[]} */ (['answer', 'ask', 'review', 'full']));
@@ -400,12 +400,12 @@ const ANSWER_NODES = ['text', 'heading', 'list', 'callout', 'figures', 'table', 
  * `confirm`) with their inputs; `review` adds proposed changes.
  * @type {Readonly<Record<CatalogProfile, {intents: ReadonlyArray<SurfaceIntent>, nodes: ReadonlyArray<string>}>>}
  */
-const PROFILE_ENTRIES = deepFreeze({
+const PROFILE_ENTRIES = /* @__PURE__ */ (() => deepFreeze({
   answer: { intents: ['show'], nodes: ANSWER_NODES },
   ask: { intents: ['show', 'ask', 'choose', 'confirm'], nodes: [...ANSWER_NODES, 'fields', 'choice'] },
   review: { intents: ['show', 'ask', 'choose', 'confirm', 'review'], nodes: [...ANSWER_NODES, 'fields', 'choice', 'diff'] },
   full: { intents: INTENTS, nodes: Object.keys(NODES) }
-});
+}))();
 
 /**
  * Returns a catalog limited to some intents and node types. It can only narrow: a name the
@@ -1473,8 +1473,7 @@ function namesOnly(sentence, catalog) {
 /** @template T @param {T} value @returns {T} */
 function deepFreeze(value) {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
-    Object.freeze(value);
-    for (const member of Object.values(value)) deepFreeze(member);
+    for (const member of Object.values(Object.freeze(value))) deepFreeze(member);
   }
   return value;
 }

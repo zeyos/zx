@@ -167,7 +167,7 @@ const LEVELS = new Set(['allow', 'confirm', 'type-to-confirm', 'deny']);
 const BLOCK_TYPES = new Set(['text', 'heading', 'list', 'quote', 'code', 'callout', 'figures']);
 const GAPS = Object.freeze({ sm: 2, md: 4, lg: 6 });
 const MAX_TOKEN = 512;
-const SURFACE_ID = new RegExp(ID_PATTERN);
+const SURFACE_ID = /* @__PURE__ */ new RegExp(ID_PATTERN);
 /** The defaults that answer: they check the inputs and send their values. */
 const ANSWERING = new Set(['submit', 'confirm', 'approve']);
 /** What draws a surface's charts unless the application says otherwise: no dependency, no state. */
@@ -2304,8 +2304,7 @@ function isRef(value) {
 /** @template T @param {T} value @returns {T} */
 function deepFreeze(value) {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
-    Object.freeze(value);
-    for (const entry of Object.values(value)) deepFreeze(entry);
+    for (const entry of Object.values(Object.freeze(value))) deepFreeze(entry);
   }
   return value;
 }

@@ -142,7 +142,7 @@ const MOUTH_SCALE = Object.freeze({ calm: 1, listening: 0.9, focused: 0.75, happ
  * fill.
  * @type {Readonly<Record<AgentBody, {y: number, face: [number, number], gap: number, shapes: AgentShape[]}>>}
  */
-const BODIES = Object.freeze({
+const BODIES = /* @__PURE__ */ (() => Object.freeze({
   circle: { y: 30, face: [27, 41], gap: 11, shapes: [shape('circle', 'body', { cx: 32, cy: 32, r: 28 })] },
   squircle: { y: 29, face: [26, 40], gap: 11, shapes: [shape('rect', 'body', { x: 5, y: 5, width: 54, height: 54, rx: 20 })] },
   hexagon: { y: 30, face: [27, 41], gap: 10, shapes: [shape('polygon', 'body', { points: '32,6 55,19 55,45 32,58 9,45 9,19', 'stroke-width': 8, 'stroke-linejoin': 'round' })] },
@@ -161,7 +161,7 @@ const BODIES = Object.freeze({
   cross: { y: 31, face: [28, 42], gap: 11, shapes: [shape('polygon', 'body', { points: '22,7 42,7 42,21 57,21 57,43 42,43 42,57 22,57 22,43 7,43 7,21 22,21', 'stroke-width': 6, 'stroke-linejoin': 'round' })] },
   diamond: { y: 30, face: [26.5, 40.5], gap: 9.5, shapes: [shape('polygon', 'body', { points: '32,5 59,32 32,59 5,32', 'stroke-width': 8, 'stroke-linejoin': 'round' })] },
   octagon: { y: 30, face: [27, 41], gap: 11, shapes: [shape('polygon', 'body', { points: '22,5 42,5 59,22 59,42 42,59 22,59 5,42 5,22', 'stroke-width': 6, 'stroke-linejoin': 'round' })] }
-});
+}))();
 
 /**
  * Resolves the face a seed gets. The tone is `avatarTone(seed)`, so an agent's initials Avatar and

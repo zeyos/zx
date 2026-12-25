@@ -1,5 +1,6 @@
 // @ts-check
 import { restoreInlineStyle } from './dom.js';
+import { endLeaving, hideLeaving } from './leaving.js';
 import { clamp, uid } from './util.js';
 
 const PLACEMENTS = new Set([
@@ -21,6 +22,7 @@ const PLACEMENTS = new Set([
  * @property {() => void} update Recompute coordinates, matched width and origin.
  * @property {() => void} hide Hide the popover and stop tracking, but keep the `popover` attribute,
  *   the inline style and the anchor name, so an exit transition keeps its geometry and its anchor.
+ *   Until `destroy()` the element is `aria-hidden`: it is on its way out.
  *   Idempotent; `update()` does nothing afterwards.
  * @property {() => void} destroy Hide if still shown, then restore the `popover` attribute, the
  *   inline style and the anchor name. Synchronous; callable after `hide()`.
@@ -59,6 +61,7 @@ export function position(anchor, floating, options = {}) {
   let update = () => {};
   let cleanupMode = () => {};
 
+  endLeaving(floating);
   floating.setAttribute('popover', 'manual');
   const supportsAnchors = typeof CSS !== 'undefined' && CSS.supports?.('anchor-name: --zx-a');
   const anchorName = `--${uid('zx-a')}`;
@@ -119,6 +122,7 @@ export function position(anchor, floating, options = {}) {
     // Where it is now, so the exit shrinks back toward the anchor even after a scroll flipped it.
     if (floating.isConnected) measureOrigin(anchor, floating);
     hidePopover(floating);
+    hideLeaving(floating);
   };
 
   return {
@@ -135,6 +139,7 @@ export function position(anchor, floating, options = {}) {
       if (destroyed) return;
       hide();
       destroyed = true;
+      endLeaving(floating);
       if (supportsAnchors) {
         // Only this name leaves: another floating element may still be anchored to the same one.
         const rest = anchorNames(anchor).filter((name) => name !== anchorName);

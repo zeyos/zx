@@ -8,6 +8,25 @@ and friends remain the complete record.
 
 ## Unreleased
 
+## 5.14.1 — 2026-12-25
+
+An application bundles only what it imports, and a closing overlay is out of the way of tests and
+assistive technology at once.
+
+### Changed
+
+- **Smaller bundles:** with named imports from `@zeyos/zx`, a bundler now drops every component the
+  application does not use. `button()` alone comes to 7 kB gzipped instead of 85, `Dialog` to 25 instead
+  of 90, `Select` to 29 instead of 84. There is nothing to change. `Field`, `Form` and what draws fields
+  still bring every field type along (`Form` 72 kB instead of 88). In the bundles the field types are
+  registered when Field is first used, not on import.
+
+### Fixed
+
+- **Overlays:** a panel, menu, tooltip, dialog, sheet or launcher that is closing is `aria-hidden` until
+  its exit animation is over. A browser test that asks for an option by role no longer finds the options
+  of the list that just closed.
+
 ## 5.14.0 — 2026-12-24
 
 Folders in the navigation can be somewhere to go and somewhere to drop. A message can wait for a file or

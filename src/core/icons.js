@@ -151,7 +151,7 @@ const outline = (path) => [VIEW_BOX, path, 'stroke'];
  * every available name with `iconNames()`, and the other names a glyph answers to in `iconAliases`.
  * @type {Readonly<Record<string, IconGlyph>>}
  */
-export const icons = Object.freeze({
+export const icons = /* @__PURE__ */ (() => Object.freeze({
   // <lucide-glyphs>
   'arrow-up-wide-short': outline('M3 8l4-4 4 4M7 4v16M11 12h10M11 16h7M11 20h4'), // arrow-up-wide-narrow
   'arrow-down-wide-short': outline('M3 16l4 4 4-4M7 20V4M11 4h10M11 8h7M11 12h4'), // arrow-down-wide-narrow
@@ -208,7 +208,7 @@ export const icons = Object.freeze({
   microphone: outline('M12 19v3M19 10v2a7 7 0 0 1-14 0v-2M12 2a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3z'), // mic
   'circle-chevron-down': outline('M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0zM16 10l-4 4-4-4')
   // </lucide-glyphs>
-});
+}))();
 
 /**
  * Other names for bundled glyphs, as `alias → bundled name`: legacy gx Factory names, and the

@@ -121,7 +121,7 @@ import { statusIcon } from '../select/glyphs.js';
  * @property {RunStatusAction[]} actions
  */
 
-const MESSAGES = Object.freeze({
+const MESSAGES = /* @__PURE__ */ (() => Object.freeze({
   ...AGENT_MESSAGES,
   'runStatus.started': 'Started',
   'runStatus.workingTime': 'Working time',
@@ -140,7 +140,7 @@ const MESSAGES = Object.freeze({
   // Step plurals come from the English catalogue so its own cardinal rules select the fallback.
   'runStatus.timeFormat': '%H:%M',
   'runStatus.dateTimeFormat': '%e %b, %H:%M'
-});
+}))();
 
 /** The values `update()` merges; everything else is fixed at construction. */
 const VALUE_KEYS = Object.freeze(['state', 'summary', 'steps', 'started', 'finished', 'workMs', 'waitingSince',

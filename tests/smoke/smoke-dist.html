@@ -44,6 +44,24 @@
         if (!window.zx || typeof window.zx.Toggle !== 'function') throw new Error('window.zx is missing');
       });
 
+      // First of all that uses Field here: it adds its own types when it is first asked for one.
+      check('an own field type wins over the built-in one, and the others are there', function () {
+        window.zx.Field.register('rating', function () {
+          var input = document.createElement('input');
+          input.value = 'mine';
+          return { el: input, get: function () { return input.value; }, set: function () {}, focus: function () {}, setDisabled: function () {} };
+        });
+        var own = new window.zx.Field(null, { type: 'rating', label: 'Rating' });
+        var slider = new window.zx.Field(null, { type: 'slider', label: 'Volume', value: 40 });
+        try {
+          if (own.getValue() !== 'mine') throw new Error('the built-in rating replaced the own one');
+          if (!slider.el.querySelector('.zx-slider')) throw new Error('no slider was drawn');
+        } finally {
+          own.destroy();
+          slider.destroy();
+        }
+      });
+
       var alertPromise;
       check('Dialog.alert opens', function () {
         alertPromise = window.zx.Dialog.alert({ title: 'Distribution', message: 'Global bundle is working.' });

@@ -6,7 +6,10 @@ Full reference: https://zx.zeyos.com/docs/llms.md · Live demo: https://zx.zeyos
 
 Beyond the built-in field types, these widget types wrap whole components, used as
 `{ type, label, props: {…component options…} }`. They are registered by
-`registerFieldAdapters()`, which `src/index.js` calls by default.
+`registerFieldAdapters()`, which the package entry takes care of: `src/index.js` when it is imported,
+the bundles when a Field is first used. A type the application registers itself wins over them. Only
+when importing `Field` or `Form` from their own files, call it yourself, from
+`@zeyos/zx/src/components/field/adapters.js`.
 
 - `zxselect` (Select), `checklist` (Checklist), `tagpicker` (TagPicker), `number` (NumberField),
   `rating` (Rating), `slider` (Slider).

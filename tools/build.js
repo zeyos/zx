@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { componentNames, resolveSubset } from '../bin/zx-css.js';
+import { bundleOptions } from './bundle-options.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = resolve(root, 'dist');
@@ -40,15 +41,11 @@ await Promise.all(assets.flatMap((asset) => [false, true].map((minify) => {
     absWorkingDir: root,
     entryPoints: [asset.entry],
     outfile: resolve(dist, outfile),
-    bundle: true,
     minify,
     format: asset.format,
     globalName: asset.globalName,
-    platform: 'browser',
-    target: 'es2022',
-    // Keep `@license` notices (the bundled Lucide glyphs are ISC) at the end of each bundle.
-    legalComments: 'eof',
-    logLevel: 'silent'
+    logLevel: 'silent',
+    ...bundleOptions
   });
 })));
 

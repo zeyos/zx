@@ -2,6 +2,7 @@ import { Component } from '../../core/component.js';
 import { h } from '../../core/dom.js';
 import { ICON_SIZE, icon } from '../../core/icons.js';
 import { uid } from '../../core/util.js';
+import { registerDefaultAdapters } from './default-adapters.js';
 
 /**
  * @typedef {Object} FieldOptions
@@ -94,8 +95,21 @@ export class Field extends Component {
     }
   };
 
-  /** @type {Map<string, FieldAdapterFactory>} */
-  static #adapters = new Map();
+  /** @type {Map<string, FieldAdapterFactory>|null} The registry, built when it is first asked for. */
+  static #registry = null;
+
+  /**
+   * The registered adapters. The first caller, whoever it is, finds the built-in ones in place, so
+   * what an application registers itself always comes after them.
+   * @returns {Map<string, FieldAdapterFactory>}
+   */
+  static #adapters() {
+    if (Field.#registry === null) {
+      Field.#registry = nativeAdapters();
+      registerDefaultAdapters();
+    }
+    return Field.#registry;
+  }
 
   /**
    * Registers or replaces a field adapter.
@@ -107,7 +121,7 @@ export class Field extends Component {
     const name = String(type).trim().toLowerCase();
     if (!name) throw new TypeError('Field adapter type must not be empty');
     if (typeof adapter !== 'function') throw new TypeError('Field adapter must be a function');
-    Field.#adapters.set(name, adapter);
+    Field.#adapters().set(name, adapter);
     return this;
   }
 
@@ -117,7 +131,7 @@ export class Field extends Component {
    * @returns {boolean}
    */
   static has(type) {
-    return Field.#adapters.has(String(type).trim().toLowerCase());
+    return Field.#adapters().has(String(type).trim().toLowerCase());
   }
 
   // `adapter` (FieldAdapter), `initialValue`, `controlId` (the control's DOM id), and `name` (the
@@ -171,7 +185,7 @@ export class Field extends Component {
     this._ownedNodes.push(label, body);
     root.append(label, body);
 
-    const factory = Field.#adapters.get(type);
+    const factory = Field.#adapters().get(type);
     if (!factory) {
       const message = this.msg('field.unknown', type);
       console.warn(`[zx.Field] ${message}`);
@@ -778,17 +792,22 @@ function normalizeOptions(options) {
   return [];
 }
 
-Field.register('text', textAdapter('input', 'text'));
-Field.register('password', textAdapter('input', 'password'));
-Field.register('textarea', textAdapter('textarea', 'text'));
-Field.register('checkbox', checkboxAdapter);
-Field.register('int', numericAdapter('int'));
-Field.register('float', numericAdapter('float'));
-Field.register('select', selectAdapter);
-Field.register('optionlist', optionListAdapter);
-Field.register('hidden', textAdapter('input', 'hidden'));
-Field.register('html', htmlAdapter);
-Field.register('custom', customAdapter);
+/** The field types drawn with native controls. @returns {Map<string, FieldAdapterFactory>} */
+function nativeAdapters() {
+  return new Map(/** @type {Array<[string, FieldAdapterFactory]>} */ ([
+    ['text', textAdapter('input', 'text')],
+    ['password', textAdapter('input', 'password')],
+    ['textarea', textAdapter('textarea', 'text')],
+    ['checkbox', checkboxAdapter],
+    ['int', numericAdapter('int')],
+    ['float', numericAdapter('float')],
+    ['select', selectAdapter],
+    ['optionlist', optionListAdapter],
+    ['hidden', textAdapter('input', 'hidden')],
+    ['html', htmlAdapter],
+    ['custom', customAdapter]
+  ]));
+}
 
 /**
  * Field value change event.

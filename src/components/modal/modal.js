@@ -1,6 +1,7 @@
 import { Component } from '../../core/component.js';
 import { h } from '../../core/dom.js';
 import { connectedOverlayHost, overlayScope } from '../../core/overlay-host.js';
+import { endLeaving, hideLeaving } from '../../core/leaving.js';
 import { afterMotion } from '../../core/motion.js';
 import { overlayStack, pushOverlay } from '../../core/overlay-stack.js';
 import { replaceContent } from '../../internal/overlay-content.js';
@@ -231,6 +232,8 @@ export class Modal extends Component {
    */
   _present() {
     this.#attributeModal = false;
+    // Before it shows, so that focus never enters a panel that is still hidden as a leaving one.
+    endLeaving(this.el);
     this._show();
     this.#forgetExit();
     this.#presentation += 1;
@@ -368,6 +371,7 @@ export class Modal extends Component {
       return false;
     }
     this.el.dataset.state = 'closed';
+    hideLeaving(this.el);
     this._releaseOverlay();
     /*
      * Only the flag this class raised. A subclass presenting non-modally writes
@@ -409,6 +413,7 @@ export class Modal extends Component {
     this.#cancelExit?.();
     this.#cancelExit = null;
     this.#leaving = null;
+    endLeaving(this.el);
   }
 
   /**

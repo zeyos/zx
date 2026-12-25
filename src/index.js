@@ -3,45 +3,13 @@
  * @module zx
  */
 
-import { registerChecklistFieldAdapter } from './components/checklist/field-adapter.js';
-import { registerCodeEditorFieldAdapter } from './components/code-editor/field-adapter.js';
-import { registerDatePickerFieldAdapters } from './components/date-picker/field-adapter.js';
-import { registerDateRangeFieldAdapter } from './components/date-picker/range-field-adapter.js';
-import { registerDateboxFieldAdapters } from './components/datebox/field-adapter.js';
-import { registerFieldUploadAdapter } from './components/field-upload/field-adapter.js';
-import { registerMultiValueEditorFieldAdapter } from './components/multi-value-editor/field-adapter.js';
-import { registerNumberFieldAdapter } from './components/number-field/field-adapter.js';
-import { registerRatingFieldAdapter } from './components/rating/field-adapter.js';
-import { registerSelectFieldAdapter } from './components/select/field-adapter.js';
-import { registerSliderFieldAdapter } from './components/slider/field-adapter.js';
-import { registerTagPickerFieldAdapter } from './components/tag-picker/field-adapter.js';
-import { registerTimeboxFieldAdapter } from './components/timebox/field-adapter.js';
-import { registerToggleFieldAdapter } from './components/toggle/field-adapter.js';
-import { registerValueListFieldAdapter } from './components/value-list/field-adapter.js';
+import { registerFieldAdapters } from './components/field/adapters.js';
 
-/**
- * Registers every component-backed Field adapter. Calling this function repeatedly is safe.
- * @returns {void}
- */
-export function registerFieldAdapters() {
-  registerSelectFieldAdapter();
-  registerChecklistFieldAdapter();
-  registerCodeEditorFieldAdapter();
-  registerDateboxFieldAdapters();
-  registerDatePickerFieldAdapters();
-  registerDateRangeFieldAdapter();
-  registerTimeboxFieldAdapter();
-  registerValueListFieldAdapter();
-  registerMultiValueEditorFieldAdapter();
-  registerFieldUploadAdapter();
-  registerToggleFieldAdapter();
-  registerNumberFieldAdapter();
-  registerRatingFieldAdapter();
-  registerTagPickerFieldAdapter();
-  registerSliderFieldAdapter();
-}
+export { registerFieldAdapters };
 
-registerFieldAdapters();
+// The bundles leave this statement out and register the adapters when a Field is first used, so that
+// an application without one does not carry them (`tools/bundle-options.js`).
+ON_IMPORT: registerFieldAdapters();
 
 export { Component } from './core/component.js';
 export {

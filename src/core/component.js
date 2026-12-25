@@ -80,7 +80,7 @@ export class Component extends EventTarget {
         delete merged[key];
       }
     }
-    if (merged.msg && typeof merged.msg === 'object') Object.freeze(merged.msg);
+    if (merged.msg && typeof merged.msg === 'object') /** @type {any} */ (merged).msg = Object.freeze(merged.msg);
     this.options = Object.freeze(merged);
     for (const [type, listener] of eventOptions) this.on(type, listener);
 

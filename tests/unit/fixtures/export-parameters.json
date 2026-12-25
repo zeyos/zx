@@ -177,6 +177,9 @@
     "normalizeEntityRefLink": 1,
     "normalizeEntityRefMetadata": 1
   },
+  "components/field/adapters.js": {
+    "registerFieldAdapters": 0
+  },
   "components/field/field.js": {
     "coerceFloat": 1,
     "coerceInteger": 1
@@ -774,9 +777,6 @@
   "elements/reflect.js": {
     "coerceAttribute": 3,
     "serializeAttribute": 3
-  },
-  "index.js": {
-    "registerFieldAdapters": 0
   },
   "internal/agent-model.js": {
     "blocksToMarkdown": 1,

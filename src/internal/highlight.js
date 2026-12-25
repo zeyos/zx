@@ -37,7 +37,7 @@ const SCRIPT_KEYWORDS = 'async await break case catch class const continue debug
   + 'extends false finally for from function if import in instanceof let new null of return static super switch '
   + 'this throw true try typeof undefined var void while yield';
 
-const GRAMMARS = Object.freeze({
+const GRAMMARS = /* @__PURE__ */ (() => Object.freeze({
   javascript: grammar(/\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/, SCRIPT_KEYWORDS),
   typescript: grammar(/\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/, `${SCRIPT_KEYWORDS} abstract as declare enum implements interface keyof `
     + 'namespace private protected public readonly type'),
@@ -49,7 +49,7 @@ const GRAMMARS = Object.freeze({
     + 'from global if import in is lambda none nonlocal not or pass raise return true try while with yield', { caseless: false }),
   shell: grammar(/(?<!\S)#[^\n]*/, 'case do done elif else esac export fi for function if in local read return then until while'),
   css: grammar(/\/\*[\s\S]*?(?:\*\/|$)/, 'important inherit initial none unset auto')
-});
+}))();
 
 /** Language names an answer may use, mapped to the grammar that reads them. */
 const ALIASES = Object.freeze({

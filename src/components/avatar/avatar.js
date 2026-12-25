@@ -62,7 +62,7 @@ import { normalizeAvatarBadge, syncAvatarBadge } from '../../internal/avatar-bad
 export const AVATAR_TONES = Object.freeze(['blue', 'teal', 'green', 'amber', 'orange', 'red', 'pink', 'violet', 'slate']);
 
 /** The tones a name can hash to: the palette without its neutral. */
-const HASHED_TONES = Object.freeze(AVATAR_TONES.filter((tone) => tone !== 'slate'));
+const HASHED_TONES = /* @__PURE__ */ (() => Object.freeze(AVATAR_TONES.filter((tone) => tone !== 'slate')))();
 
 /** Below this rendered size the fallback has room for one initial, not two. */
 const SINGLE_INITIAL_BELOW = 24;

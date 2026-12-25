@@ -4,6 +4,7 @@ import { AGENT_ITEM_KEYS, agentAvatarOptions } from '../../internal/agent-model.
 import { h, safeHref } from '../../core/dom.js';
 import { ICON_SIZE, icon } from '../../core/icons.js';
 import { printf } from '../../core/i18n.js';
+import { endLeaving, hideLeaving } from '../../core/leaving.js';
 import { afterMotion } from '../../core/motion.js';
 import { connectedOverlayHost, overlayScope } from '../../core/overlay-host.js';
 import { pushOverlay } from '../../core/overlay-stack.js';
@@ -209,6 +210,8 @@ export class Launcher extends Component {
     // A close that unwound to the root renders the root once the exit is over (`_settleUnwind`).
     this._unwindPending = false;
     this._cancelUnwind = null;
+    /** @type {(() => void)|null} Stops waiting for the exit. */
+    this._cancelExit = null;
 
     const listId = uid('zx-launcher-results');
     const label = String(this.options.label ?? this._message('launcher.label', 'Launcher'));
@@ -344,6 +347,9 @@ export class Launcher extends Component {
       if (isDialogOpen(dialog)) return;
       this._releaseOverlay();
       dialog.dataset.state = 'closed';
+      hideLeaving(dialog);
+      this._cancelExit?.();
+      this._cancelExit = afterMotion(dialog, () => this._settleExit());
       input.setAttribute('aria-expanded', 'false');
       this._abortRequest();
       // The next opening starts on the root, so an application that sets the query or the items
@@ -395,6 +401,7 @@ export class Launcher extends Component {
     }
     const before = this._pages.map((entry) => entry.page);
     const opener = document.activeElement;
+    this._settleExit();
     // Without `showModal()` — a DOM implementation used for unit tests — the `open` attribute.
     showDialogModal(this.el);
     this._presentation += 1;
@@ -527,6 +534,7 @@ export class Launcher extends Component {
     const original = this._original;
     this._cancelUnwind?.();
     this._cancelUnwind = null;
+    this._settleExit();
     this._abortRequest();
     if (this.isOpen()) closeDialog(this.el);
     // The queued close that would release it never arrives once listeners are aborted.
@@ -655,6 +663,13 @@ export class Launcher extends Component {
     /** @type {HTMLInputElement} */ (this.refs.input).value = this._query;
     this._syncPage();
     this._renderResults();
+  }
+
+  /** The exit is over, or cut short by opening again or going away. @returns {void} */
+  _settleExit() {
+    this._cancelExit?.();
+    this._cancelExit = null;
+    endLeaving(this.el);
   }
 
   /** Pops every page, restoring the root's query, without rendering. @returns {void} */

@@ -133,10 +133,10 @@ export const RULE_MESSAGES = Object.freeze({
   uri: 'Enter a full address, such as https://example.com.'
 });
 
-const OPS = new Set(CONDITION_OPS);
+const OPS = /* @__PURE__ */ new Set(CONDITION_OPS);
 const VALUELESS_OPS = new Set(['empty', 'filled']);
 const LIST_OPS = new Set(['in', 'nin']);
-const FORMATS = new Set(RULE_FORMATS);
+const FORMATS = /* @__PURE__ */ new Set(RULE_FORMATS);
 
 /**
  * The English rule message for a key, with `%1` filled in. The default `RuleMessage`.

@@ -86,9 +86,9 @@ test('the documented field types are the registered ones, each with its styleshe
 test('every adapter the package entry registers is in the table', () => {
   // The adapters are found by file name above; one registered from a file named otherwise would
   // be missed there, and is caught here through the registry.
-  const index = readFileSync(`${root}src/index.js`, 'utf8');
-  const imported = [...index.matchAll(/from '\.\/components\/([\w-]+\/[\w-]*field-adapter)\.js'/g)].length;
-  const called = /export function registerFieldAdapters\(\) \{([\s\S]*?)\n\}/.exec(index)[1]
+  const adapters = readFileSync(`${root}src/components/field/adapters.js`, 'utf8');
+  const imported = [...adapters.matchAll(/from '\.\.\/([\w-]+\/[\w-]*field-adapter)\.js'/g)].length;
+  const called = /export function registerFieldAdapters\(\) \{([\s\S]*?)\n\}/.exec(adapters)[1]
     .split('\n').filter((line) => line.trim()).length;
   assert.equal(imported, called, 'registerFieldAdapters() calls something that is not a field-adapter module');
   for (const type of documented().keys()) assert.ok(Field.has(type), `${type} is not registered`);
@@ -106,6 +106,8 @@ test('the built-in types the reference lists are Field\'s own', () => {
   const builtin = /The built-in types — ([^—]+) — are drawn by Field itself/.exec(section.replace(/\n/g, ' '))?.[1] ?? '';
   const types = [...builtin.matchAll(/`([a-z]+)`/g)].map(([, type]) => type);
   const source = readFileSync(`${root}src/components/field/field.js`, 'utf8');
-  const own = [...source.matchAll(/^Field\.register\('([a-z]+)'/gm)].map(([, type]) => type);
+  const registry = /function nativeAdapters\(\) \{([\s\S]*?)\n\}/.exec(source)[1];
+  const own = [...registry.matchAll(/^ +\['([a-z]+)', /gm)].map(([, type]) => type);
+  assert.ok(own.length > 5);
   assert.deepEqual(types.sort(), own.sort());
 });
